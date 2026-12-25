@@ -1,4 +1,5 @@
-"""Chat for any service that speaks the OpenAI chat completions format."""
+# Chat for any service that speaks the OpenAI chat completions format.
+# Streams SSE chunks, tolerates mid-stream errors and reports unreadable replies as bad_response.
 
 import json
 from collections.abc import AsyncIterator

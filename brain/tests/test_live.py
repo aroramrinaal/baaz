@@ -1,4 +1,5 @@
-"""The live loop with a scripted model: no network, no screen."""
+# The live loop with a scripted model: no network, no screen.
+# Every screenshot says how long after the last action it was taken; only the newest is sent.
 
 import asyncio
 import itertools
@@ -15,8 +16,6 @@ JPEG = b"\xff\xd8\xff\xe0" + b"0" * 20
 
 
 class ScriptedChat:
-    """Answers each request with the next reply, a few characters at a time."""
-
     def __init__(self, replies: list[str]):
         self.replies = list(replies)
         self.requests: list[list[dict]] = []
@@ -33,8 +32,6 @@ class ScriptedChat:
 
 
 class App:
-    """Stands in for the Mac app: carries out every finished action at once."""
-
     def __init__(self, chat: ScriptedChat, **options):
         self.sent: list[dict] = []
         self.session = LiveSession(chat, self.receive, LiveOptions(noop_ms=0, **options))
@@ -88,13 +85,11 @@ async def test_acts_waits_and_finishes():
         '«done!"Opened Chrome"»',
     ]
     assert text_of(chat.requests[0][-1]) == "chrome kholo"
-    # Every later screenshot says how long after the last action it was taken.
     assert text_of(chat.requests[1][-1]).startswith("Taken 0.10 s after your last action.")
-    # Only the newest screenshot is sent; the earlier ones are a line of text.
     images = [m for m in chat.requests[-1] if not isinstance(m["content"], str)]
     assert len(images) == 1 and images[0] is chat.requests[-1][-1]
     assert "This screenshot has been collapsed." in chat.requests[-1][1]["content"]
-    assert len(chat.requests) == 4  # nothing more is asked once it is done
+    assert len(chat.requests) == 4
 
 
 async def test_streams_the_action_while_it_is_written():
@@ -139,7 +134,7 @@ async def test_waits_for_a_screenshot_taken_after_the_action():
     app = App(chat, stale_after_ms=10_000)
     held: list[dict] = []
 
-    async def receive(message: dict) -> None:  # the app is slow: it carries out nothing yet
+    async def receive(message: dict) -> None:
         app.sent.append(message)
         if message["type"] == "action" and message["final"]:
             held.append(message)
@@ -149,7 +144,7 @@ async def test_waits_for_a_screenshot_taken_after_the_action():
     app.session.say("click it")
     task = asyncio.create_task(app.session.run())
     await asyncio.sleep(0.05)
-    app.look(acted=0)  # taken before the click was done: not acted on
+    app.look(acted=0)
     await asyncio.sleep(0.05)
     assert len(chat.requests) == 1
     app.session.did(1, app.clock)

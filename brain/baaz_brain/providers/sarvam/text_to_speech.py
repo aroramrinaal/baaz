@@ -1,3 +1,6 @@
+# Sarvam text to speech: streams audio from /text-to-speech/stream.
+# The model is bulbul:v4-flash and the codec is linear16, mp3 or wav; linear16 is raw PCM.
+
 from collections.abc import AsyncGenerator
 
 from ..http import HttpClient

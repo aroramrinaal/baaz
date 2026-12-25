@@ -1,4 +1,5 @@
-"""Command + screen -> one checked action."""
+# Command + screen -> one checked action.
+# It sends the prompt to the chat model, parses the reply, then checks risk; timing is measured.
 
 from time import perf_counter
 

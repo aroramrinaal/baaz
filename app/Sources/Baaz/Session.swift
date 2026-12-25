@@ -1,8 +1,10 @@
+// One connection to the brain: a screenshot every 100 ms while working, actions down to the hands.
+// Actions are carried out in order; one counts as done once the hands have got through all of it.
+// The action's text is sent whole as it grows; each piece is carried out as soon as complete.
+
 import Foundation
 
-/// One connection to the brain: a screenshot every 100 ms up while it works, actions down and into the hands.
 final class Session {
-    /// ms between looks at the screen.
     nonisolated(unsafe) static var every = 100.0
 
     var onReady: (() -> Void)?
@@ -15,19 +17,18 @@ final class Session {
     private let queue = DispatchQueue(label: "session", qos: .userInteractive)
     private var timer: DispatchSourceTimer?
 
-    /// An action as far as it has arrived.
     private struct Act {
         var reader = RilReader()
-        var used = 0          // characters of its text already read
-        var bad = false       // a piece of it could not be carried out: what follows builds on it
+        var used = 0
+        var bad = false
         var final = false
     }
     private var acts: [Int: Act] = [:]
-    private var order = 1     // the next action to finish
-    private var acted = 0     // the last action fully carried out
+    private var order = 1
+    private var acted = 0
     private var frames = 0
     private var working = false
-    private var stopping = false   // between our stop and the brain's answer to it, actions are ignored
+    private var stopping = false
     private var closed = false
 
     init(link: Link, eyes: Eyes, hands: Hands) {
@@ -55,7 +56,6 @@ final class Session {
         }
     }
 
-    /// Drops everything that has not been carried out yet.
     func stop() {
         hands.drop()
         queue.async {
@@ -76,13 +76,10 @@ final class Session {
         }
     }
 
-    // MARK: Up
-
     private func tick() {
         if !closed, working { look(skipIfBusy: true) }
     }
 
-    /// Sends the newest picture. While the last one is still leaving it is skipped; the next one shows the same changes.
     private func look(skipIfBusy: Bool) {
         if skipIfBusy, link.waiting > 0 { return }
         guard let jpeg = eyes.look() else { return }
@@ -91,8 +88,6 @@ final class Session {
         link.send(frame: header, jpeg: jpeg)
         frames += 1
     }
-
-    // MARK: Down
 
     private func receive(_ message: [String: Any]) {
         switch message["type"] as? String {
@@ -115,8 +110,6 @@ final class Session {
         }
     }
 
-    /// The action's whole text so far. Every piece is carried out as soon as it is complete: an event at
-    /// its end, typed text as it arrives.
     private func action(_ n: Int, _ text: String, final: Bool) {
         guard !stopping, n >= order else { return }
         var act = acts[n] ?? Act()
@@ -139,7 +132,6 @@ final class Session {
         finish()
     }
 
-    /// Actions finish in order. One counts as carried out once the hands have got through all of it.
     private func finish() {
         while let act = acts[order], act.final {
             let n = order

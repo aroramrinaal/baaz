@@ -1,3 +1,6 @@
+# Chat endpoint: talk to the model directly and stream the reply as plain text.
+# The first piece is awaited before the status so a refusal is a real error.
+
 from typing import Literal
 
 from fastapi import APIRouter
@@ -22,7 +25,6 @@ class ChatRequest(BaseModel):
 
 @router.post("/chat")
 async def chat(request: ChatRequest, providers: ProvidersDep):
-    """Talk to the model directly. The reply streams back as plain text."""
     pieces = providers.chat.stream(
         [message.model_dump() for message in request.messages],
         max_tokens=request.max_tokens,

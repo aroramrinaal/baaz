@@ -1,3 +1,6 @@
+# What is on the screen: the app, the window title and the numbered items.
+# Item ids must be unique.
+
 from typing import Self
 
 from pydantic import BaseModel, Field, model_validator

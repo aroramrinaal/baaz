@@ -1,3 +1,6 @@
+# Text endpoints: translate, transliterate and detect the language of a short string.
+# Each forwards to the Sarvam text tools with the caller's language codes and mode.
+
 from typing import Literal
 
 from fastapi import APIRouter

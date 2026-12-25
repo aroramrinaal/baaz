@@ -1,3 +1,6 @@
+# Sarvam text tools: translate, transliterate and detect language.
+# Translation uses /translate with model mayura:v1; detection uses /text-lid.
+
 from ..http import HttpClient
 
 

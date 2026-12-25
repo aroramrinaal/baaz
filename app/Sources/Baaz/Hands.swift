@@ -1,29 +1,27 @@
+// Carries out RIL steps, in order, on its own queue.
+// A step with a problem is not carried out; events carry Hands.mark so the stop key ignores ours.
+// Modifiers go down and up as events, or macOS keeps them held; layout is main-thread only.
+
 import AppKit
 import Carbon.HIToolbox
 
-/// Carries out RIL steps, in order, on its own queue.
 final class Hands {
-    let area: () -> CGRect                    // what the picture shows, in global points
-    var units = (999.0, 999.0)                // the largest X and Y; the server says which
-    let pid: pid_t?                           // only to this process, without moving the real pointer (tests); nil: the whole machine
+    let area: () -> CGRect
+    var units = (999.0, 999.0)
+    let pid: pid_t?
     let dry: Bool
-    static let mark: Int64 = 0x4C495645       // on every event of ours, so that the stop key only reacts to the user's
+    static let mark: Int64 = 0x4C495645
     private let q = DispatchQueue(label: "hands", qos: .userInteractive), src = CGEventSource(stateID: .hidSystemState)
     private var at = CGPoint.zero, epoch = 0
-    /// What keydown! and mousedown! hold down until keyup! and mouseup! (only touched on q). Dropping lets go of all of it.
     private var heldKeys: [(String, CGKeyCode)] = [], heldFlags: CGEventFlags = [], mouseHeld = false, repeating: DispatchSourceTimer?
     private let lock = NSLock()
-    /// The overlay: each step before it is carried out (on the main thread), with its places in global points and its text.
     var show: ((String, [CGPoint], String) -> Void)?
-    /// keepPointer: after a click or a scroll the real pointer goes back to where the user left it; the agent's own is drawn by the overlay.
-    /// lead: ms the hands wait for the drawn cursor to get there first.
     var keepPointer = false, lead = 0.0
     var pointer: CGPoint { at }
     private var userAt: CGPoint?, steps = 0
     private static let pointing: Set<String> = ["click", "right", "middle", "double", "triple", "move", "mousedown", "drag", "scroll"], restoring: Set<String> = ["click", "right", "middle", "double", "triple", "drag", "scroll"]
     init(area: @escaping () -> CGRect, pid: pid_t? = nil, dry: Bool = false) { self.area = area; self.pid = pid; self.dry = dry; at = CGEvent(source: nil)?.location ?? .zero; src?.localEventsSuppressionInterval = 0 }
 
-    /// Drops everything that has not been carried out yet.
     func drop() { lock.lock(); epoch += 1; lock.unlock(); q.async { self.letGo() } }
     func run(_ s: Step, done: @escaping (Double) -> Void) {
         lock.lock(); let e = epoch; lock.unlock()
@@ -41,7 +39,6 @@ final class Hands {
         if let p { at = p; mouse(.mouseMoved, .left, 0, f); gap(1) }
         for k in 1...n { mouse(d, b, Int64(k), f); gap(4); mouse(u, b, Int64(k), f); if k < n { gap(20) } }
     }
-    /// What is wrong with a step, in words for the model; nil if it can be carried out. A step with an error is not carried out at all.
     static func problem(_ s: Step) -> String? {
         if case .bad(let t) = s { return "\(t) is not a RIL event" }
         guard case .event(let n, let a, let held) = s else { return nil }
@@ -73,7 +70,6 @@ final class Hands {
         if !held.isEmpty, name != "key" { hold(f) { act(name, a, f) } } else { act(name, a, f) }
         if let user { giveBack(user) }
     }
-    /// Dry hands: only what the overlay shows of a step.
     private func preview(_ s: Step) {
         guard case .event(let name, let a, let held) = s else { if case .text(let t) = s { tell("type", [], t) }; return }
         let p = places(name, a); tell(name, p, label(name, a, held)); if Hands.pointing.contains(name), let l = p.last { at = l }
@@ -88,13 +84,11 @@ final class Hands {
         default: return []
         }
     }
-    /// Where the user's pointer is: where it was before our first step, unless the user has moved it since (then it is not where we left it).
     private func userPointer() -> CGPoint? {
         guard !mouseHeld, let now = CGEvent(source: nil)?.location else { return nil }
         if userAt == nil || hypot(now.x - at.x, now.y - at.y) > 2 { userAt = now }
         return userAt
     }
-    /// The real pointer back to the user, a moment after the click (the program reads where it is), unless more steps came or the user took it.
     private func giveBack(_ u: CGPoint) {
         let k = steps
         q.asyncAfter(deadline: .now() + .milliseconds(60)) { [self] in
@@ -125,7 +119,7 @@ final class Hands {
             if let p = point(a, 1) { at = p; mouse(.mouseMoved, .left, 0, f); gap(1) }
             let e = CGEvent(scrollWheelEvent2Source: src, units: .line, wheelCount: 1, wheel1: Int32(min(max(n * 3, -300), 300)), wheel2: 0, wheel3: 0); e?.location = at; e?.flags = f; post(e)
         case "key": press(a)
-        default: break                        // noop, pause, answer: nothing for the hands
+        default: break
         }
     }
     private func type(_ t: String) {
@@ -136,7 +130,6 @@ final class Hands {
                 for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down); e?.flags = []; if down { e?.keyboardSetUnicodeString(stringLength: c.count, unicodeString: c) }; post(e) }; gap(1) }
         }
     }
-    /// While the button is held: the pointer goes there in steps, as a drag.
     private func glide(_ p: CGPoint, _ f: CGEventFlags) { let s = at; for k in 1...10 { at = CGPoint(x: s.x + (p.x - s.x) * Double(k) / 10, y: s.y + (p.y - s.y) * Double(k) / 10); mouse(.leftMouseDragged, .left, 1, f); gap(4) } }
     private func keyCode(_ x: String) -> CGKeyCode? { Hands.codes[x.lowercased()] ?? Hands.character(x)?.0 }
     private func modifierDown(_ m: CGEventFlags, _ down: Bool) {
@@ -158,18 +151,15 @@ final class Hands {
         for (m, _) in Hands.modifierKeys.reversed() where heldFlags.contains(m) && (all || mods.contains(m)) { modifierDown(m, false) }
         autorepeat()
     }
-    /// As a real keyboard: the key pressed last repeats while it is held, after a short delay.
     private func autorepeat() {
         repeating?.cancel(); repeating = nil; guard let c = heldKeys.last?.1 else { return }
         let t = DispatchSource.makeTimerSource(queue: q); t.schedule(deadline: .now() + .milliseconds(300), repeating: .milliseconds(33))
         t.setEventHandler { [weak self] in guard let self else { return }; let e = CGEvent(keyboardEventSource: self.src, virtualKey: c, keyDown: true); e?.flags = self.heldFlags; e?.setIntegerValueField(.keyboardEventAutorepeat, value: 1); self.post(e) }
         t.resume(); repeating = t
     }
-    /// Lets go of every key and button still held (on q).
     private func letGo() { keyUp([]); if mouseHeld { mouse(.leftMouseUp, .left, 1, heldFlags); mouseHeld = false } }
     private func tap(_ k: CGKeyCode, _ f: CGEventFlags) { hold(f) { for down in [true, false] { let e = CGEvent(keyboardEventSource: src, virtualKey: k, keyDown: down); e?.flags = f; post(e); if down { gap(4) } } } }
     private static let modifierKeys: [(CGEventFlags, CGKeyCode)] = [(.maskControl, 59), (.maskAlternate, 58), (.maskShift, 56), (.maskCommand, 55), (.maskSecondaryFn, 63)]
-    /// Modifiers go down before and up after, as keys of their own. With flags on the other key alone macOS goes on believing that they are held, for everything the user does next.
     private func hold(_ f: CGEventFlags, _ body: () -> Void) {
         let m = Hands.modifierKeys.filter { f.contains($0.0) && !heldFlags.contains($0.0) }; var now = heldFlags
         for (g, k) in m { now.insert(g); let e = CGEvent(keyboardEventSource: src, virtualKey: k, keyDown: true); e?.type = .flagsChanged; e?.flags = now; post(e) }
@@ -183,13 +173,10 @@ final class Hands {
     }
     static let modifiers: [String: CGEventFlags] = ["ctrl": .maskControl, "control": .maskControl, "control_l": .maskControl, "shift": .maskShift, "shift_l": .maskShift, "alt": .maskAlternate, "alt_l": .maskAlternate, "option": .maskAlternate, "cmd": .maskCommand, "command": .maskCommand, "super": .maskCommand, "super_l": .maskCommand, "win": .maskCommand, "meta": .maskCommand, "fn": .maskSecondaryFn]
     static let codes: [String: CGKeyCode] = ["return": 36, "enter": 36, "kp_enter": 76, "tab": 48, "space": 49, "backspace": 51, "delete": 117, "forwarddelete": 117, "escape": 53, "esc": 53, "left": 123, "right": 124, "down": 125, "up": 126, "home": 115, "end": 119, "page_up": 116, "pageup": 116, "page_down": 121, "pagedown": 121, "f1": 122, "f2": 120, "f3": 99, "f4": 118, "f5": 96, "f6": 97, "f7": 98, "f8": 100, "f9": 101, "f10": 109, "f11": 103, "f12": 111, "f13": 105, "f14": 107, "f15": 113, "f16": 106, "f17": 64, "f18": 79, "f19": 80]
-    /// The usual names of the keys with a sign on them.
     static let names: [String: String] = ["minus": "-", "hyphen": "-", "plus": "+", "equal": "=", "equals": "=", "underscore": "_", "period": ".", "dot": ".", "comma": ",", "slash": "/", "backslash": "\\", "semicolon": ";", "colon": ":", "apostrophe": "'", "quote": "'", "quotedbl": "\"", "grave": "`", "backtick": "`", "asciitilde": "~", "tilde": "~", "bracketleft": "[", "bracketright": "]", "braceleft": "{", "braceright": "}", "parenleft": "(", "parenright": ")", "asterisk": "*", "ampersand": "&", "percent": "%", "dollar": "$", "numbersign": "#", "at": "@", "exclam": "!", "question": "?", "less": "<", "greater": ">", "bar": "|", "pipe": "|", "asciicircum": "^"]
-    /// The key that writes a character on the current keyboard layout.
     static func character(_ key: String) -> (CGKeyCode, Bool)? { let s = names[key.lowercased()] ?? key; layoutLock.lock(); defer { layoutLock.unlock() }; return s.count == 1 ? layout[s] ?? layout[s.lowercased()].map { ($0.0, true) } : nil }
     nonisolated(unsafe) private static var layout: [String: (CGKeyCode, Bool)] = [:]
     private static let layoutLock = NSLock()
-    /// macOS lets only the main thread ask for the keyboard layout (it ends the app otherwise): read once at the start, and again whenever the user changes it.
     @MainActor static func readLayout(watch: Bool = true) {
         var t: [String: (CGKeyCode, Bool)] = [:]
         if let src = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(), let p = TISGetInputSourceProperty(src, kTISPropertyUnicodeKeyLayoutData) {

@@ -1,17 +1,6 @@
-"""The app's connection for a live session: screenshots in, actions out.
-
-App -> brain
-  binary   one screenshot: 4 bytes (length of the header, little endian), the
-           header as JSON {n, t, acted, pointer}, then the JPEG
-  text     say {text}, did {act, done}, error {act, error}, stop
-
-Brain -> app
-  hello {protocol, units}, action {n, frame, final, text}, turn {...timing},
-  stopped {n}, error {code, message, retryable}
-
-An action's text is sent whole each time it grows. The app carries out each
-piece as soon as it is complete, and says when with "did".
-"""
+# The app's live connection: screenshots in, actions out.
+# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer}, JPEG) or say, did, error, stop.
+# Brain -> app: hello {protocol, units}, action {n, frame, final, text}, turn, stopped, error.
 
 import asyncio
 import json
@@ -64,7 +53,6 @@ Incoming = TypeAdapter(Annotated[Say | Did | ActError | Stop, Field(discriminato
 
 
 def read_frame(data: bytes) -> Frame:
-    """Raises ValueError for anything that is not a screenshot message."""
     if len(data) < 4:
         raise ValueError("too short")
     (size,) = struct.unpack_from("<I", data)
@@ -109,7 +97,6 @@ async def live(socket: WebSocket, providers: ProvidersDep):
             try:
                 incoming = Incoming.validate_json(message.get("text") or "")
             except ValidationError as error:
-                # Only where it is wrong: the values can hold what the user said.
                 await complain(
                     "; ".join(
                         f"{'.'.join(map(str, e['loc'])) or 'message'}: {e['msg']}"

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Build Baaz.app from the release binary. Set BAAZ_SIGN_IDENTITY=- for an ad hoc build.
+
 set -euo pipefail
 cd "$(dirname "$0")"
 test -x .build/release/Baaz || { echo 'First run swift build -c release' >&2; exit 1; }

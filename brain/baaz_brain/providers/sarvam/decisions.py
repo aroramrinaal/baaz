@@ -1,3 +1,6 @@
+# The decision model (Sarvam /v2/systemone): answers yes/no questions about a state.
+# The reply must answer every question or it is a bad_response.
+
 from typing import Any
 
 from ...errors import ProviderError

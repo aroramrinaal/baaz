@@ -1,18 +1,16 @@
-# macOS
+# Ignore files for this macOS checkout: personal notes, secrets, Python and Swift build output.
+
 .DS_Store
 
-# Personal notes
 /ARCHITECTURE.md
 /licenses/
 
-# Secrets
 .env
 .env.*
 *.pem
 *.p12
 *.key
 
-# Python
 .venv/
 __pycache__/
 *.pyc
@@ -20,7 +18,6 @@ __pycache__/
 .pytest_cache/
 dist/
 
-# Swift
 .build/
 .swiftpm/
 DerivedData/

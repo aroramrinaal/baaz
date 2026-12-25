@@ -1,4 +1,5 @@
-"""What each kind of provider must offer. Nothing here knows about a vendor."""
+# Protocols and dataclasses for what each kind of provider offers; nothing here knows a vendor.
+# SpeechEvent is the event the live socket emits; text is the transcript, fatal ends the stream.
 
 from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import AbstractAsyncContextManager

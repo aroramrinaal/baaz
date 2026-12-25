@@ -1,3 +1,6 @@
+# What the model is told for a single command: the system prompt and the screen list.
+# JSON strings keep a label with quotes or line breaks on its own line; screen text is data.
+
 import json
 
 from ..providers.base import Message
@@ -36,7 +39,6 @@ Examples (numbers depend on the list):
 
 
 def plan_messages(text: str, screen: Screen) -> list[Message]:
-    # JSON strings keep a label with quotes or line breaks on its own line.
     items = "\n".join(
         f"{item.id} {item.role} {json.dumps(item.label, ensure_ascii=False)}"
         + ("" if item.enabled else " (disabled)")

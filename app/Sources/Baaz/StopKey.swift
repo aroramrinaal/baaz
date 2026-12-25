@@ -1,6 +1,8 @@
+// Esc pressed by the user (not by us) stops everything at once, whatever is in front.
+// Events carry Hands.mark, so the stop key only reacts to the user's own presses.
+
 import AppKit
 
-/// Esc pressed by the user (not by us) stops everything at once, whatever is in front.
 final class StopKey {
     private var tap: CFMachPort?; private let hit: () -> Void
     init(_ hit: @escaping () -> Void) {

@@ -1,4 +1,6 @@
-"""The actions Baaz can take, and the strict reader for the model's reply."""
+# The actions Baaz can take, and the strict reader for the model's reply.
+# A reply is one line and never guessed: an unknown action or unusable item is a BadReply.
+# The model sometimes drops the verb and answers "4".
 
 import re
 from typing import Annotated, Literal
@@ -44,7 +46,6 @@ NAMED_KEYS = {
 
 
 def parse_reply(reply: str, screen: Screen) -> Action:
-    """Turn one line from the model into an action. Never guesses."""
     line = reply.strip()
     if not line:
         raise BadReply("The model sent a blank reply")
@@ -53,7 +54,6 @@ def parse_reply(reply: str, screen: Screen) -> Action:
 
     if line.lower() == "none":
         return Nothing()
-    # The model sometimes drops the verb and answers "4".
     if match := re.fullmatch(r"(?:press\s+)?(\d+)", line, re.IGNORECASE):
         return Press(item=_usable_item(match[1], screen).id)
     if match := re.fullmatch(r'type\s+(\d+)\s+"(.+)"', line, re.IGNORECASE):

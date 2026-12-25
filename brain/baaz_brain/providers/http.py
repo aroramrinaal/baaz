@@ -1,4 +1,6 @@
-"""Shared HTTP plumbing: one pooled client per provider and uniform errors."""
+# Shared HTTP plumbing: one pooled client per provider and uniform provider errors.
+# Quota and budget errors are not retryable: waiting does not refill an empty wallet.
+# Keepalive is 300 s: httpx drops idle connections after 5 s, and a new one costs a few hundred ms.
 
 import json
 from collections.abc import AsyncIterator
@@ -10,7 +12,6 @@ import httpx
 from ..errors import ProviderError
 
 RETRYABLE = {429, 500, 502, 503, 504}
-# Waiting does not refill an empty wallet or a spent budget.
 NOT_RETRYABLE_CODES = {"insufficient_quota_error", "seat_budget_exhausted_error"}
 
 
@@ -22,8 +23,6 @@ class HttpClient:
             timeout=httpx.Timeout(30, connect=5),
             transport=httpx.AsyncHTTPTransport(
                 retries=1,
-                # httpx drops idle connections after 5 s by default, and a new
-                # one costs a few hundred ms on the next command.
                 limits=httpx.Limits(keepalive_expiry=300),
             ),
         )

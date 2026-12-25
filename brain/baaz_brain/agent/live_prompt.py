@@ -1,6 +1,6 @@
-"""What the model is told in a live session."""
+# What the model is told in a live session.
+# UNITS is the largest X and Y the model may write; the app maps them onto the screen.
 
-# The largest X and Y the model may write. The app maps them onto the screen.
 UNITS = (999, 999)
 
 COLLAPSED = "This screenshot has been collapsed."

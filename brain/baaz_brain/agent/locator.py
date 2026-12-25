@@ -1,4 +1,5 @@
-"""Finds something in a screenshot when the button list does not have it."""
+# Finds something in a screenshot when the button list does not have it.
+# Qwen gives positions on a 0-1000 scale whatever the picture size; the result is a fraction.
 
 import base64
 import re
@@ -8,13 +9,10 @@ from pydantic import BaseModel
 from ..errors import BadReply
 from ..providers.base import ChatProvider
 
-# Qwen gives positions on a 0-1000 scale, whatever the size of the picture.
 SCALE = 1000
 
 
 class Location(BaseModel):
-    """Position as a fraction of the picture, from its top left corner."""
-
     found: bool
     x: float | None = None
     y: float | None = None

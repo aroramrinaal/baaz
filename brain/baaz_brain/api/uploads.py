@@ -1,3 +1,5 @@
+# Reads an uploaded file, refusing an empty file or one over the byte limit.
+
 from fastapi import HTTPException, UploadFile
 
 

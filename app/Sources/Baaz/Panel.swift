@@ -1,14 +1,14 @@
+// The pill's window: as large as the pill, top center, on every space, and never in the picture.
+// It is anchored at the middle of its top edge, grows at once and shrinks only after the pill has.
+
 import AppKit
 import SwiftUI
 
 final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
 
-/// The pill's window: as large as the pill, at the top in the middle, on every space, and never in the
-/// picture sent.
 @MainActor enum Panel {
     static let model = Model()
     static var window: KeyPanel?
-    /// The pill's place: the middle of its top edge, which stays where it is while it grows and shrinks.
     private static var anchor = CGPoint.zero
     private static var shrink: DispatchWorkItem?
 
@@ -49,8 +49,6 @@ final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
         if let window { fit(window.frame.size) }
     }
 
-    /// The window as large as what is in it, no larger (around it, clicks go to what is below), its top
-    /// edge where it was. It grows at once, and shrinks only once the pill has: smaller at once, it would cut the pill.
     static func fit(_ size: CGSize) {
         guard let window else { return }
         shrink?.cancel()
@@ -67,7 +65,6 @@ final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
         }
     }
 
-    /// After typing into the pill, the keyboard goes back to the app in front (where the agent types next).
     static func giveBackKeys() {
         guard let window, window.isKeyWindow else { return }
         window.orderOut(nil)

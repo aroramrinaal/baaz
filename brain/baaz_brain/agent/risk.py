@@ -1,3 +1,7 @@
+# Asks the decision model whether an action needs the user's confirmation.
+# None means the check itself failed: an unchecked action must not pass as a safe one.
+# Opening an app is always safe, though the model often says otherwise.
+
 from pydantic import BaseModel
 
 from ..errors import ProviderError
@@ -17,7 +21,6 @@ QUESTION = {
 
 
 class Risk(BaseModel):
-    # None means the check itself failed, so nobody knows how risky this is.
     score: float | None
     needs_confirmation: bool
 
@@ -28,7 +31,6 @@ class RiskChecker:
         self._threshold = threshold
 
     async def check(self, action: Action, screen: Screen) -> Risk:
-        # Opening an app is always safe, though the model often says otherwise.
         if isinstance(action, Nothing | Open):
             return Risk(score=0, needs_confirmation=False)
         state = {"app": screen.app, "window": screen.title, "action": describe(action, screen)}
@@ -36,6 +38,5 @@ class RiskChecker:
             answers = await self._decider.decide(state, {"confirm": QUESTION})
             score = float(answers["confirm"]["noul"])
         except (ProviderError, KeyError, TypeError, ValueError):
-            # An unchecked action must not slip through as a safe one.
             return Risk(score=None, needs_confirmation=True)
         return Risk(score=score, needs_confirmation=score >= self._threshold)

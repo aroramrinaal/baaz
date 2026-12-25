@@ -1,19 +1,19 @@
+// What the pill shows, and the life of a session: paused, connecting, ready, working.
+// Paused means nothing is captured or clicked; every event from an old session is ignored.
+// A failed start is not retried: it says why and pauses. An empty done! is nothing to show.
+
 import AppKit
 import SwiftUI
 
-/// What the pill shows, and the life of a session: paused, connecting, ready, working.
 @MainActor final class Model: ObservableObject {
     enum State: String { case connecting, ready, working, off = "paused", lost = "no brain" }
 
-    /// Paused until the first request: nothing is captured, nothing is clicked.
     @Published var state = State.off { didSet { Overlay.shared.working(state == .working) } }
-    /// What was asked: under the pill for a while.
     @Published var words = "" { didSet { fade() } }
     @Published var action = ""
     @Published var timing = ""
     @Published var typed = ""
     @Published var problem = ""
-    /// What it did or found, once it is done: under the pill until the next request, or 20 s.
     @Published var result = "" { didSet { if !result.isEmpty { words = "" }; keepResult() } }
     @Published var failed = false
 
@@ -25,7 +25,7 @@ import SwiftUI
     private var session: Session?
     private var stopKey: StopKey?
     private var running = false
-    private var epoch = 0          // goes up with every pause and play: what an older one started is ignored
+    private var epoch = 0
     private var seeTurn = 0
     private var fading: DispatchWorkItem?, resultFading: DispatchWorkItem?
 
@@ -48,9 +48,6 @@ import SwiftUI
         }
     }
 
-    // MARK: What the user does
-
-    /// Typed: said at once, or as soon as it is connected.
     func send() {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         typed = ""
@@ -64,7 +61,6 @@ import SwiftUI
         }
     }
 
-    /// Esc, or the stop button.
     func stop() {
         guard state != .off else { return }
         pending = nil
@@ -73,7 +69,6 @@ import SwiftUI
         Overlay.shared.reset()
     }
 
-    /// The ×: pause, and quit when paused.
     func close() { if state == .off { NSApp.terminate(nil) } else { toggle() } }
 
     func toggle() {
@@ -96,8 +91,6 @@ import SwiftUI
             old?.close()
         }
     }
-
-    // MARK: The screen
 
     private func open() async {
         guard !running, state != .off else { return }
@@ -124,8 +117,6 @@ import SwiftUI
         eyes.stop()
     }
 
-    /// A display came or went, or the capture has ended: the picture and the place of a click no longer
-    /// belong together. What is pending is dropped, and it looks afresh until that works or the user pauses.
     private func seeAgain() {
         guard running else { return }
         seeTurn += 1
@@ -133,7 +124,7 @@ import SwiftUI
         hands.drop()
         eyes.stop()
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(400))      // such changes come in several steps
+            try? await Task.sleep(for: .milliseconds(400))
             while running, mine == seeTurn {
                 do {
                     try await eyes.start()
@@ -151,14 +142,11 @@ import SwiftUI
         }
     }
 
-    // MARK: The brain
-
     private func connect() async {
         let mine = epoch
         let endpoint: Brain.Endpoint
         do { endpoint = try await Brain.shared.find() } catch {
             guard mine == epoch else { return }
-            // Starting it again would fail the same way: say why and pause.
             epoch += 1
             shut()
             state = .off
@@ -171,7 +159,6 @@ import SwiftUI
 
         let s = Session(link: Link(url: endpoint.url, token: endpoint.token), eyes: eyes, hands: hands)
         session = s
-        // An event queued on an old connection must not change a paused or reconnected pill.
         s.onReady = { [weak s] in Task { @MainActor in
             guard let s, self.session === s else { return }
             self.state = .ready
@@ -223,15 +210,11 @@ import SwiftUI
         if session != nil { state = .working }
     }
 
-    // MARK: What stays under the pill
-
-    /// done!"text", fail!"text", answer!"text": what to tell the user at the end, and whether it failed.
     static func ending(_ ril: String) -> (text: String, failed: Bool)? {
         var reader = RilReader(), last: Step?
         for step in reader.feed(Substring(ril)) { last = step }
         guard case .event(let name, let arguments, _)? = last, ["done", "fail", "answer"].contains(name) else { return nil }
         let text = (arguments.first ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        // An empty done! is its answer to talk that was not meant for it: nothing to show.
         return (text.isEmpty && name == "fail" ? "Could not do it" : text, name == "fail")
     }
 

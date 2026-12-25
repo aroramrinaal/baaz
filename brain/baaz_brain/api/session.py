@@ -1,11 +1,6 @@
-"""The app's long-lived connection: commands in, actions out.
-
-App -> brain:  command {id, text, screen}, cancel {id}
-Brain -> app:  hello, status {id, state}, action {id, ...plan}, error {id, ...}
-
-One command runs at a time. A new one replaces the current one, and nothing
-is sent for a command after it is replaced or cancelled.
-"""
+# The app's long-lived connection: commands in, actions out.
+# App -> brain: command {id, text, screen}, cancel {id}. Brain -> app: hello, status, action, error.
+# One command runs at a time; a new one replaces it and the replaced one gets nothing more.
 
 import asyncio
 import logging
@@ -56,7 +51,6 @@ async def session(socket: WebSocket, planner: PlannerDep):
                         "type": "error",
                         "id": None,
                         "code": "bad_message",
-                        # Only where it is wrong: the values can hold screen contents.
                         "message": "; ".join(
                             f"{'.'.join(map(str, e['loc'])) or 'message'}: {e['msg']}"
                             for e in error.errors()[:3]
@@ -93,7 +87,6 @@ class CommandRunner:
             await self._status(command_id, "cancelled")
 
     async def stop(self) -> bool:
-        """Stop the current command. True if it was still running."""
         if self._task is None or self._task.done():
             return False
         self._task.cancel()
@@ -108,7 +101,6 @@ class CommandRunner:
         except BrainError as error:
             reply = {"type": "error", "id": command.id, **error.to_dict()}
         except Exception as error:
-            # The message could quote the screen, so log only the type.
             log.error("command failed: %s", type(error).__name__)
             reply = {
                 "type": "error",

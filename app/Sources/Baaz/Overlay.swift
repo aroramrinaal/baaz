@@ -1,20 +1,20 @@
+// On top of the screen, for the user only: capture leaves out its windows; clicks go through.
+// The agent's cursor (a small black arrowhead) glides to its action with a faint ring on click;
+// point!, mark! and arrow! fade after 5 s; note! stays until the user closes it or clear!.
+
 import AppKit
 import QuartzCore
 import SwiftUI
 
-/// On top of the screen, for the user only: the capture leaves out this app's windows, and every click goes through.
-/// The agent's own cursor (a small black arrowhead) glides to where it acts, with a faint ring when it clicks;
-/// what it draws for the user (point!, mark!, arrow!) fades after 5 s; its notes (note!) stay until the user closes them (×) or clear!.
 @MainActor final class Overlay {
     static let shared = Overlay()
     static let ink = NSColor(red: 0.16, green: 0.47, blue: 1.0, alpha: 1)
-    var glide = 0.15                                           // s from one place to the next
+    var glide = 0.15
     private var panel: NSPanel?, area = CGRect.zero, scale: CGFloat = 2, shown = false, busy = false
     private let host = CALayer(), root = CALayer(), marks = CALayer(), cursor = CAShapeLayer()
     private var idle: DispatchWorkItem?, drawings: [CALayer] = [], notes: [NSPanel] = []
-    static let lasts = 5.0                                     // s a pointer, circle or arrow stays; the cursor too, when it does not move
+    static let lasts = 5.0
 
-    /// Over what the picture shows: `r` in global points, top-left origin (as CGEvent's).
     func cover(_ r: CGRect) {
         guard r.width > 1 else { return }
         if panel == nil { build() }
@@ -32,17 +32,14 @@ import SwiftUI
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let v = NSView(); v.layer = host; v.wantsLayer = true; host.addSublayer(root); p.contentView = v; panel = p
         root.addSublayer(marks); root.addSublayer(cursor)
-        // an arrowhead pointing up and to the left, its tip at the layer's position (y up)
         let a = CGMutablePath(); a.move(to: .zero); a.addLine(to: CGPoint(x: 6.6, y: -17.5)); a.addLine(to: CGPoint(x: 8.9, y: -8.9)); a.addLine(to: CGPoint(x: 17.5, y: -6.6)); a.closeSubpath()
         cursor.path = a; cursor.fillColor = NSColor.black.cgColor; cursor.strokeColor = NSColor.white.cgColor; cursor.lineWidth = 1.8; cursor.lineJoin = .round
         cursor.shadowColor = NSColor.black.cgColor; cursor.shadowOpacity = 0.3; cursor.shadowRadius = 2.5; cursor.shadowOffset = CGSize(width: 0, height: -1); cursor.opacity = 0
     }
     private func local(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - area.minX, y: area.maxY - p.y) }
 
-    /// While it works the cursor stays a while where it was; once it is done, it goes sooner.
     func working(_ on: Bool) { guard panel != nil, on != busy else { return }; busy = on; rest() }
 
-    /// One step of the agent, before it is carried out: what it is, its points (global), and its text (a note's).
     func act(_ name: String, _ p: [CGPoint], _ text: String) {
         guard panel != nil else { return }
         switch name {
@@ -65,13 +62,11 @@ import SwiftUI
         if first { CATransaction.begin(); CATransaction.setAnimationDuration(0.12); cursor.opacity = 1; CATransaction.commit() }
         rest()
     }
-    /// Gone a while after its last step: 5 s while it works, 2 s once it is done.
     private func rest() {
         idle?.cancel(); guard shown else { return }
         let w = DispatchWorkItem { [weak self] in guard let self else { return }; self.shown = false; CATransaction.begin(); CATransaction.setAnimationDuration(0.35); self.cursor.opacity = 0; CATransaction.commit() }
         idle = w; DispatchQueue.main.asyncAfter(deadline: .now() + (busy ? Overlay.lasts : 2), execute: w)
     }
-    /// A faint ring where it clicks, one per click.
     private func ring(_ g: CGPoint, n: Int) {
         let c = local(g)
         for k in 0..<n {
@@ -85,7 +80,6 @@ import SwiftUI
         }
     }
 
-    // ---- drawings for the user: they fade by themselves
     private func keep(_ l: CALayer, draw: Bool = false) {
         l.contentsScale = scale; marks.addSublayer(l); drawings.append(l)
         DispatchQueue.main.asyncAfter(deadline: .now() + Overlay.lasts) { [weak self] in
@@ -100,11 +94,10 @@ import SwiftUI
         let l = CAShapeLayer(); l.path = CGPath(ellipseIn: CGRect(x: -22, y: -22, width: 44, height: 44), transform: nil); l.position = local(g)
         l.fillColor = Overlay.ink.withAlphaComponent(0.12).cgColor; l.strokeColor = Overlay.ink.cgColor; l.lineWidth = 2.5; halo(l); keep(l, draw: true)
     }
-    /// A note in a small window of its own, so that its × can be clicked (the rest of the overlay lets every click through). Its corner is at the place.
     private func note(_ g: CGPoint, _ text: String) {
         var close: () -> Void = {}
         let v = NSHostingView(rootView: NoteView(text: text) { close() }), s = v.fittingSize, top = NSScreen.screens[0].frame.height
-        var o = CGPoint(x: g.x - 6, y: top - g.y + 6 - s.height)                                   // (the view has a margin of 10 for the ×)
+        var o = CGPoint(x: g.x - 6, y: top - g.y + 6 - s.height)
         if g.x - 6 + s.width > area.maxX { o.x = g.x + 6 - s.width }; if g.y - 6 + s.height > area.maxY { o.y = top - g.y - 6 }
         let p = NSPanel(contentRect: CGRect(origin: o, size: s), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.contentView = v; p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.level = .screenSaver; p.hidesOnDeactivate = false; p.becomesKeyOnlyIfNeeded = true
@@ -128,11 +121,9 @@ import SwiftUI
         let gone = drawings; drawings = []
         CATransaction.begin(); CATransaction.setAnimationDuration(0.2); CATransaction.setCompletionBlock { gone.forEach { $0.removeFromSuperlayer() } }; gone.forEach { $0.opacity = 0 }; CATransaction.commit()
     }
-    /// Everything off at once (stop, pause).
     func reset() { busy = false; clear(); idle?.cancel(); shown = false; cursor.opacity = 0 }
 }
 
-/// A note: dark glass, white text, and a × to close it.
 struct NoteView: View {
     let text: String, close: () -> Void
     var body: some View {

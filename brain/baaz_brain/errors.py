@@ -1,6 +1,7 @@
-class BrainError(Exception):
-    """An error that is safe to show to the app."""
+# Errors the brain returns to the app, safe to show.
+# A provider fault on our request (400, 413, 422) becomes a 422, not a 502.
 
+class BrainError(Exception):
     status = 500
 
     def __init__(self, code: str, message: str, *, retryable: bool = False):
@@ -14,8 +15,6 @@ class BrainError(Exception):
 
 
 class ProviderError(BrainError):
-    """An AI provider failed or refused the request."""
-
     status = 502
 
     def __init__(
@@ -30,7 +29,7 @@ class ProviderError(BrainError):
         super().__init__(code, message, retryable=retryable)
         self.upstream_status = upstream_status
         if upstream_status in (400, 413, 422):
-            self.status = 422  # our request was at fault, not the provider
+            self.status = 422
         self.request_id = request_id
 
     def to_dict(self) -> dict:
@@ -41,8 +40,6 @@ class ProviderError(BrainError):
 
 
 class BadReply(BrainError):
-    """The model answered, but not with something we can act on."""
-
     status = 502
 
     def __init__(self, message: str):

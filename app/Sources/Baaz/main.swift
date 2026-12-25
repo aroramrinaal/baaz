@@ -1,7 +1,11 @@
+// Entry point for Baaz: the app, the RIL reader, the overlay preview and the capture check.
+// NSApplication.shared is needed for the window server connection capture needs.
+// Baaz ril prints each parser step; Baaz overlay runs with dry hands; Baaz look captures.
+
 import AppKit
 
 setvbuf(stdout, nil, _IOLBF, 0)
-_ = NSApplication.shared      // capture needs the window server connection this makes
+_ = NSApplication.shared
 MainActor.assumeIsolated { Hands.readLayout() }
 Session.every = Arguments.number("tick", 100)
 
@@ -15,13 +19,11 @@ case "app":
     MainActor.assumeIsolated { Panel.run() }
 
 case "ril":
-    // What the parser hands out, character by character:  Baaz ril '«type!"hi">key!return»'
     var reader = RilReader()
     let text = Arguments.all.dropFirst().joined(separator: " ")
     for (i, c) in text.enumerated() { for step in reader.feed(Substring(String(c))) { print(i + 1, step) } }
 
 case "overlay":
-    // The overlay alone, with dry hands (nothing is clicked):  Baaz overlay '«click!500,500»' '«note!300,200,"Hi"»'
     MainActor.assumeIsolated {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
@@ -43,7 +45,6 @@ case "overlay":
     }
 
 case "look":
-    // Capture alone: does it see the screen, and how large is a picture?  Baaz look [--ticks 10] [--out picture.jpg]
     let eyes = Eyes()
     let ready = DispatchSemaphore(value: 0)
     Task { do { try await eyes.start() } catch { fail("capture: \(error)") }; ready.signal() }

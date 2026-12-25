@@ -1,7 +1,9 @@
+// The WebSocket to the brain: screenshots and JSON up, JSON down.
+// The message formats are described in brain/baaz_brain/api/live.py.
+// A screenshot is 4 bytes (the header's length, little endian), the header as JSON, then the JPEG.
+
 import Foundation
 
-/// The WebSocket to the brain: screenshots and JSON up, JSON down.
-/// The message formats are described in brain/baaz_brain/api/live.py.
 final class Link: NSObject, URLSessionWebSocketDelegate {
     var onMessage: (([String: Any]) -> Void)?
     var onClosed: (() -> Void)?
@@ -27,7 +29,6 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
         receive()
     }
 
-    /// Screenshots that have not left yet. While one is leaving, the next is skipped.
     var waiting: Int {
         lock.lock(); defer { lock.unlock() }
         return leaving
@@ -38,7 +39,6 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
         task?.send(.string(text)) { [weak self] error in if error != nil { self?.end() } }
     }
 
-    /// One screenshot: 4 bytes (the header's length), the header as JSON, then the JPEG.
     func send(frame header: [String: Any], jpeg: Data) {
         guard let head = try? JSONSerialization.data(withJSONObject: header) else { return }
         var size = UInt32(head.count).littleEndian
@@ -74,7 +74,6 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
         }
     }
 
-    /// The connection is gone, and not because we closed it.
     private func end() {
         lock.lock(); let was = closed; closed = true; lock.unlock()
         if was { return }

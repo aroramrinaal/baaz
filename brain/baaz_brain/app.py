@@ -1,3 +1,6 @@
+# Builds the FastAPI app: providers, planner, locator, routers and startup warm-up.
+# Every route depends on the launch token; brain errors become JSON error responses.
+
 import asyncio
 import logging
 from contextlib import asynccontextmanager
@@ -49,7 +52,6 @@ def create_app(settings: Settings) -> FastAPI:
 
 
 async def _warm_up(providers: Providers) -> None:
-    """Open the connection now so the first command does not pay for it."""
     try:
         await providers.chat.warm_up()
     except ProviderError as error:

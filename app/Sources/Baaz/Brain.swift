@@ -1,9 +1,9 @@
+// Where the brain is, and how to start it when nobody has.
+// --brain ws://127.0.0.1:PORT with BAAZ_BRAIN_TOKEN joins a running brain; otherwise it starts one
+// from the brain folder and stops it on quit; stdin closing means a crashed app leaves nothing.
+
 import Foundation
 
-/// Where the brain is, and how to start it when nobody has.
-///
-/// With `--brain ws://127.0.0.1:PORT` (and BAAZ_BRAIN_TOKEN set) Baaz joins a brain that is already
-/// running. Otherwise it starts one from the brain folder and stops it when Baaz quits.
 final class Brain {
     struct Endpoint { let url: URL; let token: String }
 
@@ -12,7 +12,7 @@ final class Brain {
     static let shared = Brain()
     private var process: Process?
     private var endpoint: Endpoint?
-    private var input: Pipe?   // the brain stops when this closes, so a crashed app leaves nothing running
+    private var input: Pipe?
 
     func find() async throws -> Endpoint {
         if let given = Arguments.value("brain") {
@@ -62,7 +62,6 @@ final class Brain {
         return endpoint
     }
 
-    /// The brain prints one line on stdout when it listens: {"type": "ready", "port": N}.
     private static func readyPort(from handle: FileHandle) async throws -> Int {
         try await withCheckedThrowingContinuation { continuation in
             let line = ReadyLine { result in
@@ -76,7 +75,6 @@ final class Brain {
         }
     }
 
-    /// Collects the brain's output up to its first line, and answers once.
     private final class ReadyLine: @unchecked Sendable {
         private let lock = NSLock()
         private var buffer = Data(), answered = false
@@ -109,7 +107,6 @@ final class Brain {
         }
     }
 
-    /// --brain-dir, BAAZ_BRAIN_DIR, or the "brain" folder beside "app" in the checkout this binary was built in.
     private static func folder() -> URL? {
         let files = FileManager.default
         func usable(_ url: URL) -> Bool { files.fileExists(atPath: url.appending(path: "baaz_brain/__main__.py").path) }
@@ -125,7 +122,6 @@ final class Brain {
         return nil
     }
 
-    /// The brain's own virtual environment if it has one, else uv, which makes it.
     private static func python(in folder: URL) -> (URL, [String])? {
         let files = FileManager.default
         let own = folder.appending(path: ".venv/bin/python")

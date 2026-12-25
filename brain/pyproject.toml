@@ -1,3 +1,7 @@
+# Python project for the brain. Run with "python -m baaz_brain" from this folder.
+# An editable install is unreliable: macOS can hide files in .venv, and Python skips hidden .pth.
+# agent/ril.py is copied code, so ruff leaves its formatting alone.
+
 [project]
 name = "baaz-brain"
 version = "0.1.0"
@@ -11,14 +15,11 @@ dependencies = [
     "websockets>=14",
 ]
 
-# Run with "python -m baaz_brain" from this folder. An editable install is not
-# reliable here: macOS can hide files in .venv, and Python skips hidden .pth files.
 [tool.uv]
 package = false
 
 [tool.ruff]
 line-length = 100
-# Copied code, kept as its authors wrote it.
 extend-exclude = ["baaz_brain/agent/ril.py"]
 
 [tool.pytest.ini_options]

@@ -1,8 +1,8 @@
 # pyright: basic, reportOptionalSubscript=false, reportOptionalMemberAccess=false, reportArgumentType=false
-"""RIL, read while the model writes it (the Mac's Ril.swift, in Python): every event as soon as it is complete, at > or », and typed text as it
-arrives. And what is wrong with a step, in words for the model (the Mac's Hands.problem): a step with a problem is not carried out at all.
+# RIL, read while the model writes it (the Mac's Ril.swift in Python): events as they complete.
+# A step is (event, name, args, keys), (text, typed) or (bad, what); a bad step is not carried out.
+# program() wraps an answer in « » and never leaves it open, or the app would wait for the rest.
 
-A step is ("event", name, args, held keys), ("text", typed text) or ("bad", what was there)."""
 import math
 
 MODIFIERS = {"ctrl": "ctrl", "control": "ctrl", "control_l": "ctrl", "shift": "shift", "shift_l": "shift", "alt": "alt", "alt_l": "alt", "option": "alt",
@@ -16,7 +16,6 @@ NAMES = {"minus": "-", "hyphen": "-", "plus": "+", "equal": "=", "equals": "=", 
 
 
 def character(key):
-    """The one character a key name writes, or None."""
     s = NAMES.get(key.lower(), key)
     return s if len(s) == 1 else None
 
@@ -44,7 +43,6 @@ class Reader:
         self.name, self.args, self.keys, self.in_keys = "", [], [], False
 
     def _in_string(self, c):
-        """One character inside quotes, escapes resolved -> (the character or None while an escape is open, at the closing quote)"""
         if not self.escape:
             if c == "\\": self.escape = "\\"; return None, False
             return (None, True) if c == '"' else (c, False)
@@ -103,7 +101,6 @@ class Reader:
 
 
 def problem(step):
-    """What is wrong with a step, in words for the model; None if it can be carried out."""
     if step[0] == "bad": return f"{step[1]} is not a RIL event"
     if step[0] != "event": return None
     _, n, a, held = step
@@ -131,42 +128,37 @@ def problem(step):
     return f"there is no event {n}"
 
 
-# ---- from live/session.py: an answer as the model wrote it -> a program the reader can carry out
 import re
 
 NOTHING = " Your last answer had no program in « », so nothing was carried out. If you have finished: «done!\"what you did or found\"»."
 OPEN, CLOSE = "「『《〈", "」』》〉"
 EVENTS = ("click", "right", "middle", "double", "triple", "move", "drag", "scroll", "key", "keydown", "keyup", "mousedown", "mouseup", "type", "answer", "pause", "noop", "done", "fail", "point", "note", "mark", "arrow", "clear")
-DRAW = ("point", "note", "mark", "arrow", "clear")             # on top of the screen, for the user (the Mac's overlay); not in the screenshots
+DRAW = ("point", "note", "mark", "arrow", "clear")
 
 
 LOOK = ("noop", "pause", "wait")
 
 
 def closing(answer):
-    """An answer in which no program was found: "done", if it says so at its end; "sentence", if it only speaks; "" if there is something like a command in it, or nothing at all."""
     if "«" in answer or not answer.strip(): return ""
     if re.search(r"\bdone!\W*$", answer): return "done"
     return "" if re.search(r"[A-Za-z_]{2,}![\w\"'(+-]|\b(" + "|".join(EVENTS + LOOK) + r")!", answer) else "sentence"
 
 
 def program(answer, over, one=False):
-    """-> the answer with its programs in « », and whether it ends here. The same program in other brackets is still one, and so is a line that begins with an event; what is inside
-    strings stays as it is. One answer, one program: what follows the first is for the next screenshot. A program ends where it wants to wait or look, and after something that is no event: what follows was meant for a later screen, or builds on what was not done.
-    Called again and again while the answer grows: what it has returned once never changes, so what cannot be judged yet is held back."""
-    def event(rest):                                                                    # does an event begin here? None: cannot be told yet
+    def event(rest):
         m = re.match(r"[ \t]*([a-z]*)(!?)", rest); name = m[1]
         if m[2]: return name in EVENTS
         return None if not over and m.end() == len(rest) and any(e.startswith(name) for e in EVENTS) else False
-    out, inside, quoted, line, k, forgot, slashed, marks = [], "", False, True, 0, False, False, 0                               # inside: "" no, "«" in brackets, "-" a line without any
-    begins = first = last = False                                                       # an event begins here; it is the program's first; it is the last one that counts
+    out, inside, quoted, line, k, forgot, slashed, marks = [], "", False, True, 0, False, False, 0
+    begins = first = last = False
     while k < len(answer):
         ch = answer[k]
         if inside and not quoted and begins:
             m = re.match(r"\s*([A-Za-z_]*)(!?)", answer[k:]); whole = m[2] or k + m.end() < len(answer)
             if not whole and not over: break
             begins = False
-            if inside == "<" and not first and not (m[2] and m[1] in EVENTS + LOOK): out.append("»"); return "".join(out), True      # (the > was its end)
+            if inside == "<" and not first and not (m[2] and m[1] in EVENTS + LOOK): out.append("»"); return "".join(out), True
             if m[1] in LOOK and whole: out.append("noop!»" if first else "»"); return "".join(out), True
             if not first: out.append(">")
             first, last = False, bool(m[1]) and whole and not (m[2] and m[1] in EVENTS)
@@ -174,7 +166,7 @@ def program(answer, over, one=False):
         if not inside:
             if ch == "«": inside = "«"; begins = first = True
             elif ch in OPEN or (line and not ch.isspace()):
-                mark = re.match(r"(?:[^\w\s\"«]{1,3}[ \t]*)?", answer[k:])[0] if line else ch; e = event(answer[k + len(mark):])      # any other mark in front of an event, at the beginning of a line, stands for «
+                mark = re.match(r"(?:[^\w\s\"«]{1,3}[ \t]*)?", answer[k:])[0] if line else ch; e = event(answer[k + len(mark):])
                 if e is None: break
                 if e: inside = "«" if ch in OPEN else "<" if mark else "-"; begins = first = True; out.append("«"); k += len(mark); continue
             line = ch == "\n" or (line and ch.isspace())
@@ -183,31 +175,30 @@ def program(answer, over, one=False):
                 if k + 1 == len(answer) and not over: break
                 if slashed and answer[k + 1:k + 2] == '"': out.append('"'); quoted = slashed = False; k += 2; continue
                 out.append(answer[k:k + 2]); k += 2; continue
-            if ch == "«": marks += 1; out.append("\\u00ab"); k += 1; continue               # quotation marks of the text itself, « so » or »so«: passed on in RIL's own way of writing them
+            if ch == "«": marks += 1; out.append("\\u00ab"); k += 1; continue
             if ch == "»":
                 if not marks and k + 1 == len(answer) and not over: break
                 if marks or answer[k + 1:k + 2] not in ("", ">", "\n", "«", "<"): marks = max(0, marks - 1); out.append("\\u00bb"); k += 1; continue
-                out.append('"»'); return "".join(out), True                               # else the closing quote was forgotten (one typed text in ten, once)
-            if ch == ">":                                                               # the same before the next event: type!"text>key!return
+                out.append('"»'); return "".join(out), True
+            if ch == ">":
                 e = event(answer[k + 1:])
                 if e is None: break
                 if e: out.append('"'); quoted, forgot = False, True; continue
             quoted = ch != '"'
-        elif ch == "\\" and (k + 1 == len(answer) or answer[k + 1] == '"'):                # type!\"text\" - quotes all the same
+        elif ch == "\\" and (k + 1 == len(answer) or answer[k + 1] == '"'):
             if k + 1 == len(answer):
                 if not over: break
                 k += 1; continue
             out.append('"'); quoted = slashed = True; marks = 0; k += 2; continue
         elif ch == '"':
-            if forgot and answer[k - 1] not in "!,": k += 1; continue                     # (there it is, too late)
+            if forgot and answer[k - 1] not in "!,": k += 1; continue
             quoted = True; marks = 0
-        elif ch == "!" and (answer[k - 1].isdigit() or answer[k - 1] in '")'): k += 1; continue        # click!10,20! - a stray one after the values; it never means anything there
+        elif ch == "!" and (answer[k - 1].isdigit() or answer[k - 1] in '")'): k += 1; continue
         elif ch == ">":
-            if last or one: out.append("»"); return "".join(out), True                  # one: only one event at a time (the user's rule, 2026-12-17)
-            begins = True; k += 1; continue                                             # (the > is written once it is known that the next event counts)
+            if last or one: out.append("»"); return "".join(out), True
+            begins = True; k += 1; continue
         elif ch == "»" or ch in CLOSE:
             out.append("»"); return "".join(out), True
         elif inside in ("-", "<") and ch == "\n" or inside == "<" and ch in "<]}`›": out.append("»"); return "".join(out), True
         out.append(ch); k += 1
-    return "".join(out) + (('"' if quoted else "") + "»" if over and inside and not first else ""), False      # (never left open: the app would wait for the rest and say nothing)
-
+    return "".join(out) + (('"' if quoted else "") + "»" if over and inside and not first else ""), False

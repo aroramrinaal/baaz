@@ -1,3 +1,7 @@
+# Sarvam speech recognition: batch /speech-to-text and realtime /speech-to-text-realtime/ws.
+# Realtime uses stream_type "fast", linear16 at 16 kHz, and Odia spelled "or-IN" (not "od-IN").
+# Sarvam rejects frames over 16,000 bytes; without "session.end" a disconnect is an error.
+
 import base64
 import json
 from collections.abc import AsyncIterator
@@ -12,7 +16,6 @@ from ..base import SpeechEvent, Transcript
 from ..http import HttpClient
 
 SAMPLE_RATE = 16_000
-# Sarvam rejects frames over 16,000 bytes on the "fast" stream type.
 MAX_FRAME_BYTES = 16_000
 
 
@@ -43,7 +46,6 @@ class SarvamSpeechToText:
     ) -> AsyncIterator["SarvamSpeechSession"]:
         params = {
             "model": self._model,
-            # Realtime is the one speech endpoint that spells Odia "or-IN".
             "language_code": "or-IN" if language == "od-IN" else language,
             "mode": mode,
             "stream_type": "fast",
@@ -100,7 +102,6 @@ class SarvamSpeechSession:
                         return
         except ConnectionClosed:
             pass
-        # Sarvam says goodbye with "session.end", so stopping without it is a fault.
         yield SpeechEvent(
             type="error", code="disconnected", message="Speech recognition disconnected", fatal=True
         )
@@ -109,7 +110,7 @@ class SarvamSpeechSession:
         try:
             await self._socket.send(json.dumps(message))
         except ConnectionClosed:
-            pass  # events() reports the disconnect
+            pass
 
 
 def _parse(message: dict) -> SpeechEvent | None:

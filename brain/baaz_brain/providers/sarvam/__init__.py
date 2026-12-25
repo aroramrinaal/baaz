@@ -1,3 +1,7 @@
+# Sarvam providers: the HTTP client, chat, speech, text tools and decider.
+# Chat uses /v2/chat/completions; Qwen thinks by default, so reasoning_effort is "none",
+# except for the conversations model, which has no such setting.
+
 from ...config import Settings
 from ..http import HttpClient
 from ..openai_compatible import OpenAICompatibleChat
@@ -21,7 +25,5 @@ def sarvam_http(settings: Settings) -> HttpClient:
 
 
 def sarvam_chat(http: HttpClient, model: str) -> OpenAICompatibleChat:
-    # Qwen thinks by default, which uses up max_tokens and often leaves the
-    # visible reply blank. The conversations model has no such setting.
     extra = {} if model == "sarvam-105b-conversations" else {"reasoning_effort": "none"}
     return OpenAICompatibleChat(http, path="/v2/chat/completions", model=model, extra=extra)

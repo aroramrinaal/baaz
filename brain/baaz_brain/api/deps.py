@@ -1,3 +1,6 @@
+# Shared dependencies and the language and speech-mode literals used by the API.
+# Any website can call localhost, so every route needs the launch token.
+
 import secrets
 from typing import Annotated, Literal
 
@@ -9,7 +12,6 @@ from ..agent.planner import Planner
 from ..config import Settings
 from ..providers.registry import Providers
 
-# The languages every Sarvam speech and text model handles.
 Language = Literal[
     "bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN",
     "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN",
@@ -19,7 +21,6 @@ SpeechMode = Literal["transcribe", "translate", "verbatim", "translit", "codemix
 
 
 def require_token(connection: HTTPConnection) -> None:
-    """Any website can call localhost, so every route needs the launch token."""
     settings: Settings = connection.app.state.settings
     scheme, _, token = connection.headers.get("authorization", "").partition(" ")
     if scheme.lower() == "bearer" and secrets.compare_digest(

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build Baaz with the Swift compiler alone, into .build/release/Baaz (where bundle.sh looks).
-# "swift build -c release" gives the same binary, but needs a working SwiftPM, which the
-# Command Line Tools without Xcode do not always have.
+# `swift build -c release` gives the same binary, but needs SwiftPM, which the Command Line Tools
+# without Xcode may not have.
+
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p .build/release

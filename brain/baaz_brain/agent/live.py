@@ -1,15 +1,6 @@
-"""A live session: screenshots in, one action out, again and again.
-
-The loop calls a chat provider over HTTP. How it works:
-
-- one action per screenshot, written in RIL and sent on while it is written
-- the model acts only on a screenshot taken after its last action was done
-- every screenshot says how long after that action it was taken
-- a broken or missing program is reported to the model with the next screenshot
-- two plain sentences in a row mean it has finished
-
-Only the newest screenshot is sent; older ones are collapsed to a line.
-"""
+# A live session: screenshots in, one action out, again and again, in RIL.
+# It acts only on a screenshot taken after the last action was done; only the newest one is sent.
+# Only the error type is logged, since messages may quote the screen; two plain sentences mean done.
 
 import asyncio
 import base64
@@ -43,23 +34,17 @@ def now() -> float:
 class LiveOptions:
     max_tokens: int = 300
     temperature: float = 0.0
-    # How long a screenshot may be waited for after an action before the model
-    # is shown an older one anyway.
     stale_after_ms: float = 1500
-    # Each ask is a paid request over the internet, so a wait rests this long
-    # first.
     noop_ms: float = 250
-    # Turns kept in the history. What the user said is never dropped.
     keep_turns: int = 80
-    # Turns without a word from the user before the session stops itself.
     max_turns: int = 400
 
 
 @dataclass
 class Frame:
     n: int
-    t: float  # when it was taken, on the app's clock, in ms
-    acted: int  # the last action the app had fully carried out by then
+    t: float
+    acted: int
     jpeg: bytes
     pointer: tuple[int, int] | None = None
 
@@ -89,7 +74,7 @@ class LiveSession:
         self.prose = 0
         self.hold = 0.0
         self.n = 0
-        self.need = 0  # the action a screenshot has to come after
+        self.need = 0
         self.need_at = 0.0
         self.base = (0, 0.0)
         self.errors: dict[int, list[str]] = {}
@@ -97,7 +82,6 @@ class LiveSession:
         self.pressed: list[str] = []
         self.since_said = 0
 
-    # ---- what arrives from the app
     def frame(self, frame: Frame) -> None:
         self.latest = frame
         self.wake.set()
@@ -130,9 +114,7 @@ class LiveSession:
         self.closed = True
         self.wake.set()
 
-    # ---- the loop
     def _fresh(self, frame: Frame | None) -> bool:
-        """Is this a screenshot to act on: unused, and taken after the last action was done?"""
         return (
             frame is not None
             and frame.n > self.used
@@ -167,7 +149,6 @@ class LiveSession:
             except asyncio.CancelledError:
                 raise
             except Exception as error:
-                # The message could quote the screen, so log only the type.
                 log.error("live turn failed: %s", type(error).__name__)
                 self.resting = True
                 await self.send(
@@ -180,7 +161,6 @@ class LiveSession:
                 )
 
     def _stamp(self, frame: Frame) -> str:
-        """When the screenshot was taken, counted from when the last action had been done."""
         at = f"The pointer is at {frame.pointer[0]},{frame.pointer[1]}." if frame.pointer else ""
         if not self.need:
             return at
@@ -190,8 +170,6 @@ class LiveSession:
             self.base = (self.need, frame.t)
         errors = self.errors.get(self.need)
         held = f" Held down: {', '.join(self.pressed)}." if self.pressed else ""
-        # Both times are on the app's clock. Without the time the action was
-        # done, count from the first screenshot after it, plus 50 ms.
         done = self.done_at.get(self.need)
         if done is not None and frame.t >= done - 50:
             age = max(0.0, (frame.t - done) / 1e3)
@@ -242,7 +220,7 @@ class LiveSession:
                     if self.stopped:
                         break
                     if not first:
-                        if self.said:  # the user went on talking: answer all of it at once
+                        if self.said:
                             say = " ".join([say, *self.said]).strip()
                             self.said.clear()
                             again = True
@@ -261,16 +239,14 @@ class LiveSession:
                     await aclose()
             if not again:
                 break
-        if self.stopped:  # the app has dropped it already: nothing more is sent for it
+        if self.stopped:
             return
-        if not first:  # the model said nothing at all
+        if not first:
             first = now()
             self.n += 1
         if not ends:
             act, _ = ril.program(text, True, True)
 
-        # Only a sentence, no program: it speaks to the user. Once it may have
-        # forgotten the program, and is told so; twice in a row means finished.
         kind = ril.closing(act)
         self.prose = self.prose + 1 if kind == "sentence" else 0
         if kind == "done" or self.prose == 2:
@@ -284,12 +260,10 @@ class LiveSession:
             self.errors.setdefault(self.n, []).append(ril.NOTHING)
         idle = body == "noop!»"
         events = _EVENTS.findall(body)
-        # Drawings change nothing in the screenshots: no waiting for them.
         draws = bool(events) and all(name in ril.DRAW for name, _ in events)
         self._track_held("«" + body)
         if not idle and not draws:
             self.need, self.need_at = self.n, ended
-        # In the history as it was understood, so that a wrong form is not copied.
         self.turns.append(Turn(say, stamp, act if "«" in act else text))
         self._shorten()
         self.since_said += 1
@@ -318,13 +292,11 @@ class LiveSession:
         )
 
     async def _action(self, frame: Frame, text: str, *, final: bool) -> None:
-        """The action so far, whole each time, so that a lost message loses nothing."""
         await self.send(
             {"type": "action", "n": self.n, "frame": frame.n, "final": final, "text": text}
         )
 
     def _track_held(self, command: str) -> None:
-        """What is held down from now on, for the screenshots to say."""
         for match in _HELD.finditer(command):
             keys = [k.strip().strip('"').lower() for k in match[2].split(",") if k.strip()]
             match match[1]:

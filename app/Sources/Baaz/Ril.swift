@@ -1,14 +1,14 @@
+// RIL, read while the model writes it: every event as soon as it is complete, at > or ».
+// Typed text is handed out as it arrives; Step carries an event's name, arguments and held keys.
+
 import Foundation
 
-/// A piece of an action that can be carried out now.
 enum Step: Equatable {
-    case event(String, [String], [String])   // name, arguments, keys held during it
-    case text(String)                        // typed text, as it arrives
+    case event(String, [String], [String])
+    case text(String)
     case bad(String)
 }
 
-/// RIL, read while the model writes it. The reference parser (ril_framing.py) hands out a program at its closing »; this one hands out every event as soon
-/// as it is complete, at > or », and typed text character by character.
 struct RilReader {
     private enum At { case outside, name, args, quoted, typed, after, broken }
     private var at = At.outside, name = "", args: [String] = [], word = "", keys: [String] = [], inKeys = false, escape = "", out: [Step] = [], run = ""
@@ -25,7 +25,6 @@ struct RilReader {
         if at != .after && !n.isEmpty { out.append(.event(n, args, keys)) }
         name = ""; args = []; keys = []; inKeys = false
     }
-    /// One character inside quotes, escapes resolved. -> the character, or nil while an escape is open; `done` at the closing quote.
     private mutating func inString(_ c: Character) -> (String?, Bool) {
         if escape.isEmpty { if c == "\\" { escape = "\\"; return (nil, false) }; return c == "\"" ? (nil, true) : (String(c), false) }
         escape.append(c)

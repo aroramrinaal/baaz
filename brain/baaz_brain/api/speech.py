@@ -1,4 +1,6 @@
-"""Voice in both directions."""
+# Speech: speak (linear16 is raw mono PCM), transcribe one recording, and live speech.
+# The live socket takes 16 kHz mono 16-bit PCM frames and {"type": "end"}; JSON events come back.
+# codemix is the default because it writes English words in English, matching labels on screen.
 
 import asyncio
 import json
@@ -30,7 +32,6 @@ class SpeakRequest(BaseModel):
 
 @router.post("/speak")
 async def speak(request: SpeakRequest, providers: ProvidersDep):
-    """Say something. Audio streams back; linear16 is raw mono PCM with no header."""
     audio = providers.text_to_speech.speak(**request.model_dump())
     return await stream_response(audio, MEDIA_TYPES[request.codec])
 
@@ -42,7 +43,6 @@ async def transcribe(
     language: Annotated[LanguageOrAuto, Form()] = "auto",
     mode: Annotated[SpeechMode, Form()] = "codemix",
 ) -> Transcript:
-    """Turn one recording of up to 30 seconds into text."""
     return await providers.speech_to_text.transcribe(
         await read_upload(audio, 10_000_000),
         filename=audio.filename or "audio.wav",
@@ -57,16 +57,10 @@ async def listen(
     socket: WebSocket,
     providers: ProvidersDep,
     language: LanguageOrAuto = "auto",
-    # codemix writes English words in English, so they match labels on screen.
     mode: SpeechMode = "codemix",
     silence_ms: Annotated[int, Query(ge=100, le=5000)] = 500,
     keyterm: Annotated[list[str], Query(max_length=50)] = [],  # noqa: B006
 ):
-    """Live speech to text.
-
-    Send binary frames of 16 kHz mono 16-bit PCM, then {"type": "end"}.
-    Get JSON events: ready, speech_start, partial, speech_end, final, error, end.
-    """
     await socket.accept()
     try:
         async with providers.speech_to_text.listen(
@@ -100,7 +94,6 @@ async def _relay(socket: WebSocket, session: SpeechSession) -> None:
 
     tasks = [asyncio.create_task(microphone()), asyncio.create_task(transcripts())]
     try:
-        # The microphone side only stops when the app hangs up.
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for task in done:
             task.result()

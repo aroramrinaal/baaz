@@ -1,3 +1,6 @@
+// Tests for the streaming RIL reader: events, typed text pieces, held keys and escapes.
+// Also checks Hands.problem and Model.ending, which turn parsed steps into words for the user.
+
 import XCTest
 @testable import Baaz
 

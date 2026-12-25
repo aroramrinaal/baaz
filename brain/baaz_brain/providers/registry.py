@@ -1,4 +1,5 @@
-"""Picks a provider for each job. Swap one here without touching the rest."""
+# Picks a provider for each job. Swap one here without touching the rest.
+# All providers share one Sarvam HTTP client, closed together on shutdown.
 
 from dataclasses import dataclass
 

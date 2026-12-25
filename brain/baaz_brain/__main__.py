@@ -1,4 +1,6 @@
-"""Starts the brain on 127.0.0.1 and prints one JSON "ready" line on stdout."""
+# Starts the brain on 127.0.0.1 and prints one JSON ready line on stdout.
+# stdout carries only the ready line; uvicorn's INFO logs show WebSocket URLs with keyterms,
+# which can be screen labels, so uvicorn.error is kept at WARNING.
 
 import argparse
 import json
@@ -32,10 +34,8 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    # stdout carries only the ready line.
     logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    # At INFO this logs WebSocket URLs, and keyterms in them can be screen labels.
     logging.getLogger("uvicorn.error").setLevel(logging.WARNING)
 
     try:

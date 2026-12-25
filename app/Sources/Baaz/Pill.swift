@@ -1,8 +1,9 @@
+// The pill at the top of the screen, in glass, as small as it can be: what to do, and stop.
+// It widens while you type; under it, for a while, what was asked or what it answers.
+// The × (on hover) pauses or quits when paused; each text gets its own width so height fits.
+
 import SwiftUI
 
-/// The pill at the top of the screen, in glass, as small as it can be: what to do, and stop while it works.
-/// It widens while you type. Under it, for a while, what was asked or what it answers.
-/// The × (on hover) pauses, and quits when paused.
 struct Pill: View {
     @ObservedObject var model: Model
     @FocusState private var focused: Bool
@@ -93,8 +94,6 @@ struct Pill: View {
             .transition(.opacity.combined(with: .offset(y: -6)))
     }
 
-    /// How wide a text is on one line, at most `most` (then it wraps): every text here gets a width of
-    /// its own, or its height comes out as if it were one line.
     static func width(_ text: String, _ font: NSFont, most: CGFloat) -> CGFloat {
         let box = (text as NSString).boundingRect(with: CGSize(width: 100_000, height: 100_000), options: [.usesLineFragmentOrigin], attributes: [.font: font])
         return min(most, ceil(box.width) + 2)

@@ -1,3 +1,6 @@
+# Settings for the brain, read from the environment.
+# Secrets use repr=False so they stay out of logs and tracebacks; the live model must read images.
+
 import os
 from dataclasses import dataclass, field
 
@@ -8,12 +11,10 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True)
 class Settings:
-    # repr=False keeps both secrets out of logs and tracebacks.
     sarvam_api_key: str = field(repr=False)
     token: str = field(repr=False)
     sarvam_base_url: str = "https://api.sarvam.ai"
     chat_model: str = "qwen38-27b"
-    # Reads the screenshots in a live session, so it must be a model that reads images.
     live_model: str = "qwen38-27b"
     decision_model: str = "sarvam-prism"
     stt_model: str = "saaras:v4"
