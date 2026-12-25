@@ -1,0 +1,20 @@
+[project]
+name = "baaz-brain"
+version = "0.1.0"
+description = "The Python brain behind Baaz"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "python-multipart>=0.0.20",
+    "uvicorn>=0.34",
+    "websockets>=14",
+]
+
+# Run with "python -m baaz_brain" from this folder. An editable install is not
+# reliable here: macOS can hide files in .venv, and Python skips hidden .pth files.
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100

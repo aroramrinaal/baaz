@@ -1,0 +1,35 @@
+import os
+from dataclasses import dataclass, field
+
+
+class ConfigError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Settings:
+    # repr=False keeps both secrets out of logs and tracebacks.
+    sarvam_api_key: str = field(repr=False)
+    token: str = field(repr=False)
+    sarvam_base_url: str = "https://api.sarvam.ai"
+    chat_model: str = "qwen38-27b"
+    decision_model: str = "sarvam-prism"
+    stt_model: str = "saaras:v4"
+    tts_model: str = "bulbul:v4-flash"
+    tts_speaker: str = "sanchita_hi_assistant"
+    risk_threshold: float = 0.5
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        def required(name: str) -> str:
+            value = os.environ.get(name, "").strip()
+            if not value:
+                raise ConfigError(f"{name} is not set")
+            return value
+
+        return cls(
+            sarvam_api_key=required("SARVAM_API_KEY"),
+            token=required("BAAZ_BRAIN_TOKEN"),
+            chat_model=os.environ.get("BAAZ_CHAT_MODEL", cls.chat_model),
+            tts_speaker=os.environ.get("BAAZ_TTS_SPEAKER", cls.tts_speaker),
+        )
