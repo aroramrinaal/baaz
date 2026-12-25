@@ -18,5 +18,6 @@ struct StepTrail: View {
         }
         .animation(.settle, value: run.moves)
         .animation(.settle, value: run.outcome)
+        .geometryGroup()  // the trail rides with its card, and only its own steps move by themselves
     }
 }

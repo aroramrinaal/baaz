@@ -12,7 +12,7 @@ final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
         let panel = KeyPanel(contentRect: CGRect(x: 0, y: 0, width: small, height: small), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         let view = NSHostingView(rootView: RootView(model: model))
         view.sizingOptions = []
-        panel.contentView = view
+        panel.contentView = Stage(view)
         panel.appearance = NSAppearance(named: .aqua)
         panel.isOpaque = false
         panel.backgroundColor = .clear

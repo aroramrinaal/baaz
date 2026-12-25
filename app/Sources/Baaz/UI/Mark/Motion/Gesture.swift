@@ -8,25 +8,22 @@ enum Gesture {
     case perk
     /// The bar folds away: the head goes down between the shoulders.
     case tuck
-    /// Done: two nods.
+    /// Done: one nod.
     case nod
     /// It did not work out: the head sinks, and comes back up.
     case sag
-    /// A letter was typed: the least movement you can see.
+    /// Once in a while, for no reason: a small dip of the beak.
     case peck
-    /// It just did something for you.
-    case strike
 
     typealias Kick = (after: Double, kick: (inout FalconBody) -> Void)
 
     var kicks: [Kick] {
         switch self {
-        case .perk: [(0, { $0.height.speed -= 2.2 }), (0.1, { $0.height.speed += 4.6; $0.pitch.speed -= 210 })]
-        case .tuck: [(0, { $0.height.speed -= 3; $0.pitch.speed += 190 })]
-        case .nod: [(0.15, { $0.pitch.speed += 300 }), (0.47, { $0.pitch.speed += 230 })]
+        case .perk: [(0, { $0.height.speed -= 2.2 }), (0.1, { $0.height.speed += 4.6 })]
+        case .tuck: [(0, { $0.height.speed -= 3 })]
+        case .nod: [(0.15, { $0.pitch.speed += 280 })]
         case .sag: [(0.1, { $0.pitch.speed += 260; $0.height.speed -= 2.4 })]
-        case .peck: [(0, { $0.pitch.speed += 34 })]
-        case .strike: [(0, { $0.pitch.speed += 120; $0.height.speed -= 1.2 })]
+        case .peck: [(0, { $0.pitch.speed += 170 })]
         }
     }
 }

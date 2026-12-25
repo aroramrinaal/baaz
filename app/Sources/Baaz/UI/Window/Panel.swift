@@ -53,8 +53,10 @@ import SwiftUI
         if let window { fit(window.frame.size) }
     }
 
-    static func fit(_ size: CGSize) {
-        guard let window, size.width > 0 else { return }
+    static func fit(_ glass: CGSize) {
+        guard let window, glass.width > 0 else { return }
+        // An even width, or the middle of the window would shiver by half a point as the bar opens.
+        let size = CGSize(width: (glass.width / 2).rounded(.up) * 2, height: glass.height.rounded(.up))
         shrink?.cancel()
         place(CGSize(width: max(size.width, window.frame.width), height: max(size.height, window.frame.height)))
         guard window.frame.size != size else { return }

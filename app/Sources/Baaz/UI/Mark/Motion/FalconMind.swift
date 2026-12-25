@@ -1,5 +1,5 @@
-// Why the falcon moves. It faces ahead and blinks, and after a while it dozes; dozing needs no
-// clock at all. Only when it is curious does it look about. Birds do not pan: the eye goes first,
+// Why the falcon moves. It faces ahead and blinks, once in a while it dips its beak, and after a
+// while it dozes; dozing needs no clock at all. Only when it is curious does it look about. Birds do not pan: the eye goes first,
 // and the head follows in one quick snap once the thing is far enough off.
 
 import Foundation
@@ -14,6 +14,7 @@ struct FalconMind {
     private var stirred = -Double.infinity
     private var glance = Double.infinity, glanceEnds = Double.infinity
     private var blink = Double.infinity, blinkEnds = -Double.infinity
+    private var peck = Double.infinity
     private var due: [(at: Double, kick: (inout FalconBody) -> Void)] = []
 
     /// Something happened: wake up, and start counting towards the next doze again.
@@ -22,6 +23,7 @@ struct FalconMind {
             isDozing = false
             glance = now + 2 + 3 * dice()
             blink = now + 1.5 + 3 * dice()
+            peck = now + Self.restsBeak(dice())
         }
         stirred = now
     }
@@ -45,6 +47,11 @@ struct FalconMind {
             blink = now + (senses.mood == .thinking ? 2 : 3.5) + 4 * dice()
         }
 
+        if now >= peck, !isDozing {
+            if senses.mood != .troubled { due += Gesture.peck.kicks.map { (now + $0.after, $0.kick) } }
+            peck = now + Self.restsBeak(dice())
+        }
+
         body.facing.target = aim.facing
         body.pitch.target = senses.mood == .troubled ? 9 : isDozing ? 10 : aim.pitch
         body.gazeX.target = aim.gaze.x
@@ -53,10 +60,13 @@ struct FalconMind {
         body.height.target = isDozing || senses.mood == .troubled ? 0.96 : 1
     }
 
+    /// The beak is a distraction when it moves often: half a minute to a minute apart.
+    private static func restsBeak(_ dice: Double) -> Double { 30 + 30 * dice }
+
     /// When there is next something to do, if nothing happens before then.
     func next(after now: Double) -> Double? {
         guard !isDozing else { return nil }
-        let times = [blink, blinkEnds, glance, glanceEnds, stirred + Self.dozesAfter + 0.01] + due.map(\.at)
+        let times = [blink, peck, blinkEnds, glance, glanceEnds, stirred + Self.dozesAfter + 0.01] + due.map(\.at)
         return times.filter { $0 > now && $0.isFinite }.min()
     }
 

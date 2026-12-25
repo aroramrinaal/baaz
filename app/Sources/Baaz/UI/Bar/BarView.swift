@@ -33,7 +33,7 @@ struct BarView: View {
         .contextMenu { BarMenu(model: model) }
     }
 
-    /// Words wait for the bar to have room for them, and are gone before it closes.
+    /// Words wait for the ones before them to go and for the bar to have room, and are gone before it closes.
     private static let arrive = AnyTransition.asymmetric(
         insertion: .opacity.animation(.easeOut(duration: 0.22).delay(0.14)),
         removal: .opacity.animation(.easeOut(duration: 0.08))
@@ -55,9 +55,9 @@ struct BarView: View {
             StatusLine(text: status)
                 .contentShape(Rectangle())
                 .onTapGesture { Panel.summon() }
-                .transition(.opacity)
+                .transition(Self.arrive)
         } else {
-            RequestField(model: model).transition(.opacity)
+            RequestField(model: model).transition(Self.arrive)
         }
     }
 
@@ -68,7 +68,7 @@ struct BarView: View {
     }
 
     private var cues: FalconCues {
-        FalconCues(mood: mood, open: open, outcome: model.run?.outcome, steps: model.run?.count ?? 0, letters: model.typed.count)
+        FalconCues(mood: mood, open: open, outcome: model.run?.outcome)
     }
 
     private var mood: FalconCues.Mood {

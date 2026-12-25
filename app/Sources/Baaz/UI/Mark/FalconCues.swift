@@ -8,8 +8,6 @@ struct FalconCues: Equatable {
     /// asks for this; in the bar the falcon always faces right.
     var curious = false
     var outcome: Run.Outcome?
-    var steps = 0
-    var letters = 0
 
     func gestures(since old: FalconCues) -> [Gesture] {
         var all: [Gesture] = []
@@ -18,8 +16,6 @@ struct FalconCues: Equatable {
             if outcome == .done { all.append(.nod) }
             if outcome == .failed { all.append(.sag) }
         }
-        if steps > old.steps { all.append(.strike) }
-        if letters > old.letters { all.append(.peck) }
         return all
     }
 }
