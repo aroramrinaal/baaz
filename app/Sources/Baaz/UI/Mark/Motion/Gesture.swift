@@ -10,8 +10,8 @@ enum Gesture {
     case tuck
     /// Done: two nods.
     case nod
-    /// It did not work out: a shake of the head.
-    case shake
+    /// It did not work out: the head sinks, and comes back up.
+    case sag
     /// A letter was typed: the least movement you can see.
     case peck
     /// It just did something for you.
@@ -24,7 +24,7 @@ enum Gesture {
         case .perk: [(0, { $0.height.speed -= 2.2 }), (0.1, { $0.height.speed += 4.6; $0.pitch.speed -= 210 })]
         case .tuck: [(0, { $0.height.speed -= 3; $0.pitch.speed += 190 })]
         case .nod: [(0.15, { $0.pitch.speed += 300 }), (0.47, { $0.pitch.speed += 230 })]
-        case .shake: [(0.1, { $0.facing.speed -= 13 }), (0.32, { $0.facing.speed -= 11 }), (0.54, { $0.facing.speed -= 7 })]
+        case .sag: [(0.1, { $0.pitch.speed += 260; $0.height.speed -= 2.4 })]
         case .peck: [(0, { $0.pitch.speed += 34 })]
         case .strike: [(0, { $0.pitch.speed += 120; $0.height.speed -= 1.2 })]
         }

@@ -1,6 +1,6 @@
-// Why the falcon moves. Birds do not pan: the eye goes first, and the head follows in one quick
-// snap once the thing is far enough off. With nothing to look at it glances about now and then,
-// blinks, and after a while it dozes; dozing needs no clock at all.
+// Why the falcon moves. It faces ahead and blinks, and after a while it dozes; dozing needs no
+// clock at all. Only when it is curious does it look about. Birds do not pan: the eye goes first,
+// and the head follows in one quick snap once the thing is far enough off.
 
 import Foundation
 
@@ -61,18 +61,13 @@ struct FalconMind {
     }
 
     private mutating func look(_ senses: Senses, at now: Double) {
+        guard senses.curious else { aim = .ahead; return }
         if let quarry = senses.quarry {
             follow(Aim(at: quarry, from: aim.facing), at: now)
-            glance = now + (senses.mood == .thinking ? 0.5 : 2) + 2 * dice()
+            glance = now + 2 + 2 * dice()
             glanceEnds = now
-        } else if !senses.attending && senses.mood != .thinking {
-            // Idle with the bar folded away: face ahead in place instead of glancing about and
-            // turning over its shoulder. Blinking and dozing are handled in `think`.
-            aim = .ahead
-        } else if isDozing {
-            aim.gaze = .zero
         } else if now >= glance {
-            wander(senses, at: now)
+            wander(at: now)
         } else if now >= glanceEnds {
             glanceEnds = .infinity
             follow(.ahead, at: now)
@@ -89,14 +84,10 @@ struct FalconMind {
         }
     }
 
-    /// Working, it searches: quick looks all over, over its shoulder too. Idle, it only glances.
-    private mutating func wander(_ senses: Senses, at now: Double) {
-        let searching = senses.mood == .thinking
-        let away = searching ? dice() < 0.28 : !senses.attending && dice() < 0.12
-        let reach = searching ? 13.0 : 6.0
-        follow(Aim(facing: away ? -1 : 1, pitch: (dice() * 2 - 1) * reach, gaze: CGPoint(x: dice() * 1.6 - 0.6, y: dice() * 1.4 - 0.7)), at: now)
-        let holds = searching ? 0.45 + 0.9 * dice() : 0.9 + dice()
-        glance = now + holds + (searching ? 0 : 4 + 5 * dice())
-        glanceEnds = searching ? .infinity : now + holds
+    /// A short glance at nothing much, never over its shoulder.
+    private mutating func wander(at now: Double) {
+        follow(Aim(pitch: (dice() * 2 - 1) * 6, gaze: CGPoint(x: dice() * 1.6 - 0.6, y: dice() * 1.4 - 0.7)), at: now)
+        glanceEnds = now + 0.9 + dice()
+        glance = glanceEnds + 4 + 5 * dice()
     }
 }

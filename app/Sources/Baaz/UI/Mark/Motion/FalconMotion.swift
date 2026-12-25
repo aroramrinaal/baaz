@@ -1,6 +1,6 @@
 // Runs the falcon: on each frame it takes in what there is to see, lets the mind decide and the
 // body move, and puts out a pose. Once everything is at rest the clock stops, and it is set
-// going again by the next glance or blink, by the pointer coming near, or by the bar.
+// going again by the next blink or glance, by the bar, or by the pointer if it is curious.
 
 import AppKit
 import Observation
@@ -22,7 +22,7 @@ import Observation
         self.perch = perch
         lookout.place = { [weak perch] in perch?.place }
         lookout.onSight = { [weak self] in self?.stir() }
-        lookout.start()
+        watch()
         mind.stir(at: CACurrentMediaTime())
         stir()
     }
@@ -39,7 +39,13 @@ import Observation
         let now = CACurrentMediaTime()
         for gesture in new.gestures(since: cues) { mind.perform(gesture, at: now) }
         cues = new
+        watch()
         stir()
+    }
+
+    /// Keep an eye on the pointer only while it is curious.
+    private func watch() {
+        if cues.curious, perch != nil { lookout.start() } else { lookout.stop() }
     }
 
     /// Start the clock, if it is not going already.
@@ -55,12 +61,8 @@ import Observation
         last = now
         feelThePerchMove()
 
-        // Folded away or done greeting, it does not watch the pointer: only an open, curious
-        // falcon or work in progress gives it something to look at.
-        let working = cues.mood == .thinking
-        let lively = cues.open && cues.curious
-        let quarry = isStill || !(lively || working) ? nil : lookout.quarry(working: working, at: now)
-        let senses = Senses(mood: cues.mood, quarry: quarry, attending: lively)
+        let quarry = isStill || !cues.curious ? nil : lookout.quarry(at: now)
+        let senses = Senses(mood: cues.mood, quarry: quarry, curious: cues.curious, attending: cues.open)
         mind.think(senses, at: now, moving: &body)
         if isStill { holdStill() } else { body.step(time) }
         if pose != body.pose { pose = body.pose }

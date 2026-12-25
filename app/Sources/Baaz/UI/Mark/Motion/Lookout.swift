@@ -1,5 +1,4 @@
-// What the falcon could be looking at: the spot where Baaz just acted while it works,
-// and otherwise your pointer, as long as it is near and moving.
+// What a curious falcon could be looking at: your pointer, as long as it is near and moving.
 
 import AppKit
 
@@ -23,6 +22,7 @@ import AppKit
     func stop() {
         ears.forEach(NSEvent.removeMonitor)
         ears = []
+        seen = nil
     }
 
     private func look() {
@@ -34,13 +34,8 @@ import AppKit
     }
 
     /// From the falcon to its quarry, with y down.
-    func quarry(working: Bool, at now: Double) -> CGVector? {
-        guard let place = place() else { return nil }
-        if working {
-            guard let act = Overlay.shared.lastAct, now - act.when < 2.2, let top = NSScreen.screens.first?.frame.maxY else { return nil }
-            return CGVector(dx: act.at.x - place.x, dy: place.y - (top - act.at.y))
-        }
-        guard let seen, now - seen.when < Self.interest else { return nil }
+    func quarry(at now: Double) -> CGVector? {
+        guard let place = place(), let seen, now - seen.when < Self.interest else { return nil }
         return CGVector(dx: seen.at.x - place.x, dy: place.y - seen.at.y)
     }
 
