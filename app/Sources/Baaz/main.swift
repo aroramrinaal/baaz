@@ -1,4 +1,4 @@
-// Entry point for Baaz: the app, the RIL reader, the overlay preview and the capture check.
+// Entry point for Baaz: the app, its preview, the RIL reader, the overlay preview and the capture check.
 // NSApplication.shared is needed for the window server connection capture needs.
 // Baaz ril prints each parser step; Baaz overlay runs with dry hands; Baaz look captures.
 
@@ -17,6 +17,9 @@ func fail(_ message: String) -> Never {
 switch Arguments.mode {
 case "app":
     MainActor.assumeIsolated { Panel.run() }
+
+case "preview":
+    MainActor.assumeIsolated { Rehearsal.run() }
 
 case "ril":
     var reader = RilReader()
@@ -62,5 +65,5 @@ case "look":
     eyes.stop()
 
 default:
-    fail("Baaz [app | ril | overlay | look]")
+    fail("Baaz [app | preview | ril | overlay | look]")
 }

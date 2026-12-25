@@ -1,0 +1,67 @@
+// `Baaz preview`: the real interface with a made-up task. No capture, no clicks, no brain.
+// --state orb|field|working|done|failed|trouble|welcome holds one; without it the whole task plays.
+
+import AppKit
+
+@MainActor enum Rehearsal {
+    private static var model: Model { Panel.model }
+    private static let request = "Safari kholo aur Delhi ka mausam batao"
+    private static let program = ["«key!cmd,space»", "«type!\"Safari\"»", "«key!return»", "«click!480,60»", "«type!\"Delhi weather\"»", "«key!return»"]
+
+    static func run() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        Panel.open()
+        MenuBar.shared.install(model)
+        Task { if let state = Arguments.value("state") { hold(state) } else { await play() } }
+        app.run()
+    }
+
+    private static func hold(_ state: String) {
+        switch state {
+        case "orb": break
+        case "field": Panel.summon()
+        case "working": begin(moves: 4)
+        case "done": begin(moves: 6); finish(.done, "दिल्ली में अभी 14°C है, हल्का कोहरा है। कल सुबह घना कोहरा रह सकता है।")
+        case "failed": begin(moves: 3); finish(.failed, "Safari did not open. Is it still installed?")
+        case "trouble": model.trouble = .permission(.control)
+        case "welcome": WelcomeWindow.show()
+        default: fail("--state orb | field | working | done | failed | trouble | welcome")
+        }
+    }
+
+    private static func begin(moves: Int) {
+        model.run = Run(request, at: .now.addingTimeInterval(-Double(moves)))
+        model.timing = "412 ms"
+        model.state = .working
+        for number in 0..<moves { act(number) }
+    }
+
+    private static func act(_ number: Int) {
+        if let move = Narrator.move(program[number], number: number, in: number < 3 ? "Finder" : "Safari") { model.run?.add(move) }
+    }
+
+    private static func finish(_ outcome: Run.Outcome, _ reply: String) {
+        model.state = .ready
+        model.run?.end(outcome, reply)
+    }
+
+    private static func play() async {
+        func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        while true {
+            await wait(1.5)
+            Panel.summon()
+            await wait(1)
+            for letter in request { model.typed.append(letter); await wait(0.04) }
+            await wait(0.5)
+            model.typed = ""
+            Panel.giveBackKeys()
+            begin(moves: 0)
+            for number in program.indices where model.run?.isLive == true { await wait(1.1); act(number) }
+            await wait(1.2)
+            if model.run?.isLive == true { finish(.done, "दिल्ली में अभी 14°C है, हल्का कोहरा है।") }
+            await wait(6)
+            Panel.fold()
+        }
+    }
+}

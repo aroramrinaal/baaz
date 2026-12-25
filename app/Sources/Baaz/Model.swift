@@ -1,6 +1,6 @@
-// What the pill shows, and the life of a session: paused, connecting, ready, working.
+// What the bar and card show, and the life of a session: paused, connecting, ready, working.
 // Paused means nothing is captured or clicked; every event from an old session is ignored.
-// A failed start is not retried: it says why and pauses. An empty done! is nothing to show.
+// A failed start is not retried: it says why, pauses and gives the request back to the field.
 
 import AppKit
 import SwiftUI
@@ -9,25 +9,25 @@ import SwiftUI
     enum State: String { case connecting, ready, working, off = "paused", lost = "no brain" }
 
     @Published var state = State.off { didSet { Overlay.shared.working(state == .working) } }
-    @Published var words = "" { didSet { fade() } }
-    @Published var action = ""
-    @Published var timing = ""
+    @Published var run: Run? { didSet { if run?.outcome != oldValue?.outcome { keepRun() } } }
     @Published var typed = ""
-    @Published var problem = ""
-    @Published var result = "" { didSet { if !result.isEmpty { words = "" }; keepResult() } }
-    @Published var failed = false
+    @Published var timing = ""
+    @Published var trouble: Trouble?
+    @Published var composing = false
+    @Published var hoveringCard = false
 
-    var chip: (text: String, isProblem: Bool)? { !problem.isEmpty ? (problem, true) : words.isEmpty ? nil : (words, false) }
+    var busy: Bool { state == .working || (state == .connecting && pending != nil) }
+    var expanded: Bool { composing || !typed.isEmpty || run != nil || trouble != nil }
     private(set) var pending: String?
 
     private let eyes = Eyes()
     private var hands: Hands!
     private var session: Session?
     private var stopKey: StopKey?
-    private var running = false
+    private var capturing = false
     private var epoch = 0
     private var seeTurn = 0
-    private var fading: DispatchWorkItem?, resultFading: DispatchWorkItem?
+    private var dismissing: DispatchWorkItem?
 
     func start() {
         hands = Hands(area: { [eyes] in eyes.area })
@@ -35,28 +35,33 @@ import SwiftUI
         Overlay.shared.glide = 0.12
         let hands = hands!
         Eyes.agent = { hands.pointer }
+        hands.beforePointing = { points in DispatchQueue.main.sync { MainActor.assumeIsolated { Panel.stepAside(for: points) } } }
         hands.show = { name, points, text in MainActor.assumeIsolated { Overlay.shared.act(name, points, text) } }
 
-        if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
-        if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
-            problem = "Allow Baaz under Privacy & Security: Accessibility, then start it again"
-        }
-        stopKey = StopKey { [weak self] in self?.stop() }
+        listenForStop()
         eyes.onBlind = { [weak self] in Task { @MainActor in self?.seeAgain() } }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.seeAgain() }
         }
     }
 
+    /// Esc can only be heard once Accessibility is allowed, so this is tried again until it works.
+    private func listenForStop() {
+        guard stopKey?.works != true else { return }
+        stopKey = StopKey { [weak self] in self?.stop() }
+    }
+
     func send() {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        typed = ""
         guard !text.isEmpty else { return }
+        guard Permission.control.isGranted else { trouble = .permission(.control); return }
+        listenForStop()
+        typed = ""
+        trouble = nil
         Panel.giveBackKeys()
         if session != nil, state == .ready || state == .working { say(text) } else {
             pending = text
-            result = ""
-            words = text
+            run = Run(text)
             if state == .off { toggle() }
         }
     }
@@ -65,11 +70,17 @@ import SwiftUI
         guard state != .off else { return }
         pending = nil
         if let session { session.stop(); state = .ready }
-        action = "stopped"
+        run?.end(.stopped)
         Overlay.shared.reset()
     }
 
-    func close() { if state == .off { NSApp.terminate(nil) } else { toggle() } }
+    func dismiss() {
+        if busy { stop() }
+        run = nil
+        trouble = nil
+    }
+
+    func pause() { if state != .off { toggle() } }
 
     func toggle() {
         epoch += 1
@@ -86,6 +97,7 @@ import SwiftUI
             session = nil
             state = .off
             pending = nil
+            run?.end(.stopped)
             old?.stop()
             shut()
             old?.close()
@@ -93,49 +105,56 @@ import SwiftUI
     }
 
     private func open() async {
-        guard !running, state != .off else { return }
+        guard !capturing, state != .off else { return }
         let mine = epoch
-        running = true
+        capturing = true
         do { try await eyes.start() } catch {
             guard mine == epoch else { return }
             shut()
-            state = .off
-            pending = nil
-            problem = "Allow Baaz under Privacy & Security: Screen Recording, then start it again"
+            giveUp(.permission(.screen))
             return
         }
-        guard running, mine == epoch else { return }
-        if problem.contains("Screen Recording") { problem = "" }
+        guard capturing, mine == epoch else { return }
+        if trouble == .permission(.screen) || trouble == .blind { trouble = nil }
         Overlay.shared.cover(eyes.area)
     }
 
+    /// Pause, say why, and put a request that never started back in the field.
+    private func giveUp(_ why: Trouble) {
+        state = .off
+        if let text = pending, typed.isEmpty { typed = text }
+        pending = nil
+        run = nil
+        trouble = why
+    }
+
     private func shut() {
-        guard running else { return }
-        running = false
+        guard capturing else { return }
+        capturing = false
         seeTurn += 1
         Overlay.shared.reset()
         eyes.stop()
     }
 
     private func seeAgain() {
-        guard running else { return }
+        guard capturing else { return }
         seeTurn += 1
         let mine = seeTurn
         hands.drop()
         eyes.stop()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(400))
-            while running, mine == seeTurn {
+            while capturing, mine == seeTurn {
                 do {
                     try await eyes.start()
-                    guard running, mine == seeTurn else { return }
+                    guard capturing, mine == seeTurn else { return }
                     Overlay.shared.cover(eyes.area)
-                    if problem.hasPrefix("The screen") { problem = "" }
+                    if trouble == .blind { trouble = nil }
                     return
                 } catch {
-                    guard running, mine == seeTurn else { return }
+                    guard capturing, mine == seeTurn else { return }
                     eyes.stop()
-                    problem = "The screen cannot be seen just now, trying again."
+                    trouble = .blind
                     try? await Task.sleep(for: .seconds(1))
                 }
             }
@@ -149,13 +168,11 @@ import SwiftUI
             guard mine == epoch else { return }
             epoch += 1
             shut()
-            state = .off
-            pending = nil
-            problem = "\(error)"
+            giveUp(Permission.key.isGranted ? .brain("\(error)") : .permission(.key))
             return
         }
         guard mine == epoch, state == .connecting else { return }
-        if problem.hasPrefix("SARVAM") || problem.contains("brain") { problem = "" }
+        if case .brain = trouble { trouble = nil }
 
         let s = Session(link: Link(url: endpoint.url, token: endpoint.token), eyes: eyes, hands: hands)
         session = s
@@ -168,28 +185,22 @@ import SwiftUI
             guard let s, self.session === s else { return }
             self.session = nil
             self.state = .lost
+            self.run?.end(.failed, "Lost the connection to the brain. Ask again in a moment.")
             self.retry()
         } }
-        s.onAction = { [weak s] _, text, final in Task { @MainActor in
-            guard let s, self.session === s, self.state != .off else { return }
-            if text != "«noop!»" { self.action = text }
+        s.onAction = { [weak s] number, text, final in Task { @MainActor in
+            guard let s, self.session === s, self.state != .off, self.run?.isLive == true else { return }
+            if let move = Narrator.move(text, number: number, in: FrontApp.shared.name) { self.run?.add(move) }
             guard final else { return }
-            self.state = ["done!", "fail!", "answer!"].contains { text.contains($0) } ? .ready : .working
-            if let end = Model.ending(text) {
-                self.failed = end.failed
-                self.result = end.text
-                if end.text.isEmpty { self.words = "" }
-            }
+            if let end = Model.ending(text) { self.finish(end.failed ? .failed : .done, end.text) } else { self.state = .working }
         } }
         s.onTurn = { [weak s] turn in Task { @MainActor in
             guard let s, self.session === s, let ms = turn["model_ms"] as? Int else { return }
-            self.timing = "answers in \(ms) ms"
+            self.timing = "\(ms) ms"
         } }
         s.onError = { [weak s] message in Task { @MainActor in
             guard let s, self.session === s else { return }
-            self.state = .ready
-            self.failed = true
-            self.result = message
+            self.finish(.failed, message)
         } }
         s.start()
     }
@@ -203,9 +214,15 @@ import SwiftUI
         }
     }
 
+    /// Small talk ends with nothing done and nothing to say; then there is no card to keep.
+    private func finish(_ outcome: Run.Outcome, _ reply: String) {
+        state = .ready
+        run?.end(outcome, reply)
+        if outcome == .done, reply.isEmpty, run?.moves.isEmpty == true { run = nil }
+    }
+
     private func say(_ text: String) {
-        result = ""
-        words = text
+        if run?.isLive != true || run?.request != text { run = Run(text) }
         session?.say(text)
         if session != nil { state = .working }
     }
@@ -218,22 +235,15 @@ import SwiftUI
         return (text.isEmpty && name == "fail" ? "Could not do it" : text, name == "fail")
     }
 
-    private func fade() {
-        fading?.cancel()
-        guard !words.isEmpty else { return }
+    /// A finished card stays for 20 s, and for as long as the mouse is on it.
+    private func keepRun() {
+        dismissing?.cancel()
+        guard let run, !run.isLive else { return }
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated {
             guard let self else { return }
-            if self.state == .working { self.fade() } else { self.words = "" }
+            if self.hoveringCard { self.keepRun() } else { self.run = nil }
         } }
-        fading = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
-    }
-
-    private func keepResult() {
-        resultFading?.cancel()
-        guard !result.isEmpty else { return }
-        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.result = "" } }
-        resultFading = work
+        dismissing = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: work)
     }
 }

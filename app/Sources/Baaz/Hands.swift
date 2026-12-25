@@ -16,6 +16,7 @@ final class Hands {
     private var heldKeys: [(String, CGKeyCode)] = [], heldFlags: CGEventFlags = [], mouseHeld = false, repeating: DispatchSourceTimer?
     private let lock = NSLock()
     var show: ((String, [CGPoint], String) -> Void)?
+    var beforePointing: (([CGPoint]) -> Void)?
     var keepPointer = false, lead = 0.0
     var pointer: CGPoint { at }
     private var userAt: CGPoint?, steps = 0
@@ -64,6 +65,7 @@ final class Hands {
         steps += 1
         guard case .event(let name, let a, let held) = s else { if case .text(let t) = s { tell("type", [], t); type(t) }; return }
         let p = places(name, a); tell(name, p, label(name, a, held))
+        if Hands.pointing.contains(name) { beforePointing?(p) }
         if lead > 0, !p.isEmpty, Hands.pointing.contains(name) { gap(lead) }
         let user = keepPointer && Hands.restoring.contains(name) ? userPointer() : nil
         let f = flags(held).union(heldFlags)

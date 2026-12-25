@@ -1,5 +1,5 @@
 // On top of the screen, for the user only: capture leaves out its windows; clicks go through.
-// The agent's cursor (a small black arrowhead) glides to its action with a faint ring on click;
+// The agent's cursor (a small amber arrowhead) glides to its action with a faint ring on click;
 // point!, mark! and arrow! fade after 5 s; note! stays until the user closes it or clear!.
 
 import AppKit
@@ -8,7 +8,7 @@ import SwiftUI
 
 @MainActor final class Overlay {
     static let shared = Overlay()
-    static let ink = NSColor(red: 0.16, green: 0.47, blue: 1.0, alpha: 1)
+    static let ink = NSColor(Palette.amber)
     var glide = 0.15
     private var panel: NSPanel?, area = CGRect.zero, scale: CGFloat = 2, shown = false, busy = false
     private let host = CALayer(), root = CALayer(), marks = CALayer(), cursor = CAShapeLayer()
@@ -33,7 +33,7 @@ import SwiftUI
         let v = NSView(); v.layer = host; v.wantsLayer = true; host.addSublayer(root); p.contentView = v; panel = p
         root.addSublayer(marks); root.addSublayer(cursor)
         let a = CGMutablePath(); a.move(to: .zero); a.addLine(to: CGPoint(x: 6.6, y: -17.5)); a.addLine(to: CGPoint(x: 8.9, y: -8.9)); a.addLine(to: CGPoint(x: 17.5, y: -6.6)); a.closeSubpath()
-        cursor.path = a; cursor.fillColor = NSColor.black.cgColor; cursor.strokeColor = NSColor.white.cgColor; cursor.lineWidth = 1.8; cursor.lineJoin = .round
+        cursor.path = a; cursor.fillColor = NSColor(Palette.amber).cgColor; cursor.strokeColor = NSColor.white.cgColor; cursor.lineWidth = 1.8; cursor.lineJoin = .round
         cursor.shadowColor = NSColor.black.cgColor; cursor.shadowOpacity = 0.3; cursor.shadowRadius = 2.5; cursor.shadowOffset = CGSize(width: 0, height: -1); cursor.opacity = 0
     }
     private func local(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - area.minX, y: area.maxY - p.y) }
@@ -100,7 +100,7 @@ import SwiftUI
         var o = CGPoint(x: g.x - 6, y: top - g.y + 6 - s.height)
         if g.x - 6 + s.width > area.maxX { o.x = g.x + 6 - s.width }; if g.y - 6 + s.height > area.maxY { o.y = top - g.y - 6 }
         let p = NSPanel(contentRect: CGRect(origin: o, size: s), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        p.contentView = v; p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.level = .screenSaver; p.hidesOnDeactivate = false; p.becomesKeyOnlyIfNeeded = true
+        p.appearance = NSAppearance(named: .aqua); p.contentView = v; p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.level = .screenSaver; p.hidesOnDeactivate = false; p.becomesKeyOnlyIfNeeded = true
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]; p.alphaValue = 0; p.orderFrontRegardless(); notes.append(p)
         NSAnimationContext.runAnimationGroup { $0.duration = 0.18; p.animator().alphaValue = 1 }
         close = { [weak self, weak p] in guard let p else { return }; self?.notes.removeAll { $0 === p }; NSAnimationContext.runAnimationGroup({ $0.duration = 0.15; p.animator().alphaValue = 0 }, completionHandler: { p.orderOut(nil) }) }
@@ -122,17 +122,4 @@ import SwiftUI
         CATransaction.begin(); CATransaction.setAnimationDuration(0.2); CATransaction.setCompletionBlock { gone.forEach { $0.removeFromSuperlayer() } }; gone.forEach { $0.opacity = 0 }; CATransaction.commit()
     }
     func reset() { busy = false; clear(); idle?.cancel(); shown = false; cursor.opacity = 0 }
-}
-
-struct NoteView: View {
-    let text: String, close: () -> Void
-    var body: some View {
-        Text(text).font(.system(size: 14, weight: .medium)).foregroundStyle(.white).multilineTextAlignment(.leading).frame(maxWidth: 300, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 14).padding(.vertical, 10).background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.black.opacity(0.42))).glassEffect(.regular.tint(.black.opacity(0.5)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(alignment: .topLeading) {
-                Button(action: close) { Image(systemName: "xmark").font(.system(size: 8.5, weight: .bold)).foregroundStyle(.white.opacity(0.85)).frame(width: 20, height: 20).contentShape(Circle()) }
-                    .buttonStyle(.plain).background(Circle().fill(.black.opacity(0.42))).glassEffect(.regular.tint(.black.opacity(0.5)), in: Circle()).offset(x: -7, y: -7).help("Close")
-            }
-            .padding(10).environment(\.colorScheme, .dark)
-    }
 }
