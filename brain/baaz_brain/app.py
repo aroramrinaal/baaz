@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from .agent.locator import Locator
 from .agent.planner import Planner
 from .agent.risk import RiskChecker
-from .api import agent, chat, session, speech, text
+from .api import agent, chat, live, session, speech, text
 from .api.deps import require_token
 from .config import Settings
 from .errors import BrainError, ProviderError
@@ -43,7 +43,7 @@ def create_app(settings: Settings) -> FastAPI:
     async def health() -> dict:
         return {"status": "ok"}
 
-    for module in (session, agent, speech, chat, text):
+    for module in (session, live, agent, speech, chat, text):
         app.include_router(module.router, prefix="/v1")
     return app
 

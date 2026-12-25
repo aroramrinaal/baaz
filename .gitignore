@@ -1,6 +1,10 @@
 # macOS
 .DS_Store
 
+# Personal notes
+/ARCHITECTURE.md
+/licenses/
+
 # Secrets
 .env
 .env.*

@@ -13,6 +13,8 @@ class Settings:
     token: str = field(repr=False)
     sarvam_base_url: str = "https://api.sarvam.ai"
     chat_model: str = "qwen38-27b"
+    # Reads the screenshots in a live session, so it must be a model that reads images.
+    live_model: str = "qwen38-27b"
     decision_model: str = "sarvam-prism"
     stt_model: str = "saaras:v4"
     tts_model: str = "bulbul:v4-flash"
@@ -31,5 +33,6 @@ class Settings:
             sarvam_api_key=required("SARVAM_API_KEY"),
             token=required("BAAZ_BRAIN_TOKEN"),
             chat_model=os.environ.get("BAAZ_CHAT_MODEL", cls.chat_model),
+            live_model=os.environ.get("BAAZ_LIVE_MODEL", cls.live_model),
             tts_speaker=os.environ.get("BAAZ_TTS_SPEAKER", cls.tts_speaker),
         )
