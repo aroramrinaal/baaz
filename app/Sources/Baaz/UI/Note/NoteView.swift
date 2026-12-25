@@ -16,7 +16,7 @@ struct NoteView: View {
             QuietButton(symbol: "xmark", help: "Close", action: close)
         }
         .padding(.leading, 14).padding(.trailing, 9).padding(.vertical, 9)
-        .glass(radius: 16)
+        .glass(radius: 16, lift: 5)
         .padding(10)
     }
 }

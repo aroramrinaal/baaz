@@ -1,0 +1,64 @@
+// Where the brain is, and how to start it when nobody has.
+// --brain ws://127.0.0.1:PORT with BAAZ_BRAIN_TOKEN joins a running brain; otherwise it starts one
+// from the brain folder and stops it on quit; stdin closing means a crashed app leaves nothing.
+
+import Foundation
+
+final class Brain {
+    struct Endpoint { let url: URL; let token: String }
+
+    struct Problem: Error, CustomStringConvertible { let description: String }
+
+    static let shared = Brain()
+    private var process: Process?
+    private var endpoint: Endpoint?
+    private var input: Pipe?
+
+    func find() async throws -> Endpoint {
+        if let given = Arguments.value("brain") {
+            guard let base = URL(string: given), let token = ProcessInfo.processInfo.environment["BAAZ_BRAIN_TOKEN"], !token.isEmpty else {
+                throw Problem(description: "--brain needs a ws:// address and BAAZ_BRAIN_TOKEN")
+            }
+            return Endpoint(url: base.appending(path: "v1/live"), token: token)
+        }
+        if let endpoint, process?.isRunning == true { return endpoint }
+        return try await launch()
+    }
+
+    func stop() {
+        process?.terminate()
+        process = nil
+        endpoint = nil
+    }
+
+    private func launch() async throws -> Endpoint {
+        var environment = ProcessInfo.processInfo.environment
+        guard environment["SARVAM_API_KEY"]?.isEmpty == false else {
+            throw Problem(description: "SARVAM_API_KEY is not set. Start Baaz from a terminal that has it.")
+        }
+        guard let folder = BrainLocation.folder() else {
+            throw Problem(description: "Cannot find the brain folder. Pass --brain-dir or set BAAZ_BRAIN_DIR.")
+        }
+        guard let command = BrainLocation.python(in: folder) else {
+            throw Problem(description: "Cannot find Python for the brain. Run \"uv sync\" in \(folder.path).")
+        }
+        let token = UUID().uuidString
+        environment["BAAZ_BRAIN_TOKEN"] = token
+
+        let process = Process(), output = Pipe(), input = Pipe()
+        process.executableURL = command.0
+        process.arguments = command.1 + ["-m", "baaz_brain", "--exit-with-parent"]
+        process.currentDirectoryURL = folder
+        process.environment = environment
+        process.standardOutput = output
+        process.standardInput = input
+        try process.run()
+        self.process = process
+        self.input = input
+
+        let port = try await ReadyLine.port(from: output.fileHandleForReading)
+        let endpoint = Endpoint(url: URL(string: "ws://127.0.0.1:\(port)/v1/live")!, token: token)
+        self.endpoint = endpoint
+        return endpoint
+    }
+}

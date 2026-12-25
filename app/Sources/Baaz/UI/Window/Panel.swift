@@ -1,10 +1,8 @@
-// The bar's window: on every space, over everything, never the active app, never in the picture.
-// It is as large as what it shows; it grows at once and shrinks only after the glass has.
+// The bar's window as a place: it grows at once and shrinks only after the glass has,
+// and it watches its own moves, keys and screen changes.
 
 import AppKit
 import SwiftUI
-
-final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
 
 @MainActor enum Panel {
     static let model = Model()
@@ -26,7 +24,8 @@ final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
     }
 
     static func open() {
-        let panel = make()
+        let panel = KeyPanel.make(model: model)
+        watch(panel)
         window = panel
         home()
         panel.orderFrontRegardless()
@@ -87,25 +86,6 @@ final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
     private static func place(_ size: CGSize) {
         placed = placement.frame(for: size, in: screen)
         if window?.frame != placed { window?.setFrame(placed, display: true) }
-    }
-
-    private static func make() -> KeyPanel {
-        let small = Metrics.barHeight + Metrics.margin * 2
-        let panel = KeyPanel(contentRect: CGRect(x: 0, y: 0, width: small, height: small), styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
-        let view = NSHostingView(rootView: RootView(model: model))
-        view.sizingOptions = []
-        panel.contentView = view
-        panel.appearance = NSAppearance(named: .aqua)
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications]
-        panel.isMovableByWindowBackground = true
-        panel.hidesOnDeactivate = false
-        panel.becomesKeyOnlyIfNeeded = true
-        watch(panel)
-        return panel
     }
 
     private static func watch(_ panel: KeyPanel) {

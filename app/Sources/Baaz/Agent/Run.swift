@@ -3,16 +3,6 @@
 
 import Foundation
 
-struct Move: Identifiable, Equatable {
-    var id: Int
-    let symbol: String
-    var label: String
-    var place = ""
-    var count = 1
-
-    func sameKind(as other: Move) -> Bool { label == other.label && place == other.place }
-}
-
 struct Run: Equatable {
     enum Outcome { case done, failed, stopped }
 

@@ -20,16 +20,15 @@ import SwiftUI
     var expanded: Bool { composing || !typed.isEmpty || run != nil || trouble != nil }
     private(set) var pending: String?
 
-    private let eyes = Eyes()
+    private let sight = Sight()
     private var hands: Hands!
     private var session: Session?
     private var stopKey: StopKey?
-    private var capturing = false
     private var epoch = 0
-    private var seeTurn = 0
     private var dismissing: DispatchWorkItem?
 
     func start() {
+        let eyes = sight.eyes
         hands = Hands(area: { [eyes] in eyes.area })
         hands.keepPointer = true
         Overlay.shared.glide = 0.12
@@ -39,10 +38,8 @@ import SwiftUI
         hands.show = { name, points, text in MainActor.assumeIsolated { Overlay.shared.act(name, points, text) } }
 
         listenForStop()
-        eyes.onBlind = { [weak self] in Task { @MainActor in self?.seeAgain() } }
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.seeAgain() }
-        }
+        sight.onBlind = { [weak self] in self?.seeAgain() }
+        sight.start()
     }
 
     /// Esc can only be heard once Accessibility is allowed, so this is tried again until it works.
@@ -99,24 +96,22 @@ import SwiftUI
             pending = nil
             run?.end(.stopped)
             old?.stop()
-            shut()
+            sight.shut()
             old?.close()
         }
     }
 
     private func open() async {
-        guard !capturing, state != .off else { return }
         let mine = epoch
-        capturing = true
-        do { try await eyes.start() } catch {
-            guard mine == epoch else { return }
-            shut()
-            giveUp(.permission(.screen))
-            return
-        }
-        guard capturing, mine == epoch else { return }
-        if trouble == .permission(.screen) || trouble == .blind { trouble = nil }
-        Overlay.shared.cover(eyes.area)
+        guard state != .off else { return }
+        await sight.open(
+            isCurrent: { [weak self] in self?.epoch == mine },
+            onSuccess: { [weak self] in
+                guard let self else { return }
+                if self.trouble == .permission(.screen) || self.trouble == .blind { self.trouble = nil }
+            },
+            onFailure: { [weak self] in self?.giveUp(.permission(.screen)) }
+        )
     }
 
     /// Pause, say why, and put a request that never started back in the field.
@@ -128,37 +123,15 @@ import SwiftUI
         trouble = why
     }
 
-    private func shut() {
-        guard capturing else { return }
-        capturing = false
-        seeTurn += 1
-        Overlay.shared.reset()
-        eyes.stop()
-    }
-
     private func seeAgain() {
-        guard capturing else { return }
-        seeTurn += 1
-        let mine = seeTurn
-        hands.drop()
-        eyes.stop()
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(400))
-            while capturing, mine == seeTurn {
-                do {
-                    try await eyes.start()
-                    guard capturing, mine == seeTurn else { return }
-                    Overlay.shared.cover(eyes.area)
-                    if trouble == .blind { trouble = nil }
-                    return
-                } catch {
-                    guard capturing, mine == seeTurn else { return }
-                    eyes.stop()
-                    trouble = .blind
-                    try? await Task.sleep(for: .seconds(1))
-                }
-            }
-        }
+        sight.seeAgain(
+            dropHands: { [weak self] in self?.hands?.drop() },
+            onSuccess: { [weak self] in
+                guard let self else { return }
+                if self.trouble == .blind { self.trouble = nil }
+            },
+            onFailure: { [weak self] in self?.trouble = .blind }
+        )
     }
 
     private func connect() async {
@@ -167,14 +140,14 @@ import SwiftUI
         do { endpoint = try await Brain.shared.find() } catch {
             guard mine == epoch else { return }
             epoch += 1
-            shut()
+            sight.shut()
             giveUp(Permission.key.isGranted ? .brain("\(error)") : .permission(.key))
             return
         }
         guard mine == epoch, state == .connecting else { return }
         if case .brain = trouble { trouble = nil }
 
-        let s = Session(link: Link(url: endpoint.url, token: endpoint.token), eyes: eyes, hands: hands)
+        let s = Session(link: Link(url: endpoint.url, token: endpoint.token), eyes: sight.eyes, hands: hands)
         session = s
         s.onReady = { [weak s] in Task { @MainActor in
             guard let s, self.session === s else { return }
@@ -225,14 +198,6 @@ import SwiftUI
         if run?.isLive != true || run?.request != text { run = Run(text) }
         session?.say(text)
         if session != nil { state = .working }
-    }
-
-    static func ending(_ ril: String) -> (text: String, failed: Bool)? {
-        var reader = RilReader(), last: Step?
-        for step in reader.feed(Substring(ril)) { last = step }
-        guard case .event(let name, let arguments, _)? = last, ["done", "fail", "answer"].contains(name) else { return nil }
-        let text = (arguments.first ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return (text.isEmpty && name == "fail" ? "Could not do it" : text, name == "fail")
     }
 
     /// A finished card stays for 20 s, and for as long as the mouse is on it.

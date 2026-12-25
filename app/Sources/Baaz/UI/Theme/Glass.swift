@@ -6,6 +6,7 @@ import SwiftUI
 
 private struct Glass: ViewModifier {
     let radius: CGFloat
+    let lift: CGFloat
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
@@ -14,7 +15,7 @@ private struct Glass: ViewModifier {
             .clipShape(shape)
             .background { Color.clear.glassEffect(.regular, in: shape) }
             .overlay(shape.strokeBorder(rim, lineWidth: 1).allowsHitTesting(false))
-            .shadow(color: .black.opacity(0.13), radius: 16, y: 7)
+            .shadow(color: .black.opacity(0.13), radius: lift, y: lift * 7 / 16)
     }
 
     private var rim: LinearGradient {
@@ -23,5 +24,6 @@ private struct Glass: ViewModifier {
 }
 
 extension View {
-    func glass(radius: CGFloat = Metrics.corner) -> some View { modifier(Glass(radius: radius)) }
+    /// `lift` is how far its shadow spreads; the window needs about twice that around the glass.
+    func glass(radius: CGFloat = Metrics.corner, lift: CGFloat = 16) -> some View { modifier(Glass(radius: radius, lift: lift)) }
 }

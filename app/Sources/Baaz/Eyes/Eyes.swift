@@ -24,28 +24,10 @@ final class Eyes: NSObject, SCStreamOutput, SCStreamDelegate {
     func start() async throws {
         let id = begin()
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-        let main = CGMainDisplayID()
-        guard let display = content.displays.first(where: { $0.displayID == main }) ?? content.displays.first else {
-            throw NSError(domain: "no display", code: 1)
-        }
-        let ours = content.applications.filter { $0.processID == getpid() }
-        let filter = SCContentFilter(display: display, excludingApplications: ours, exceptingWindows: [])
-
-        let config = SCStreamConfiguration()
-        config.width = Eyes.width
-        config.height = Int((Double(Eyes.width) * display.frame.height / display.frame.width).rounded())
-        config.scalesToFit = true
-        config.preservesAspectRatio = false
-        config.pixelFormat = kCVPixelFormatType_32BGRA
-        config.colorSpaceName = CGColorSpace.sRGB
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
-        config.queueDepth = 4
-        config.showsCursor = Eyes.agent == nil
-        config.capturesAudio = false
-
-        let source = SCStream(filter: filter, configuration: config, delegate: self)
+        let capture = try CaptureSource(content)
+        let source = SCStream(filter: capture.filter, configuration: capture.configuration, delegate: self)
         try source.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
-        guard install(source, in: display.frame, for: id) else { throw CancellationError() }
+        guard install(source, in: capture.area, for: id) else { throw CancellationError() }
         try await source.startCapture()
         if !current(source) {
             try? await source.stopCapture()

@@ -1,13 +1,7 @@
 // RIL, read while the model writes it: every event as soon as it is complete, at > or ».
-// Typed text is handed out as it arrives; Step carries an event's name, arguments and held keys.
+// Typed text is handed out as it arrives; a name that breaks off comes out as bad.
 
 import Foundation
-
-enum Step: Equatable {
-    case event(String, [String], [String])
-    case text(String)
-    case bad(String)
-}
 
 struct RilReader {
     private enum At { case outside, name, args, quoted, typed, after, broken }
