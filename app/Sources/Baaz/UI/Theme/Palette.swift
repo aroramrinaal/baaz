@@ -5,9 +5,10 @@
 import SwiftUI
 
 enum Palette {
-    static let pane = Color.white
+    /// The white over the frost: thick enough for ink to read, and thinner towards the bottom.
+    static let film = LinearGradient(colors: [.white.opacity(0.68), .white.opacity(0.5)], startPoint: .top, endPoint: .bottom)
     static let ink = Color(hex: 0x1A1A1A)
-    static let softInk = Color(hex: 0x5E5E5E)
+    static let softInk = Color(hex: 0x505050)
     static let amber = Color(hex: 0xE58A3C)
     static let alarm = Color(hex: 0xB4442E)
 

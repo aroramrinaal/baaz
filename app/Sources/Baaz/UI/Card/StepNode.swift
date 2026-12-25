@@ -46,7 +46,7 @@ struct StepNode: View {
             .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(filled == nil ? Palette.ink : .white)
             .frame(width: size, height: size)
-            .background(Circle().fill(filled ?? Palette.well))
+            .inset(in: Circle(), tint: filled ?? Palette.well)
     }
 
     /// Stops short of the mark, whose disc can be seen through.

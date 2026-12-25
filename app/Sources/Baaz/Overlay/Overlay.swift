@@ -59,7 +59,13 @@ import SwiftUI
         }
     }
 
-    private func go(_ g: CGPoint, slow: Bool = false) { cursor.go(local(g), slow: slow) }
+    /// Where the agent last did something, from the screen's top left, and when. The falcon looks there.
+    private(set) var lastAct: (at: CGPoint, when: Double)?
+
+    private func go(_ g: CGPoint, slow: Bool = false) {
+        lastAct = (g, CACurrentMediaTime())
+        cursor.go(local(g), slow: slow)
+    }
 
     func clear() { notes.clear(); marks.fade() }
     func reset() { cursor.busy = false; clear(); cursor.reset() }

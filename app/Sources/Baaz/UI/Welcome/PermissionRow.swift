@@ -11,7 +11,7 @@ struct PermissionRow: View {
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(Palette.ink)
                 .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.well))
+                .inset(radius: 10)
             VStack(alignment: .leading, spacing: 2) {
                 Text(permission.title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Palette.ink)
                 Text(permission.why).font(.system(size: 11.5)).foregroundStyle(Palette.softInk).fixedSize(horizontal: false, vertical: true)
@@ -20,7 +20,7 @@ struct PermissionRow: View {
             state
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Color.black.opacity(0.03)))
+        .inset(radius: 15, tint: .white.opacity(0.3))
         .accessibilityElement(children: .contain)
     }
 

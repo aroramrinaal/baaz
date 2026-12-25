@@ -15,7 +15,7 @@ struct ReplyView: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 13).padding(.vertical, 11)
-            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(failed ? Palette.alarm.opacity(0.08) : Palette.well))
+            .inset(radius: 13, tint: failed ? Palette.alarm.opacity(0.08) : Palette.well)
             .transition(.opacity.combined(with: .offset(y: 6)))
     }
 }

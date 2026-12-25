@@ -1,6 +1,6 @@
-// The one glass surface everything floats on: clear enough to feel like glass, white enough to read.
-// The glass lies behind the content instead of around it: around it, macOS turns each piece light
-// or dark by what is under it, and the bar and the card would not match.
+// The one glass surface everything floats on: frost, a thin film of white, and a lit rim.
+// Its own frost, not macOS's glassEffect: that one darkens a bar over a dark wallpaper but not
+// a card, so the two would not match, and its clear kind lets words behind the bar show through.
 
 import SwiftUI
 
@@ -11,15 +11,11 @@ private struct Glass: ViewModifier {
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
-            .background(shape.fill(Palette.pane.opacity(0.82)))
+            .background(Palette.film)
+            .background { Frost() }
             .clipShape(shape)
-            .background { Color.clear.glassEffect(.regular, in: shape) }
-            .overlay(shape.strokeBorder(rim, lineWidth: 1).allowsHitTesting(false))
+            .overlay { GlassRim(shape: shape) }
             .shadow(color: .black.opacity(0.13), radius: lift, y: lift * 7 / 16)
-    }
-
-    private var rim: LinearGradient {
-        LinearGradient(colors: [.white, .white.opacity(0.5), Palette.edge], startPoint: .top, endPoint: .bottom)
     }
 }
 

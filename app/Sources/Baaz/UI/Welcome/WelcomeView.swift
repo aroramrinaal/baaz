@@ -18,7 +18,7 @@ struct WelcomeView: View {
             footer
         }
         .frame(width: 480)
-        .background(Palette.pane)
+        .background { Palette.film.background(.white.opacity(0.5)).background { Frost() }.ignoresSafeArea() }
         .task {
             repeat {
                 granted = Set(Permission.allCases.filter(\.isGranted))
@@ -29,7 +29,7 @@ struct WelcomeView: View {
 
     private var hello: some View {
         VStack(spacing: 12) {
-            Orb(mood: .resting, size: 72)
+            LivingFalcon(cues: FalconCues(open: true, outcome: ready ? .done : nil), size: 72)
             Text("Namaste, I’m Baaz")
                 .font(.system(size: 31, weight: .regular, design: .serif))
             Text("Tell me what to do on your Mac, in English, हिन्दी or Hinglish.")

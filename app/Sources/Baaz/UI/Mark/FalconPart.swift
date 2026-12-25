@@ -9,6 +9,8 @@ enum FalconPart: Shape {
     /// The dark hood, with the stripe down the cheek that peregrines have.
     case hood
     case beak, iris, pupil
+    /// The light in its eye.
+    case glint
 
     private static let box = CGRect(x: 26, y: 36, width: 160, height: 160)
 
@@ -57,6 +59,8 @@ enum FalconPart: Shape {
             path.addLine(to: CGPoint(x: 143, y: 80))
             path.addCurve(to: CGPoint(x: 132, y: 90), control1: CGPoint(x: 142, y: 88), control2: CGPoint(x: 137, y: 91))
             path.addCurve(to: CGPoint(x: 127, y: 75.5), control1: CGPoint(x: 127, y: 88), control2: CGPoint(x: 125, y: 82))
+        case .glint:
+            path.addEllipse(in: CGRect(x: 126.5, y: 78, width: 5, height: 5))
         }
         path.closeSubpath()
         return path

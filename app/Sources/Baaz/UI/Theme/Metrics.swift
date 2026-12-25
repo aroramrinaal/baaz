@@ -5,7 +5,7 @@ import SwiftUI
 enum Metrics {
     static let barWidth: CGFloat = 540
     static let barHeight: CGFloat = 60
-    static let orb: CGFloat = 38
+    static let falcon: CGFloat = 40
     static let corner: CGFloat = 24
     static let gap: CGFloat = 10
     /// Clear space around the glass, so that its shadow is not cut off by the window's edge.

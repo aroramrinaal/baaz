@@ -21,6 +21,7 @@ final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .canJoinAllApplications]
         panel.isMovableByWindowBackground = true
         panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none  // or it fades out and in each time it gives back the keyboard
         panel.becomesKeyOnlyIfNeeded = true
         return panel
     }

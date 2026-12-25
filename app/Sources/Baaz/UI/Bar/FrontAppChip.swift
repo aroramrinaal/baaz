@@ -18,7 +18,7 @@ struct FrontAppChip: View {
                     .fixedSize()
             }
             .padding(.leading, 7).padding(.trailing, 11).padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.well))
+            .inset(radius: 11)
             .help("Baaz acts in the app in front: \(front.name)")
         }
     }

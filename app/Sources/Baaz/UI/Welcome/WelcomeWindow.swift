@@ -19,6 +19,8 @@ import SwiftUI
         view.safeAreaRegions = []  // the sky goes under the title bar
         window.contentView = view
         window.appearance = NSAppearance(named: .aqua)
+        window.isOpaque = false
+        window.backgroundColor = .clear
         window.title = "Welcome to Baaz"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
