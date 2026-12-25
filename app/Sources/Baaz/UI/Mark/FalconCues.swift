@@ -4,6 +4,9 @@ struct FalconCues: Equatable {
     enum Mood { case resting, watching, thinking, troubled }
     var mood = Mood.resting
     var open = false
+    /// Whether it chases the pointer and glances about. The welcome screen turns this off
+    /// after its greeting so the falcon settles in place.
+    var curious = true
     var outcome: Run.Outcome?
     var steps = 0
     var letters = 0

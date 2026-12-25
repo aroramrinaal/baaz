@@ -65,6 +65,10 @@ struct FalconMind {
             follow(Aim(at: quarry, from: aim.facing), at: now)
             glance = now + (senses.mood == .thinking ? 0.5 : 2) + 2 * dice()
             glanceEnds = now
+        } else if !senses.attending && senses.mood != .thinking {
+            // Idle with the bar folded away: face ahead in place instead of glancing about and
+            // turning over its shoulder. Blinking and dozing are handled in `think`.
+            aim = .ahead
         } else if isDozing {
             aim.gaze = .zero
         } else if now >= glance {

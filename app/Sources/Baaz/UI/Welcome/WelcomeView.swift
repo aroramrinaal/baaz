@@ -1,10 +1,13 @@
 // Hello, and the three things Baaz needs. Each row is ticked by itself once it is allowed.
 
+import AppKit
 import SwiftUI
 
 struct WelcomeView: View {
     var start: () -> Void
     @State private var granted: Set<Permission> = []
+    @State private var curious = true
+    @State private var greetingRun = 0
 
     private var ready: Bool { granted.count == Permission.allCases.count }
 
@@ -25,11 +28,20 @@ struct WelcomeView: View {
             } while (try? await Task.sleep(for: .seconds(1))) != nil
         }
         .animation(.settle, value: granted)
+        // For the first few seconds it follows your pointer, then sits still and just blinks.
+        .task(id: greetingRun) {
+            curious = true
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { curious = false }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+            greetingRun += 1
+        }
     }
 
     private var hello: some View {
         VStack(spacing: 12) {
-            LivingFalcon(cues: FalconCues(open: true, outcome: ready ? .done : nil), size: 72)
+            LivingFalcon(cues: FalconCues(open: true, curious: curious, outcome: ready ? .done : nil), size: 72)
             Text("Namaste, I’m Baaz")
                 .font(.system(size: 31, weight: .regular, design: .serif))
             Text("Tell me what to do on your Mac, in English, हिन्दी or Hinglish.")

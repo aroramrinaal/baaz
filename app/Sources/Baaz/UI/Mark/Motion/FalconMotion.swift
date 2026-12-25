@@ -55,7 +55,12 @@ import Observation
         last = now
         feelThePerchMove()
 
-        let senses = Senses(mood: cues.mood, quarry: isStill ? nil : lookout.quarry(working: cues.mood == .thinking, at: now), attending: cues.open)
+        // Folded away or done greeting, it does not watch the pointer: only an open, curious
+        // falcon or work in progress gives it something to look at.
+        let working = cues.mood == .thinking
+        let lively = cues.open && cues.curious
+        let quarry = isStill || !(lively || working) ? nil : lookout.quarry(working: working, at: now)
+        let senses = Senses(mood: cues.mood, quarry: quarry, attending: lively)
         mind.think(senses, at: now, moving: &body)
         if isStill { holdStill() } else { body.step(time) }
         if pose != body.pose { pose = body.pose }
