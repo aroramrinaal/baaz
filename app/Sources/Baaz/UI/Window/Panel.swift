@@ -34,6 +34,7 @@ import SwiftUI
 
     /// Open the bar and put the cursor in it.
     static func summon() {
+        FalconMenu.shared.close()
         window?.orderFrontRegardless()
         window?.makeKey()
         model.composing = true
@@ -75,7 +76,9 @@ import SwiftUI
     /// The agent cannot see the bar, so what it clicks under the bar has to get through it.
     static func stepAside(for points: [CGPoint]) {
         guard let window, let top = NSScreen.screens.first?.frame.maxY else { return }
-        guard points.contains(where: { window.frame.contains(CGPoint(x: $0.x, y: top - $0.y)) }) else { return }
+        let points = points.map { CGPoint(x: $0.x, y: top - $0.y) }
+        if points.contains(where: FalconMenu.shared.contains) { FalconMenu.shared.close() }
+        guard points.contains(where: window.frame.contains) else { return }
         comeBack?.cancel()
         window.ignoresMouseEvents = true
         let work = DispatchWorkItem { MainActor.assumeIsolated { window.ignoresMouseEvents = false } }
@@ -99,7 +102,10 @@ import SwiftUI
             MainActor.assumeIsolated { model.composing = false }
         }
         center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { fit(panel.frame.size) }
+            MainActor.assumeIsolated {
+                FalconMenu.shared.close()
+                fit(panel.frame.size)
+            }
         }
     }
 }

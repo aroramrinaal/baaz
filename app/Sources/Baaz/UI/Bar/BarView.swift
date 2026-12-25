@@ -4,6 +4,7 @@ import SwiftUI
 
 struct BarView: View {
     @ObservedObject var model: Model
+    @ObservedObject private var menu = FalconMenu.shared
     private var open: Bool { model.expanded }
 
     var body: some View {
@@ -30,7 +31,8 @@ struct BarView: View {
         .frame(minHeight: Metrics.barHeight)
         .geometryGroup()  // the words ride along with the bar's edge as it grows
         .glass(radius: open ? Metrics.corner : Metrics.barHeight / 2)
-        .contextMenu { BarMenu(model: model) }
+        .overlay { RightClick().accessibilityHidden(true) }
+        .onChange(of: open) { menu.close() }
     }
 
     /// Words wait for the ones before them to go and for the bar to have room, and are gone before it closes.
@@ -47,6 +49,7 @@ struct BarView: View {
             .help(open ? "Fold away" : "Ask Baaz (⌥Space)")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { open ? Panel.fold() : Panel.summon() }
+            .accessibilityAction(named: "Show Menu") { menu.open() }
     }
 
     /// While Baaz works the bar says what it does; click there to say something more.
@@ -68,7 +71,7 @@ struct BarView: View {
     }
 
     private var cues: FalconCues {
-        FalconCues(mood: mood, open: open, outcome: model.run?.outcome)
+        FalconCues(mood: mood, open: open || menu.isOpen, outcome: model.run?.outcome)
     }
 
     private var mood: FalconCues.Mood {

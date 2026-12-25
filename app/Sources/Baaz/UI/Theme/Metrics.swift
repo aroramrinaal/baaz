@@ -16,5 +16,7 @@ extension Animation {
     /// A card coming up: smooth, with just enough bounce to feel like it landed.
     static let rise = Animation.spring(duration: 0.5, bounce: 0.24)
     static let unfold = Animation.spring(response: 0.42, dampingFraction: 0.82)
+    /// Going away: quick, and without a bounce.
+    static let leave = Animation.smooth(duration: 0.16)
     static let settle = Animation.spring(response: 0.3, dampingFraction: 0.85)
 }

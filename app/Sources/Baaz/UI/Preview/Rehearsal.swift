@@ -1,5 +1,5 @@
 // `Baaz preview`: the real interface with a made-up task. No capture, no clicks, no brain.
-// --state orb|field|working|done|failed|trouble|welcome holds one; without it the whole task plays.
+// --state orb|menu|field|working|done|failed|trouble|welcome holds one; without it the whole task plays.
 
 import AppKit
 
@@ -20,13 +20,14 @@ import AppKit
     private static func hold(_ state: String) {
         switch state {
         case "orb": break
+        case "menu": DispatchQueue.main.asyncAfter(deadline: .now() + 1) { FalconMenu.shared.open() }
         case "field": Panel.summon()
         case "working": begin(moves: 4)
         case "done": begin(moves: 6); finish(.done, "दिल्ली में अभी 14°C है, हल्का कोहरा है। कल सुबह घना कोहरा रह सकता है।")
         case "failed": begin(moves: 3); finish(.failed, "Safari did not open. Is it still installed?")
         case "trouble": model.trouble = .permission(.control)
         case "welcome": WelcomeWindow.show()
-        default: fail("--state orb | field | working | done | failed | trouble | welcome")
+        default: fail("--state orb | menu | field | working | done | failed | trouble | welcome")
         }
     }
 
