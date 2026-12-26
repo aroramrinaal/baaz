@@ -49,10 +49,12 @@ press | what=Button | label=Settings => unclear
 press | what=Row | label=Priya, please send the report by Monday => unclear
 press | what=StaticText | label=You can delete this at any time in the settings => unclear
 
-# Nobody can tell
-press | what=unknown => ask
-press | what=Button => ask
-press | what=Image => ask
+# Nameless: the brain knows the request, so it decides
+press | what=unknown | dialog=Permanently delete 3 items? => ask
+press | what=Button | dialog=Permanently delete 3 items? => ask
+press | what=unknown => unclear
+press | what=Button => unclear
+press | what=Image => unclear
 
 # Keys that mean the same everywhere
 key tab | what=unknown => pass
@@ -76,21 +78,25 @@ key return | app=com.google.Chrome | site=new-tab-page | what=TextArea | label=A
 key return | app=com.google.Chrome | site=www.google.com | what=TextArea | label=Search => pass
 key return | app=com.google.Chrome | site=www.google.co.in | what=TextArea | label=खोजें => pass
 key return | app=com.google.Chrome | site=shop.example.com | what=TextArea | label=Search products => pass
-key return | app=com.google.Chrome | site=docs.google.com | what=TextArea => ask
+key return | app=com.google.Chrome | site=docs.google.com | what=TextArea => unclear
 key return | app=com.google.Chrome | site=chat.google.com | what=TextArea | label=Search => ask
 key return | app=com.google.Chrome | site=www.youtube.com | what=TextArea | label=Add a comment… => ask
-key return | app=com.google.Chrome | site=google.com.evil.example | what=TextArea => ask
+key return | app=com.google.Chrome | site=google.com.evil.example | what=TextArea => unclear
 key return | app=com.google.Chrome | site=web.whatsapp.com | what=TextArea | label=Type a message => ask
 key return | app=com.google.Chrome | site=web.whatsapp.com | what=TextField | label=x => ask
 key enter | app=com.google.Chrome | site=mail.google.com | what=TextArea | label=Message Body => ask
 key return | app=com.google.Chrome | site=mail.google.com | what=SearchField => pass
 key return | app=com.google.Chrome | site=app.slack.com | what=TextArea => ask
 key return | app=com.google.Chrome | site=fedex.com | what=TextField | label=Tracking number => unclear
-key return | app=com.google.Chrome | site=forum.example.com | what=TextArea | label=Your answer => ask
+key return | app=com.google.Chrome | site=forum.example.com | what=TextArea | label=Your answer => unclear
 key return | app=com.google.Chrome | site=mail.google.com | what=Button | label=Send => ask
 key return | app=com.google.Chrome | site=mail.google.com | what=empty => unclear
 key cmd+return | app=com.apple.TextEdit | what=TextArea => ask
 key ctrl+return | app=com.apple.TextEdit | what=TextArea => ask
+key return | app=com.anthropic.claudefordesktop | site=claude.ai | what=TextArea | label=Write your prompt => pass
+key return | app=com.google.Chrome | site=chatgpt.com | what=TextArea | label=Ask anything => pass
+key return | app=com.google.Chrome | site=claude.ai.evil.example | what=TextArea | label=Your message => ask
+key cmd+return | app=com.google.Chrome | site=claude.ai | what=TextArea => ask
 key return | app=net.whatsapp.WhatsApp | what=TextArea => ask
 key kp_enter | app=com.apple.MobileSMS | what=TextField => ask
 key return | app=com.apple.Terminal | what=TextArea => ask
@@ -101,33 +107,33 @@ key return | app=com.microsoft.VSCode | what=TextArea | label=Ask Copilot => unc
 key return | what=TextField | label=Name | default=Delete => ask
 key return | what=TextField | label=Name | default=Save => unclear
 key return | what=unknown | default=Send => ask
-key return | what=unknown => ask
+key return | what=unknown => unclear
 key return | what=empty | dialog=Delete all messages? => ask
 
 # Space, Delete and letters
 key space | what=TextArea => pass
 key space | what=empty => pass
 key space | what=Button | label=Send => ask
-key space | what=unknown => ask
+key space | what=unknown => unclear
 key backspace | what=TextField => pass
 key delete | what=TextField => pass
 key backspace | app=com.apple.mail | what=Table => ask
 key backspace | what=Row | label=Report => ask
-key backspace | what=unknown => ask
+key backspace | what=unknown => unclear
 key cmd+backspace | app=com.apple.finder | what=Row | label=Report => ask
 key cmd+shift+d | app=com.apple.mail | what=TextArea => ask
 key cmd+d | what=Button | label=Save | dialog=Do you want to keep this document? => ask
 key cmd+k | what=TextArea => unclear
 key e | what=TextField => pass
 key # | site=mail.google.com | what=empty => unclear
-key w | what=unknown => ask
+key w | what=unknown => unclear
 
 # Typing
 write | what=TextField => pass
 write | what=TextArea => pass
 write | what=SecureTextField => ask
 write | what=empty => unclear
-write | what=unknown => ask
+write | what=unknown => unclear
 
 # Letting go of something somewhere else
 drop | from what=Row | from label=report.pdf | what=DockItem | label=Trash => ask
@@ -136,4 +142,4 @@ drop | from what=Row | from label=report.pdf | what=Row | label=Projects => uncl
 drop | from what=Slider | from label=Volume | what=empty => pass
 drop | from what=StaticText | from label=Hello there | what=StaticText | label=and more => pass
 drop | from what=Button | from label=Slide to pay | what=empty => ask
-drop | from what=unknown | what=unknown => ask
+drop | from what=unknown | what=unknown => unclear

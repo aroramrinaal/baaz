@@ -36,6 +36,8 @@ def test_scrolling_and_moving_about_may_go_on():
     assert not after("«key!tab»").is_again("«key!tab»")
     assert not after("«key!shift,down»").is_again("«key!shift,down»")
     assert after("«key!cmd,t»").is_again("«key!cmd,t»")
+    assert not after("«key!space»").is_again("«key!space»")
+    assert after("«key!cmd,space»").is_again("«key!cmd,space»")
 
 
 def test_typing_streams_unless_it_starts_like_the_last_one():
@@ -50,6 +52,16 @@ def test_the_advice_comes_with_a_repeat_only():
     assert "type!" in guard.advice
     guard.note("«scroll!-3»")
     assert guard.advice == ""
+
+
+def test_a_click_into_a_field_is_told_at_once_and_held_back_longer():
+    guard = after("«click!5,5»")
+    guard.in_field = True
+    assert "type!" in guard.advice
+    assert guard.soon_ms > repeats.SOON_MS
+    guard.note('«type!"a"»')
+    assert guard.advice == ""
+    assert guard.soon_ms == repeats.SOON_MS
 
 
 async def play(replies: list, rounds: int = 60, **options) -> tuple[App, ScriptedChat]:
@@ -76,7 +88,7 @@ async def test_a_quick_repeat_is_not_sent():
 
 
 async def test_the_same_thing_over_and_over_ends_the_task(monkeypatch):
-    monkeypatch.setattr("baaz_brain.agent.live.SOON_MS", 0)
+    monkeypatch.setattr(repeats, "SOON_MS", 0)
     app, _ = await play(["«click!5,5»"] * 9)
     assert final(app).count("«click!5,5»") == repeats.MOST - 1
     assert [m["code"] for m in app.sent if m["type"] == "error"] == ["stuck"]

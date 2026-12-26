@@ -38,6 +38,7 @@ class Did(BaseModel):
     type: Literal["did"]
     act: int = Field(ge=0)
     done: float
+    field: bool = False  # it was a click into a text field
 
 
 class ActError(BaseModel):
@@ -121,8 +122,8 @@ async def live(socket: WebSocket, providers: ProvidersDep):
             match incoming:
                 case Say(text=text):
                     session.say(text)
-                case Did(act=act, done=done):
-                    session.did(act, done)
+                case Did(act=act, done=done, field=field):
+                    session.did(act, done, field=field)
                 case ActError(act=act, error=error):
                     session.error(act, error)
                 case Hold(act=act):

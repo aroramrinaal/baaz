@@ -11,6 +11,7 @@ PRESSES = ("click", "right", "middle", "double", "triple", "drag", "key")
 WATCHED = (*PRESSES, "type")
 NEAR = 12
 SOON_MS = 1000
+SOON_IN_FIELD_MS = 3000
 MOST = 5
 STUCK = "Stopped: the same step did nothing several times"
 
@@ -33,6 +34,12 @@ class Repeats:
         self.last: tuple[str, str] | None = None
         self.done = 0
         self.held = 0
+        self.in_field = False  # the app says that the last click went into a text field
+
+    @property
+    def soon_ms(self) -> float:
+        """How long a repeat is held back; clicking again into a field that has the keyboard is of no use."""
+        return SOON_IN_FIELD_MS if self.in_field else SOON_MS
 
     def holds_back(self, act: str) -> bool:
         """Whether an unfinished action should not go out yet, because it may turn out to be a repeat."""
@@ -50,7 +57,7 @@ class Repeats:
         if self.last is None or self.last[0] != event[0]:
             return False
         name, about = event
-        if name == "key" and about.split(",")[-1].strip().strip('"').lower() in _STEPPING:
+        if name == "key" and _steps(about):
             return False
         old = self.last[1]
         if name in ("key", "type"):
@@ -70,12 +77,20 @@ class Repeats:
             return
         self.done = self.done + 1 if self.is_again(act) else 1
         self.held = 0
+        self.in_field = False
         self.last = event
 
     @property
     def advice(self) -> str:
         """What to tell the model with the next screenshot."""
-        if self.last is None or (not self.held and self.done < 2):
+        if self.last is None:
+            return ""
+        if self.in_field:
+            return (
+                "Your click went into a text field, which has the keyboard now: go on with type!, "
+                "or with key!cmd,a first to replace what is in it. Do not click it again."
+            )
+        if not self.held and self.done < 2:
             return ""
         name, about = self.last
         done = f"You already did «{name}!{about}» and it was carried out; do not do it again."
@@ -88,6 +103,11 @@ class Repeats:
         if name == "type":
             return f"{done} If the text is there, go on, for example with key!return."
         return f"{done} Wait with «noop!», or try another way."
+
+
+def _steps(about: str) -> bool:
+    *held, key = [part.strip().strip('"').lower() for part in about.split(",")]
+    return key in _STEPPING and not (held and key == "space")  # cmd+space opens Spotlight and closes it
 
 
 def _numbers(about: str) -> list[float]:

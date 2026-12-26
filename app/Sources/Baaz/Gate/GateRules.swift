@@ -1,6 +1,7 @@
 // What can be decided here, at once and without the network. Pass is for what cannot send, pay or delete;
 // ask is for what plainly may, whatever a model would say. The rest is unclear, and the brain rates it.
-// What an app does not describe is never passed.
+// What an app does not describe is unclear too: the brain knows the request, and asking about every
+// nameless thing made Baaz stop in the middle of plain searches.
 
 import Foundation
 
@@ -21,12 +22,12 @@ enum GateRules {
     private static func press(_ place: Place) -> Verdict {
         let spot = place.spot
         switch spot.sort {
-        case .unknown: return .ask
+        case .unknown: return Risky.isRisky(dialog: place.dialog) ? .ask : .unclear
         case .background: return .pass
         case .control: break
         }
         if spot.isField || quiet.contains(spot.role) || quiet.contains(spot.subrole) { return .pass }
-        if spot.label.isEmpty { return .ask }
+        if spot.label.isEmpty { return Risky.isRisky(dialog: place.dialog) ? .ask : .unclear }
         if spot.isContent, !Risky.isRisky(dialog: place.dialog) { return .unclear }
         return Risky.needsYes(label: spot.label, called: spot.label, role: spot.role, isField: false, dialog: place.dialog) ? .ask : .unclear
     }
@@ -39,10 +40,9 @@ enum GateRules {
     ]
 
     private static func drop(_ from: Place, on place: Place) -> Verdict {
-        if from.spot.sort == .unknown || place.spot.sort == .unknown { return .ask }
         if Risky.namesBin(place.spot.label) || Risky.names(place.spot.label) && !place.spot.isContent || Risky.names(from.spot.label) && !from.spot.isContent { return .ask }
         // Selecting text, moving a slider, or moving about on one and the same thing.
-        if from.isSameThing(as: place) || from.spot.isField || from.spot.role == "AXStaticText" && place.pid == from.pid || sliding.contains(from.spot.role) { return .pass }
+        if from.spot.sort != .unknown, from.isSameThing(as: place) || from.spot.isField || from.spot.role == "AXStaticText" && place.pid == from.pid || sliding.contains(from.spot.role) { return .pass }
         return .unclear
     }
 
@@ -71,7 +71,7 @@ enum GateRules {
         case "return": return returns(chord, at: place)
         case "backspace", "delete":
             if Risky.needsYes(keys: chord.keys, in: place.app) { return .ask }
-            return spot.isField ? .pass : .ask  // elsewhere it deletes what is selected
+            return spot.isField ? .pass : spot.sort == .unknown ? .unclear : .ask  // elsewhere it deletes what is selected
         case "space":
             if spot.isField { return .pass }
             return spot.sort == .background && !Risky.isRisky(dialog: place.dialog) ? .pass : press(place)
@@ -89,21 +89,22 @@ enum GateRules {
         if spot.isSecure { return .unclear }
         if spot.isField {
             if AppHabits.isBrowser(place.app), !spot.inPage { return .pass }  // the address bar
+            if spot.inPage, let site = place.sites.first, AssistantSites.has(site) { return .pass }
             if place.sites.contains(where: ChatSites.has) { return spot.isSearch ? .pass : .ask }
             if spot.isSearch { return .pass }
             // In a page a big field may be a chat, where Return sends, or a letter, where it does not.
             if spot.hasManyLines, spot.inPage, let site = place.sites.first, !commenting(spot), SearchSites.has(site) || SearchSites.soundsLikeOne(spot.label) { return .pass }
-            if spot.hasManyLines { return spot.inPage ? .ask : ChatSites.soundsLikeOne(spot.label) ? .unclear : .pass }
+            if spot.hasManyLines { return spot.inPage ? (commenting(spot) ? .ask : .unclear) : ChatSites.soundsLikeOne(spot.label) ? .unclear : .pass }
         } else if spot.sort == .control { return press(place) }
         if !place.defaultButton.isEmpty { return Risky.names(place.defaultButton) ? .ask : .unclear }
-        return spot.sort == .unknown ? .ask : .unclear
+        return .unclear
     }
 
     /// A field may say both, as “Search comments or reply” does; then it is asked about.
     private static func commenting(_ spot: Spot) -> Bool { !Set(Spelling.words(spot.label)).isDisjoint(with: ["comment", "comments", "reply", "message", "टिप्पणी"]) }
 
     private static func write(_ place: Place) -> Verdict {
-        if place.spot.isSecure || place.spot.sort == .unknown { return .ask }
+        if place.spot.isSecure { return .ask }
         return place.spot.isField ? .pass : .unclear  // letters are shortcuts there
     }
 }

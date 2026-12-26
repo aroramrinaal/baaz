@@ -15,7 +15,7 @@ from ..errors import BrainError, ProviderError
 from ..providers.base import ChatProvider, Message
 from . import ril
 from .live_prompt import COLLAPSED, SYSTEM
-from .repeats import MOST, SOON_MS, STUCK, Repeats
+from .repeats import MOST, STUCK, Repeats
 
 log = logging.getLogger(__name__)
 
@@ -103,7 +103,9 @@ class LiveSession:
             self.since_said = 0
             self.wake.set()
 
-    def did(self, act: int, done: float) -> None:
+    def did(self, act: int, done: float, *, field: bool = False) -> None:
+        if field and act == self.n:
+            self.repeats.in_field = True
         self.done_at[act] = max(done, self.done_at.get(act, 0.0))
         for k in [k for k in self.done_at if k < act - 8]:
             del self.done_at[k]
@@ -302,7 +304,7 @@ class LiveSession:
         if self.repeats.is_again(act):
             if self.errors.get(self.need):
                 self.repeats.forget()  # it was not carried out, so it may well be tried again
-            elif now() - self.need_at < SOON_MS:
+            elif now() - self.need_at < self.repeats.soon_ms:
                 self.repeats.hold()
                 act = "«noop!»"
             else:

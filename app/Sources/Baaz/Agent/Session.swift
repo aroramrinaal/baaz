@@ -188,7 +188,7 @@ final class Session: @unchecked Sendable {
         let start = Clock.ms(), outcome = await gate.pass(step, act: act, ticket: ticket)
         if case .event("noop", _, _) = step {} else { Diary.note("#\(act) \(outcome.name) after \(Int(Clock.ms() - start)) ms") }
         switch outcome {
-        case .done(let time): link.send(["type": "did", "act": act, "done": time])
+        case .done(let time): link.send(["type": "did", "act": act, "done": time, "field": gate.isInField])
         case .skipped(let why): link.send(["type": "error", "act": act, "error": why])
         case .dropped: break
         case .refused(let answer):

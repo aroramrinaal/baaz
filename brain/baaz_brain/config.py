@@ -15,7 +15,7 @@ class Settings:
     token: str = field(repr=False)
     sarvam_base_url: str = "https://api.sarvam.ai"
     chat_model: str = "qwen38-27b"
-    live_model: str = "qwen38-27b"
+    live_model: str = "deepseekv4.1-flash-1017-interactive"
     decision_model: str = "sarvam-prism"
     stt_model: str = "saaras:v4"
     tts_model: str = "bulbul:v4-flash"

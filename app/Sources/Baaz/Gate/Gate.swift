@@ -37,6 +37,8 @@ final class Gate: @unchecked Sendable {
     var pressed: (point: CGPoint, place: Place)?
     /// The typing that needs no second look, and the one whose Returns were approved.
     var typing: Int?, sending: (act: Int, place: Place)?
+    /// Whether the last step was a click into a text field, which hardly shows in a screenshot.
+    private(set) var isInField = false
     private var spoilt: Int?, ticket = 0, hasAsked = false
     private var menuYes: (deed: Deed, place: Place, until: Double)?
 
@@ -56,6 +58,7 @@ final class Gate: @unchecked Sendable {
         guard spoilt != act else { return .dropped }
         self.ticket = ticket
         hasAsked = false
+        isInField = false
         let looks = looksFirst(step, act: act)
         if looks { senses.hold(act) }
         let outcome = await handle(step, act: act)
@@ -151,6 +154,8 @@ final class Gate: @unchecked Sendable {
         menuYes = nil
         return true
     }
+
+    func landed(in place: Place) { isInField = place.spot.isField }
 
     func letGo() async {
         guard holdsKeys || pressed != nil else { return }

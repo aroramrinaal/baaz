@@ -27,7 +27,28 @@ struct PlaceReader {
         guard let hit = hit(point) else { return front() }
         var place = PlaceReader().read(hit, takesKeys: false)
         if place.spot.sort == .unknown, isTabStrip(hit, at: point, in: place.app) { place.spot = Spot(sort: .background, role: "AXTabGroup") }
-        return place
+        guard place.spot.sort == .unknown else { return place }
+        return fieldInUse(place.pid, at: point) ?? below(place.pid, at: point) ?? place
+    }
+
+    /// Chrome's suggestions open over the address bar and say nothing about themselves, so a second click
+    /// there landed on something unknown. Only one line: a menu may lie over a big text.
+    private static func fieldInUse(_ pid: pid_t, at point: CGPoint) -> Place? {
+        guard let focused = AXRead.element(AXRead.value(AXRead.app(pid), "AXFocusedUIElement")) else { return nil }
+        let place = PlaceReader().read(focused, takesKeys: true)
+        return place.spot.isField && place.spot.frame.height <= 60 && place.spot.frame.contains(point) ? place : nil
+    }
+
+    /// Some apps keep an invisible window over everything. The click goes through it, so the look does too.
+    private static func below(_ pid: pid_t, at point: CGPoint) -> Place? {
+        let owners = owners(at: point)
+        guard !owners.contains(pid) else { return nil }
+        for owner in owners {
+            guard let under = Trace.hit(owner, at: point) else { continue }
+            let place = PlaceReader().read(under, takesKeys: false)
+            if place.spot.sort != .unknown { return place }
+        }
+        return nil
     }
 
     /// A browser names its tabs and buttons, so the bare window along the top has nothing on it to press.
@@ -71,10 +92,10 @@ struct PlaceReader {
     private static func windows() -> [[String: Any]] { CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [] }
     private static func bounds(_ window: [String: Any]) -> CGRect { (window[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero }
 
-    /// The apps with a window there, the frontmost first. The Dock's covers the whole screen.
+    /// The apps with a window to be seen there, the frontmost first. The Dock's covers the whole screen.
     private static func owners(at point: CGPoint) -> [pid_t] {
         var found: [pid_t] = []
-        for window in windows() where bounds(window).contains(point) {
+        for window in windows() where bounds(window).contains(point) && (window[kCGWindowAlpha as String] as? Double ?? 1) > 0 {
             guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(), !found.contains(pid) else { continue }
             found.append(pid)
         }
