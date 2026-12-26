@@ -22,6 +22,8 @@ extension Hands {
         case "note": return a.count == 3 && Double(a[0]) != nil && Double(a[1]) != nil ? nil : "note takes X,Y,\"text\""
         case "mark", "arrow": return numbers(4...4, "X1,Y1,X2,Y2")
         case "open": return a.count == 1 ? nil : "open takes the name of an app or a web address, in quotes"
+        case _ where AgendaStep.names.contains(n): return AgendaStep.problem(n, a)
+        case "menu": return a.count == 1 ? nil : "menu takes a path in quotes, such as \"File > New\""
         case "fill": return a.count == 2 ? nil : "fill takes #N,\"text\""
         case "type", "answer", "pause", "noop", "done", "fail", "clear": return nil
         default: return "there is no event \(n)"

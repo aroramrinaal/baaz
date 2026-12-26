@@ -7,7 +7,8 @@ import re
 from .ril import EVENTS
 
 # Whole or nothing: they are carried out only once they are complete, so holding them back until then costs no time.
-PRESSES = ("click", "right", "middle", "double", "triple", "drag", "key", "open", "fill")
+AGENDA = ("remind", "event", "agenda", "change", "remove")
+PRESSES = ("click", "right", "middle", "double", "triple", "drag", "key", "open", "fill", "menu", *AGENDA)
 WATCHED = (*PRESSES, "type")
 NEAR = 12
 SOON_MS = 1000

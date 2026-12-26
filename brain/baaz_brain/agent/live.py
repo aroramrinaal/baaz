@@ -117,6 +117,8 @@ class LiveSession:
         self.said_at = 0.0
         self.moved_at = 0.0
         self.typed = False
+        self.tongue = ""  # the language of the user's latest words, when the app knows it
+        self.told: dict[int, str] = {}
 
     def frame(self, frame: Frame) -> None:
         self.latest = frame
@@ -124,7 +126,8 @@ class LiveSession:
             self.moved_at = now()
         self.wake.set()
 
-    def say(self, text: str) -> None:
+    def say(self, text: str, tongue: str = "") -> None:
+        self.tongue = tongue or self.tongue
         if text.strip():
             self.said.append(text.strip())
             self.steps = [*self.steps[-self.options.keep_steps :], f"The user: {text.strip()}"]
@@ -146,6 +149,10 @@ class LiveSession:
 
     def error(self, act: int, message: str) -> None:
         self.errors.setdefault(act, []).append(message)
+
+    def tell(self, act: int, text: str) -> None:
+        """What came of an action that does not show on the screen."""
+        self.told = {act: " ".join(text.split())}
 
     def wait(self, act: int) -> None:
         """The app is checking an action, or asking the user about it: no new turn until it is done."""
@@ -186,7 +193,7 @@ class LiveSession:
 
     def _settled(self, frame: Frame) -> bool:
         """Whether an action has shown its effect. Waiting here is cheaper than asking the model to."""
-        if not self.need or frame.changed is None or self.repeats.in_field or self.errors.get(self.need):
+        if not self.need or frame.changed is None or self.repeats.in_field or self.errors.get(self.need) or self.need in self.told:
             return True
         age = now() - self.need_at
         if self.typed and age < self.options.typed_ms:
@@ -313,10 +320,11 @@ class LiveSession:
         started = now()
         controls = self.lists.get(frame.controls)
         news = self._news(frame, controls)
+        tongue = f"Write to the user in {self.tongue}." if say and self.tongue else ""
 
         text, act, first = "", "", 0.0
         while True:
-            stamp = " ".join(x for x in (self._stamp(frame), news, self.repeats.advice) if x)
+            stamp = " ".join(x for x in (self._stamp(frame), news, self.repeats.advice, tongue) if x)
             stream = self.chat.stream(
                 self._messages(frame, say, stamp, controls),
                 max_tokens=self.options.max_tokens,
@@ -361,6 +369,7 @@ class LiveSession:
         if kind == "done" or self.prose == 2:
             act = act.rstrip() + "\n«done!»"
             self.prose = 0
+        act = ril.quoted_end(act)
         named = controls.named(act) if controls else act
         moved_on = frame.changed is True and (controls is None or bool(news))
         stuck = False
@@ -437,6 +446,11 @@ class LiveSession:
 
     def _news(self, frame: Frame, controls: ControlList | None) -> str:
         """What the last action changed, for the model now and for a second look later."""
+        if told := self.told.pop(self.need, ""):
+            if self.steps:
+                self.steps[-1] += f" → the Mac says: {told}"
+            self.seen = controls
+            return f"The Mac says about it: {told}"
         if not self.need or frame.acted < self.need or controls is None:
             return ""
         news, self.seen = controls.news(self.seen), controls
@@ -497,7 +511,7 @@ class LiveSession:
         """Ends early when the user stops the task or says something."""
         looking = asyncio.create_task(
             self.checker.look(
-                today=today(),
+                today=today() + (f" Write to the user in {self.tongue}." if self.tongue else ""),
                 steps=self.steps[-self.options.keep_steps :],
                 why=why,
                 jpeg=frame.jpeg,

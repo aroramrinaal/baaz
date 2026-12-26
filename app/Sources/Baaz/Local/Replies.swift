@@ -40,6 +40,7 @@ struct Replies {
     // Asking first
     func mayPress(_ label: String, in app: String) -> String { say("Click “\(label)” in \(app)?", "\(app) mein “\(label)” dabaa doon?", "\(app) में “\(label)” दबा दूँ?") }
     func mayPressKeys(_ keys: String, in app: String) -> String { say("Press \(keys) in \(app)?", "\(app) mein \(keys) dabaa doon?", "\(app) में \(keys) दबा दूँ?") }
+    func mayDelete(_ title: String) -> String { say("Delete “\(title)”?", "“\(title)” delete kar doon?", "“\(title)” मिटा दूँ?") }
     var yes: String { say("Yes", "Haan", "हाँ") }
     var no: String { say("No", "Nahi", "नहीं") }
     var left: String { say("All right, I left it.", "Theek hai, nahi kiya.", "ठीक है, नहीं किया।") }

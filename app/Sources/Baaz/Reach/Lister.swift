@@ -84,7 +84,13 @@ extension Reach {
 
     /// Where a control is by now; nil when it is gone, has another name or cannot be seen.
     func whereabouts(of control: Control, in pid: pid_t) async -> CGPoint? {
-        await ask { Presser.again(control, pid: pid)?.visibleCenter }
+        await ask { (Presser.still(control) ?? Presser.again(control, pid: pid))?.visibleCenter }
+    }
+
+    func direct(menu item: AXUIElement) -> Gate.Direct {
+        Gate.Direct(place: { [self] in await ask { PlaceReader.of(item) } }, press: { [self] in
+            await ask { [.success, .cannotComplete].contains(AXUIElementPerformAction(item, "AXPress" as CFString)) }
+        })
     }
 
     /// For a control that another app's window lies over; nil when a click will do.

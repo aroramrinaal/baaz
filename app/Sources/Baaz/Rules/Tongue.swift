@@ -6,6 +6,15 @@ import Foundation
 enum Tongue: String {
     case english, hinglish, hindi
 
+    /// For the model, which otherwise answers English in Hinglish.
+    var name: String {
+        switch self {
+        case .english: "English"
+        case .hinglish: "Hinglish, that is Hindi in Latin letters"
+        case .hindi: "Hindi, in Devanagari"
+        }
+    }
+
     /// Judged by the words that carry the command; a name or a text to type can be in any language.
     static func of(_ words: [Word], in text: String) -> Tongue {
         let spoken = words.compactMap(\.tongue)

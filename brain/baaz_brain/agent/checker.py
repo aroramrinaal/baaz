@@ -30,6 +30,7 @@ The screenshot shows the screen now.
 {controls}
 
 Is every part of what the user asked for done? Compare every name, number, date with its year, and text with what the screen and the steps show. The user's latest words count most; what they corrected is no longer wanted as it was before.
+- "The Mac says: Saved" or "Changed" is proof for a reminder or an event, with what it says about date and notes, even if the window shows something older. It still has to be what the user asked for.
 - What was done on an earlier screen and cannot be seen now counts as done if the steps show it. Do not send the agent back only to look at it again.
 - A typed command or search counts only if its result shows. A command that was not found or gave an error is not done. A word such as "dash", "dot" or "slash" in spoken words may stand for the sign.
 - Read what the fields hold letter by letter. A value mixed with leftovers of an older one ("To30/12day"), cut off, or typed into the wrong field is not done, and neither is an item that still stands under the wrong day, list or heading.

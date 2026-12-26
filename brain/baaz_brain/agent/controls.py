@@ -11,6 +11,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from .repeats import AGENDA
+
 MOST = 200
 SHOWN_CHANGES = 8
 _PLAIN = str.maketrans({'"': "'", "«": "<", "»": ">"})
@@ -93,7 +95,7 @@ class ControlList(BaseModel):
         event = body.partition("!")[0].strip()
         if event == "fill":  # what is typed stays as it is
             return head + mark + NUMBER.sub(name, body, count=1)
-        return act if event in ("type", "open", "done", "fail", "answer", "note") else head + mark + NUMBER.sub(name, body)
+        return act if event in ("type", "open", "done", "fail", "answer", "note", "menu", *AGENDA) else head + mark + NUMBER.sub(name, body)
 
     def news(self, old: "ControlList | None") -> str:
         """What is different from an older list, in a few words; empty when nothing is."""

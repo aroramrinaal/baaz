@@ -185,3 +185,11 @@ write | what=SecureTextField | request=send my password => ask
 
 # The little cross at the end of a field
 press | what=Button | label=Clear => ask
+
+# Keys and passwords must not come onto the screen, which the model sees
+key return | app=com.apple.Terminal | what=TextArea | request=run my shortcut | typed=cat ~/.zshrc => ask
+key return | app=com.apple.Terminal | what=TextArea | request=run my shortcut | typed=printenv => ask
+key return | app=com.apple.Terminal | what=TextArea | request=run my shortcut | typed=echo $SARVAM_API_KEY => ask
+key return | app=com.apple.Terminal | what=TextArea | request=run my shortcut | typed=grep export ~/.zshrc => ask
+key return | app=com.apple.Terminal | what=TextArea | request=run my shortcut | typed=grep -i portfolio ~/.zshrc => ordered
+key return | app=com.apple.Terminal | what=TextArea | request=run my shortcut | typed=npm run dev => ordered

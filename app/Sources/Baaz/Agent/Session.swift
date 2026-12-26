@@ -77,7 +77,7 @@ final class Session: @unchecked Sendable {
             self.working = true
             self.lister.forget()  // the user may have gone somewhere else since
             self.look(skipIfBusy: false)
-            self.link.send(["type": "say", "text": text])
+            self.link.send(["type": "say", "text": text, "tongue": Tongue.guess(request).name])
         }
     }
 
@@ -155,7 +155,7 @@ final class Session: @unchecked Sendable {
         case "checked": Diary.note("#\(message["n"] ?? "") second look says \(message["verdict"] ?? "")")
         case "turn":
             if message["resting"] as? Bool == true { working = false }
-            Diary.note("#\(message["n"] ?? "") model took \(message["model_ms"] ?? "") ms")
+            Diary.note("#\(message["n"] ?? "") model took \(message["model_ms"] ?? "") ms, the first word \(message["model_first_ms"] ?? "")")
             onTurn?(message)
         case "stopped":
             stopping = false
@@ -215,6 +215,17 @@ final class Session: @unchecked Sendable {
             report(problem.map { .skipped($0) } ?? .done(Clock.ms()), act: act, since: start, gate)
             return
         }
+        if case .event(let name, let given, _) = written, AgendaStep.names.contains(name) {
+            await agenda(name, given, act: act, saying: gate.say, gate)
+            return
+        }
+        if case .event("menu", let path, _) = written {
+            switch await Reach.shared.ask({ MenuPath.find(path.first ?? "") }) {
+            case .trouble(let why): report(.skipped(why), act: act, since: start, gate)
+            case .item(let item, _, let point): report(await gate.pass(Reach.shared.direct(menu: item), at: point, act: act, ticket: ticket), act: act, since: start, gate)
+            }
+            return
+        }
         if case .event("fill", let what, _) = written {
             await fill(what, act: act, on: list, through: gate, ticket: ticket)
             return
@@ -232,6 +243,31 @@ final class Session: @unchecked Sendable {
             return
         }
         report(await gate.pass(step, act: act, ticket: ticket), act: act, since: start, gate, isWaiting: step == .event("noop", [], []))
+    }
+
+    /// No new turn while macOS or Baaz asks the user. What came of it goes to the brain in words.
+    private func agenda(_ name: String, _ given: [String], act: Int, saying say: Replies, _ gate: Gate) async {
+        let start = Clock.ms()
+        link.send(["type": "hold", "act": act])
+        queue.async { self.checking = true }
+        do {
+            if name == "remove" {
+                let title = try await Agenda.shared.title(of: given.first ?? "")
+                let answer = await ask(Question(text: say.mayDelete(title), yes: say.yes, no: say.no))
+                guard !Task.isCancelled else { return }
+                guard answer == .yes else { queue.async { self.checking = false }; return report(.refused(answer), act: act, since: start, gate) }
+            }
+            let result = try await AgendaStep.carryOut(name, given)
+            guard !Task.isCancelled else { return }
+            link.send(["type": "told", "act": act, "text": String(result.prefix(2500))])
+            if let app = AgendaStep.app(name, given) { _ = await Opener.open(app) }
+            report(.done(Clock.ms()), act: act, since: start, gate)
+        } catch {
+            guard !Task.isCancelled else { return }
+            report(.skipped((error as? Agenda.Trouble)?.words ?? "it did not work"), act: act, since: start, gate)
+        }
+        link.send(["type": "resume", "act": act, "let_go": false])
+        queue.async { self.checking = false }
     }
 
     private static func missing(_ step: Step, on list: Listing?) -> String {

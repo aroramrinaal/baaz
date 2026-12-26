@@ -1,14 +1,14 @@
 // Text cut into what one key event can carry. Joined letters, accents and emoji are never cut, so that
-// "क्षि" arrives as one. Short text goes letter by letter, since apps without a text box, such as
-// Calculator, read only the first letter of an event; a longer one would arrive too slowly that way.
+// "क्षि" arrives as one. Sums go sign by sign, since apps without a text box, such as Calculator, read
+// only the first sign of an event. Words do not: a terminal in a web view mixes up letters that come so fast.
 
 enum TextPieces {
     /// macOS takes no more UTF-16 units than this in one event.
     private static let most = 20
-    private static let short = 40
+    private static let sums = Set("0123456789+-*/=.,()% ")
 
     static func of(_ line: some StringProtocol) -> [[UInt16]] {
-        let alone = line.count <= short
+        let alone = line.count <= 40 && line.allSatisfy(sums.contains)
         var pieces: [[UInt16]] = []
         for letter in line {
             var units = Array(String(letter).utf16)

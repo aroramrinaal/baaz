@@ -1,6 +1,6 @@
 # The app's live connection: screenshots in, actions out.
 # App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer,changed,moving,controls,reading}, JPEG) or controls,
-# say, did, error, hold, resume, stop. A list of controls comes before the first frame that names it. Between hold and resume the app checks an action, or asks the user about it.
+# say, did, error, told (what came of a step, in words), hold, resume, stop. A list of controls comes before the first frame that names it. Between hold and resume the app checks an action, or asks the user about it.
 # Brain -> app: hello {protocol, units}, action {n, frame, list, final, text}, checking, checked, turn, stopped, error.
 
 import asyncio
@@ -42,6 +42,7 @@ class Controls(ControlList):
 class Say(BaseModel):
     type: Literal["say"]
     text: str = Field(min_length=1, max_length=2000)
+    tongue: str = Field(default="", max_length=60)
 
 
 class Did(BaseModel):
@@ -55,6 +56,12 @@ class ActError(BaseModel):
     type: Literal["error"]
     act: int = Field(ge=0)
     error: str = Field(max_length=500)
+
+
+class Told(BaseModel):
+    type: Literal["told"]
+    act: int = Field(ge=1)
+    text: str = Field(max_length=3000)
 
 
 class Hold(BaseModel):
@@ -73,7 +80,7 @@ class Stop(BaseModel):
 
 
 Incoming = TypeAdapter(
-    Annotated[Controls | Say | Did | ActError | Hold | Resume | Stop, Field(discriminator="type")]
+    Annotated[Controls | Say | Did | ActError | Told | Hold | Resume | Stop, Field(discriminator="type")]
 )
 
 
@@ -132,12 +139,14 @@ async def live(socket: WebSocket, providers: ProvidersDep):
             match incoming:
                 case Controls():
                     session.lists.add(incoming)
-                case Say(text=text):
-                    session.say(text)
+                case Say(text=text, tongue=tongue):
+                    session.say(text, tongue)
                 case Did(act=act, done=done, field=field):
                     session.did(act, done, field=field)
                 case ActError(act=act, error=error):
                     session.error(act, error)
+                case Told(act=act, text=text):
+                    session.tell(act, text)
                 case Hold(act=act):
                     session.wait(act)
                 case Resume(act=act, let_go=let_go):

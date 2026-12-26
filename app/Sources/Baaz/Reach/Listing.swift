@@ -23,7 +23,8 @@ struct Listing: Sendable {
         var seen: Set<String> = [], top: [Control] = [], body: [Control] = [], bar: [Control] = [], away: [Control] = []
         for control in scene.controls {
             guard control.away.isEmpty else { away.append(control); continue }
-            guard let at = control.visibleCenter, screen.contains(at) else { continue }
+            // A sliver is something that is just sliding in or out.
+            guard let at = control.visibleCenter, screen.contains(at), min(control.frame.width, control.frame.height) >= 5 else { continue }
             // A row and the text in it are one thing to click on.
             guard seen.insert("\(control.isField)|\(control.label)|\(Int(at.x) / 6)|\(Int(at.y) / 6)").inserted else { continue }
             if control.role == "AXMenuBarItem" { bar.append(control) } else if control.layer.isEmpty { body.append(control) } else { top.append(control) }

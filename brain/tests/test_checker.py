@@ -144,3 +144,37 @@ async def test_the_model_acts_by_number_and_reads_what_it_did():
     assert session.steps[1] == (
         'The agent: click!#switch "Reduce motion" → switch "Reduce motion" is on'
     )
+
+
+async def test_what_the_mac_says_about_a_step_reaches_the_model_and_the_steps():
+    chat = ScriptedChat(['«remind!"Pay rent","2026-12-30"»', '«change!"R1","date","2027-01-05"»', "«done!»"])
+    app = App(chat, stale_after_ms=1, effect_ms=9999)
+    app.session.say("remind me")
+    receive = app.session.send
+
+    async def told(message: dict) -> None:
+        if message["type"] == "action" and message["final"] and message["n"] < 3:
+            app.session.tell(message["n"], f"Saved: number {message['n']}")
+        await receive(message)
+
+    app.session.send = told
+    app.look()
+    await app.run(lambda: app.session.resting and len(app.finals()) == 3)
+    assert "The Mac says about it: Saved: number 1" in text_of(chat.requests[1][-1])
+    assert app.session.steps[1] == (
+        'The agent: remind!"Pay rent","2026-12-30" → the Mac says: Saved: number 1'
+    )
+
+
+async def test_an_ending_without_quotes_is_not_cut_off_at_a_comma():
+    app, *_ = await play(["«done!Sabse sasta BA, 73,775»"], [])
+    assert app.finals() == ['«done!"Sabse sasta BA, 73,775"»']
+
+
+async def test_the_model_is_told_which_language_to_write():
+    chat = ScriptedChat(["«done!»"])
+    app = App(chat)
+    app.look()
+    app.session.say("open notes", "English")
+    await app.run(lambda: app.session.resting and app.finals())
+    assert "Write to the user in English." in text_of(chat.requests[0][-1])
