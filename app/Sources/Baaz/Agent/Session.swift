@@ -206,6 +206,7 @@ final class Session: @unchecked Sendable {
 
     /// Goes out before the first screenshot that names it.
     private func tell(_ listing: Listing) {
+        if !listing.asking.isEmpty { eyes.hide(listing.asking) }
         let area = eyes.area
         guard !closed, area.width > 1, area.height > 1 else { return }
         link.send(listing.message { ((Int(($0.x - area.minX) / area.width * 999)), Int(($0.y - area.minY) / area.height * 999)) })

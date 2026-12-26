@@ -21,6 +21,7 @@ from .checker import FINISHED, GAVE_UP, Checker, Verdict
 from .checker import STUCK as IN_CIRCLES
 from .controls import ControlList, Lists
 from .live_prompt import COLLAPSED, system, today
+from .memory import Memory
 from .repeats import STUCK, Repeats, parse
 from .rounds import Rounds
 
@@ -32,6 +33,10 @@ _ENDS = re.compile(r"(^|[>«])(done|fail|answer)!")
 _EVENTS = re.compile(r'(?:^|>)\s*([a-z]+)!((?:"[^"]*"|[^>»"])*)')
 _HELD = re.compile(r"(?:^|[>«])\s*(keydown|keyup|mousedown|mouseup|done|fail)!([^>»]*)")
 _COPIED = re.compile(r"\bcop(?:y|ied)\b|clipboard|कॉपी|क्लिपबोर्ड", re.I)
+NOTHING_SAID = (
+    "(Check: you ended without a word. If the user asked for something, say in done! in one short sentence what you did, "
+    "or why there was nothing to do. Only if they were not talking to you, end with «done!\"\"» once more.)"
+)
 NOT_COPIED = (
     "(Check: nothing has been put on the clipboard since the user asked, so nothing was copied. "
     'If a text or a name was to be copied, do it now with copy!"the text"; otherwise end as before.)'
@@ -70,6 +75,7 @@ class LiveOptions:
     most_checks: int = 5  # second looks for one thing the user said
     worth_checking: int = 2  # a single step is not looked at twice
     keep_steps: int = 60
+    wants_words: bool = True  # a request that ends with nothing done and nothing said is looked at once more
 
 
 @dataclass
@@ -143,9 +149,11 @@ class LiveSession:
         self.told: dict[int, str] = {}
         self.hits: dict[int, str] = {}  # what a click without a number landed on
         self.warned = False
+        self.silent = False  # whether it has been told that it ended without a word
         self.surely = False
         self.acted = ""  # the last action with names for its numbers, which mean something else by now
         self.heard = ""  # what the Mac said last about what was done
+        self.memory = Memory()
         self.turned_at = 0.0  # when the last turn ended, also one of waiting
         self.missed = 0  # how many of the last actions could not be carried out
         self.asked = ""  # the user's latest words
@@ -167,7 +175,7 @@ class LiveSession:
             self.resting = False
             self.hold = 0
             self.since_said = self.worked = self.checks = 0
-            self.warned = False
+            self.warned = self.silent = False
             self.heard = ""
             self.said_at = now()
             self.wake.set()
@@ -365,7 +373,7 @@ class LiveSession:
             messages.append({"role": "assistant", "content": turn.reply})
         url = "data:image/jpeg;base64," + base64.b64encode(frame.jpeg).decode()
         content: list[dict[str, Any]] = [{"type": "image_url", "image_url": {"url": url}}]
-        listed = controls.text if controls else ""
+        listed = "\n".join(x for x in (controls.text if controls else "", self.memory.besides(controls)) if x)
         if words := "\n".join(x for x in (stamp, listed, say) if x):
             content.append({"type": "text", "text": words})
         messages.append({"role": "user", "content": content})
@@ -380,6 +388,7 @@ class LiveSession:
         started = now()
         controls = self.lists.get(frame.controls)
         news = self._news(frame, controls)
+        self.memory.see(controls)
         tongue = f"Write to the user in {self.tongue}." if say and self.tongue else ""
 
         text, act, first = "", "", 0.0
@@ -453,6 +462,10 @@ class LiveSession:
         failed = bool(self.errors.get(self.need))
         self.missed = self.missed + 1 if failed else 0
         stuck = stuck or self.repeats.scrolls_on(named)
+        if self.options.wants_words and not self.worked and not self.silent and (parse(act) or ("", ""))[0] == "done" and not (parse(act) or ("", ""))[1].strip('" '):
+            self.silent = True
+            self.said.append(NOTHING_SAID)
+            act, stuck = "«noop!»", False
         if self._has_not_copied(frame, act):
             self.warned = True
             self.said.append(NOT_COPIED)
@@ -620,6 +633,7 @@ class LiveSession:
                 why=why,
                 jpeg=frame.jpeg,
                 controls=controls,
+                before=self.memory.besides(controls),
             )
         )
         while not (self.stopped or self.cut or self.closed or self.said):

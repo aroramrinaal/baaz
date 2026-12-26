@@ -21,7 +21,7 @@ _PLAIN = str.maketrans({'"': "'", "«": "<", "»": ">"})
 NUMBER = re.compile(r"#(\d+)")
 
 ASKING = (
-    "A small window of macOS on top asks the user for a permission or a password. Only the user answers it, later: "
+    "macOS is asking the user for a permission or a password in a small window, which is left out of your picture. Only the user answers it, later: "
     "never press anything in it, never tell anyone to press Allow, and do not wait for it. It keeps nothing from "
     "going on: whatever it lies over can still be used by its number, by menu! and by keys."
 )
@@ -46,12 +46,12 @@ class Control(BaseModel):
 
     @property
     def title(self) -> str:
-        return f"{self.kind} {_quoted(self.name)}" if self.name else self.kind
+        return f"{self.kind} {quoted(self.name)}" if self.name else self.kind
 
     @property
     def state(self) -> str:
         on = "" if self.on is None else " is on" if self.on else " is off"
-        held = f" = {_quoted(self.value, 200)}" if self.value or self.kind == "text field" else ""
+        held = f" = {quoted(self.value, 200)}" if self.value or self.kind == "text field" else ""
         return on + held + (f", {self.caret}" if self.caret else "")
 
 
@@ -104,7 +104,7 @@ class ControlList(BaseModel):
     def _lines(self) -> Iterator[str]:
         yield INTRO
         if self.app:
-            yield f"In front: {self.app}" + (f", window {_quoted(self.window)}" if self.window else "")
+            yield f"In front: {self.app}" + (f", window {quoted(self.window)}" if self.window else "")
         for item in self._here:
             if item.away:
                 yield f"- {item.title}{item.state}: out of view, scroll {item.away} to reach it"
@@ -149,7 +149,7 @@ class ControlList(BaseModel):
             return ""
         parts = []
         if (self.app, self.window) != (old.app, old.window):
-            parts.append(f"now in front: {self.app}, window {_quoted(self.window)}")
+            parts.append(f"now in front: {self.app}, window {quoted(self.window)}")
         was, are = ({app.n: app.name for app in one.apps} for one in (old, self))
         parts += [f"{are[n]} is running now" for n in are if was and n not in was]
         parts += [f"{was[n]} is not running any more" for n in was if are and n not in are]
@@ -194,13 +194,13 @@ class Lists:
 
 
 def _app(app: App) -> str:
-    return f"A{app.n} {_quoted(app.name)}" + (" (in front)" if app.front else " (hidden)" if app.hidden else "")
+    return f"A{app.n} {quoted(app.name)}" + (" (in front)" if app.front else " (hidden)" if app.hidden else "")
 
 
 def _beside(item: Control) -> str:
-    return f"#{item.n} {_quoted(item.name)}" + (f" ({_quoted(item.value)[1:-1]})" if item.value else "")
+    return f"#{item.n} {quoted(item.name)}" + (f" ({quoted(item.value)[1:-1]})" if item.value else "")
 
 
-def _quoted(text: str, most: int = 100) -> str:
+def quoted(text: str, most: int = 100) -> str:
     text = " ".join(text.split()).translate(_PLAIN)
     return f'"{text[: most - 1] + "…" if len(text) > most else text}"'

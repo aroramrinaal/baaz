@@ -44,6 +44,9 @@ struct Listing: Sendable {
 
     func control(_ number: Int) -> Control? { places[number].map { numbered[$0] } }
 
+    /// The apps of macOS that are asking the user something now.
+    var asking: Set<pid_t> { around.asking }
+
     var isFinder: Bool { AppHabits.isFinder(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "") }
 
     func dockIcon(at point: CGPoint) -> String? { around.dock.items.first { $0.frame.contains(point) }?.label }
@@ -61,7 +64,7 @@ struct Listing: Sendable {
             return Self.item(control, numbers[index]).merging(["x": x, "y": y, "focused": isFocused, "caret": isFocused ? caret : ""]) { $1 }
         }
         return ["type": "controls", "id": id, "app": String(app.prefix(200)), "window": String(window.prefix(300)), "more": isCut,
-                "apps": around.message, "asking": around.isAsking, "scrolls": scrolls.map { state in let (x, y) = place(state.center); return ["x": x, "y": y, "at": state.percent] },
+                "apps": around.message, "asking": !around.asking.isEmpty, "scrolls": scrolls.map { state in let (x, y) = place(state.center); return ["x": x, "y": y, "at": state.percent] },
                 "items": here + away.map { Self.item($0, 0) }]
     }
 

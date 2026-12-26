@@ -5,6 +5,8 @@
 import Foundation
 
 enum FinderHabits {
+    /// What Reach writes down of a folder.
+    static let folder = "Folder"
     private static let files: Set<String> = ["AXImage", "AXStaticText", "AXTextField", "AXCell", "AXRow"]
     private static let documents: Set<String> = [
         "txt", "md", "rtf", "pdf", "csv", "json", "log", "png", "jpg", "jpeg", "heic", "gif", "tiff", "webp", "svg", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key", "mp3", "m4a", "wav", "mp4", "mov",
@@ -25,7 +27,7 @@ enum FinderHabits {
             return place.spot.isMenuItem && (harmless.contains(words) || words.hasPrefix("compress") || words.hasPrefix("new folder with"))
         // A document or a folder only shows itself. What has another ending, or an app's, may run something.
         case .press("double") where place.spot.sort == .control && files.contains(place.spot.role):
-            return isDocument(place.spot.label)
+            return isDocument(place.spot.label) || place.spot.subrole == folder
         // Onto a folder, never onto the bin.
         case .drop(let from): return AppHabits.isFinder(from.app) && files.contains(from.spot.role) && ["AXImage", "AXTextField"].contains(place.spot.role) && !Risky.namesBin(place.spot.label)
         // Letters outside a field choose the file that begins with them.

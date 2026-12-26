@@ -68,10 +68,11 @@ class Checker:
         why: str,
         jpeg: bytes,
         controls: ControlList | None,
+        before: str = "",
     ) -> Verdict | None:
         """None when there is no usable answer; then the agent's own word has to do."""
         question = QUESTION.format(
-            today=today, steps="\n".join(steps), why=why, controls=controls.text if controls else ""
+            today=today, steps="\n".join(steps), why=why, controls="\n".join(x for x in (controls.text if controls else "", before) if x)
         )
         asked = {asyncio.create_task(self._ask(self.chat, question, jpeg))}
         second = self.quick or self.chat

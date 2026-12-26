@@ -8,12 +8,15 @@ enum SystemQuestions {
 
     static func owns(_ place: Place) -> Bool { apps.contains(place.app.lowercased()) }
 
-    static func owns(_ app: NSRunningApplication) -> Bool { apps.contains(app.bundleIdentifier?.lowercased() ?? "") }
+    static func owns(_ app: NSRunningApplication) -> Bool { owns(id: app.bundleIdentifier ?? "") }
+    static func owns(id: String) -> Bool { apps.contains(id.lowercased()) }
 
     /// Whether one is on the screen, so that also a key as harmless as Esc has to look where it would go.
-    static var isShowing: Bool {
+    static var isShowing: Bool { !showing.isEmpty }
+
+    static var showing: Set<pid_t> {
         let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return Set(all.compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }).contains { NSRunningApplication(processIdentifier: $0).map(owns) ?? false }
+        return Set(all.compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }).filter { NSRunningApplication(processIdentifier: $0).map(owns) ?? false }
     }
 
     /// The app in front, as if macOS were not asking anything.
