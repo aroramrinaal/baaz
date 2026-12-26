@@ -14,7 +14,7 @@ struct WelcomeFlow: View {
     }
 
     var body: some View {
-        WelcomeView(isUp: !touring, start: start)
+        WelcomeView(start: start)
             .opacity(touring ? 0 : 1)
             .offset(x: touring ? 26 : 0)
             .disabled(touring)
