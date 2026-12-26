@@ -57,7 +57,7 @@ final class Lister: @unchecked Sendable {
                 self.looks = self.looks.suffix(Self.keeps - 1) + [Look(listing: listing, acted: acted, began: began)]
                 Diary.note("   \(listing?.numbered.count ?? 0) controls in \(listing?.app ?? "?") after \(Int(Clock.ms() - began)) ms")
                 if let listing {
-                    if Arguments.has("log-controls") { Diary.note("   " + listing.numbered.enumerated().map { "#\($0 + 1) \($1.kind) “\($1.label)” \($1.layer)" }.joined(separator: " | ")) }
+                    if Arguments.has("log-controls") { Diary.note("   " + listing.numbered.enumerated().map { "\($0) \($1.kind) “\($1.label)” \($1.layer)" }.joined(separator: " | ")) }
                     self.onList(listing)
                 }
             }
@@ -101,6 +101,8 @@ extension Reach {
     }
 
     /// What a click on a file does. In a list it is the row that is chosen, a few steps up.
+    static func isChosen(_ file: Control) -> Bool { AXRead.value(file.element, "AXSelected") as? Bool == true }
+
     private static func choose(_ file: AXUIElement) -> Bool {
         var at: AXUIElement? = file
         for _ in 0..<4 {

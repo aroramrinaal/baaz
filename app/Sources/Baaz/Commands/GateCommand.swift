@@ -60,6 +60,7 @@ enum GateCommand {
     /// "what" is a role without its AX, or "empty" or "unknown".
     private static func place(_ fields: [String: String], _ before: String = "") -> Place {
         var place = Place(pid: 1, app: fields["app"] ?? "com.example.app", appName: "App", dialog: fields["dialog"] ?? "", defaultButton: fields["default"] ?? "")
+        place.hasOneButton = fields["buttons"] == "1"
         place.sites = fields["site"].map { [$0] } ?? []
         let what = fields[before + "what"] ?? "unknown", label = fields[before + "label"] ?? ""
         switch what {

@@ -14,6 +14,8 @@ struct Place: Equatable {
     /// The button that Return presses in this window.
     var defaultButton = ""
     var spot = Spot()
+    /// The dialog only tells something: there is nothing in it to choose.
+    var hasOneButton = false
     /// The Dock icon whose menu this is in.
     var about = ""
 

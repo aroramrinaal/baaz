@@ -40,6 +40,7 @@ enum GateRules {
         case .background: return .pass
         case .control: break
         }
+        if place.hasOneButton, spot.role == "AXButton", ["ok", "close", "got it", "done", "ठीक है"].contains(spot.label.lowercased()) { return .pass }
         if spot.isField || quiet.contains(spot.role) || quiet.contains(spot.subrole) { return .pass }
         if spot.label.isEmpty { return Risky.isRisky(dialog: place.dialog) ? .ask : .unclear }
         // Over a file that is there already; in a text "Replace" has no dialog, and ⌘Z brings it back.
@@ -103,8 +104,8 @@ enum GateRules {
     private static func returns(_ chord: Chord, at place: Place) -> Verdict {
         let spot = place.spot
         if place.app.lowercased() == AppHabits.spotlight { return .pass }
-        // In Finder it begins or ends a new name; ⌘↓ is what opens.
-        if AppHabits.isFinder(place.app), place.dialog.isEmpty, chord.held.isEmpty, spot.role != "AXButton" { return .pass }
+        // In Finder it begins or ends a new name, or goes to the folder that was written; ⌘↓ is what opens.
+        if AppHabits.isFinder(place.app), chord.held.isEmpty, place.dialog.isEmpty && spot.role != "AXButton" || spot.isField && !Risky.isRisky(dialog: place.dialog) { return .pass }
         if Risky.needsYes(keys: chord.keys, in: place.app) || AppHabits.isTerminal(place.app) || Risky.isRisky(dialog: place.dialog) { return .ask }
         if spot.isSecure { return .unclear }
         if spot.isField {

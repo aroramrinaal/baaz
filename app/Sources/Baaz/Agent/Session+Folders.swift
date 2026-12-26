@@ -34,7 +34,7 @@ extension Session {
         var moved: [String] = []
         for file in all.dropLast() {
             func pass(_ direct: Gate.Direct) async -> Gate.Outcome { await gate.pass(direct, at: file.center, act: act, ticket: ticket) }
-            let chosen = await pass(Reach.shared.choosing(file, in: list.pid))
+            let chosen = await choose(file, in: list.pid, act: act, through: gate, ticket: ticket)
             guard case .done = chosen else { return end(chosen, nil) }
             let before = Clipboard.count
             if let bad = await go([.event("key", ["cmd", "c"], [])], act: act, through: gate, ticket: ticket) { return end(bad, nil) }

@@ -15,7 +15,7 @@ enum MenuPath {
         for (depth, step) in steps.enumerated() {
             let items = entries(of: here), same = items.filter { $0.name == step }
             // "Compress" is enough for Compress “plan.txt”, as long as only one begins like that.
-            let fitting = same.isEmpty ? items.filter { $0.name.hasPrefix(step) } : same
+            let fitting = same.isEmpty ? items.filter { $0.name.hasPrefix(step) && !isLoss($0.title, for: step) } : same
             guard let next = fitting.first, fitting.count == 1 else {
                 let names = items.map(\.title).filter { !$0.isEmpty }.prefix(40).joined(separator: ", ")
                 return .trouble(fitting.isEmpty ? "there is no \(steps[depth]) there, only: \(names)" : "there are several \(steps[depth]) there")
@@ -39,6 +39,9 @@ enum MenuPath {
             return Entry(element: child, title: title, name: plain(title), isEnabled: values["AXEnabled"] as? Bool ?? true, frame: AXRead.frame(values))
         }
     }
+
+    /// "Move To…" is not the beginning of "Move to Trash": what sends or deletes has to be named in full.
+    static func isLoss(_ title: String, for step: String) -> Bool { (Risky.names(title) || Risky.namesBin(title)) && plain(title) != step }
 
     static func plain(_ title: some StringProtocol) -> String {
         title.lowercased().filter { !"“”\"‘’'".contains($0) }.replacingOccurrences(of: "…", with: "").replacingOccurrences(of: "...", with: "").trimmingCharacters(in: .whitespaces)

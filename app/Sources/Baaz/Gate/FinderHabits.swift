@@ -26,6 +26,8 @@ enum FinderHabits {
         // A document or a folder only shows itself. What has another ending, or an app's, may run something.
         case .press("double") where place.spot.sort == .control && files.contains(place.spot.role):
             return isDocument(place.spot.label)
+        // Letters outside a field choose the file that begins with them.
+        case .write: return !place.spot.isField && !place.spot.isSecure
         // ⌘D makes a copy, and ⌥⌘V moves what was copied.
         case .key(let chord): return chord.key == "d" && chord.held == ["cmd"] || chord.key == "v" && chord.held == ["cmd", "alt"]
         default: return false

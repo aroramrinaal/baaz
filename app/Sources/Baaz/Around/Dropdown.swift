@@ -23,7 +23,7 @@ enum Dropdown {
     static func find(_ name: String, in button: AXUIElement) -> Found {
         guard let menu = menu(of: button) else { return .trouble("its menu did not open") }
         let all = entries(of: menu), wanted = MenuPath.plain(name)
-        let same = all.filter { $0.name == wanted }, like = all.filter { $0.name.contains(wanted) }
+        let same = all.filter { $0.name == wanted }, like = all.filter { $0.name.contains(wanted) && !MenuPath.isLoss($0.title, for: wanted) }
         if let entry = same.first ?? (like.count == 1 ? like[0] : nil) { return .entry(entry.element) }
         AXUIElementPerformAction(menu, "AXCancel" as CFString)
         return .trouble("there is no \(name) in it, only: \(all.prefix(40).map(\.title).joined(separator: ", "))")

@@ -249,3 +249,11 @@ press | what=Button | label=Replace | app=com.apple.Preview | dialog=“photo.pn
 press | what=Button | label=Replace | app=com.apple.TextEdit => pass
 press | what=Button | label=Cancel | app=com.apple.Preview | dialog=“photo.png” already exists. Do you want to replace it? => pass
 press | what=Image | label=setup.app | app=com.apple.finder => pass
+key return | what=TextField | app=com.apple.finder | dialog=Go to the folder: => pass
+key return | what=TextField | app=com.apple.finder | dialog=Permanently delete 3 items? => ask
+write | what=unknown | app=com.apple.finder => pass
+write | what=SecureTextField | app=com.apple.finder => ask
+
+# A dialog that only tells something
+press | what=Button | label=OK | app=com.apple.finder | dialog=You can’t paste “a” into itself. | buttons=1 => pass
+press | what=Button | label=OK | app=com.apple.finder | dialog=You can’t paste “a” into itself. => unclear

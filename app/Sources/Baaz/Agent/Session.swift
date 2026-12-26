@@ -247,7 +247,7 @@ final class Session: @unchecked Sendable {
             let steps = act.reader.feed(text.dropFirst(act.used))
             act.used = text.count
             for written in steps where !act.bad {
-                let step = Numbers.mended(written, last: list?.numbered.count ?? 0)
+                let step = Numbers.mended(written) { list?.control($0) != nil }
                 if let problem = Hands.problem(Numbers.checked(step)) {
                     act.bad = true
                     link.send(["type": "error", "act": n, "error": problem])
@@ -322,15 +322,15 @@ final class Session: @unchecked Sendable {
             report(.skipped("that place is the icon of \(icon) in the Dock. If you mean something in the Dock, use its number from the list; for an app use open! or quit!"), act: act, since: start, gate)
             return
         }
-        if case .event(let name, _, let holding) = written, name == "double" || name == "click", holding.isEmpty, let list, let file = Numbers.numbers(in: written).first.flatMap(list.control), file.isFile,
-           let point = await Reach.shared.whereabouts(of: file, in: list.pid) {
-            let outcome = await gate.pass(name == "double" ? Reach.shared.opening(file, in: list.pid) : Reach.shared.choosing(file, in: list.pid), at: point, act: act, ticket: ticket)
-            // Where that does not work and nothing lies over it, a real click will do.
-            if case .skipped = outcome, !(await Reach.shared.ask { PlaceReader.isCovered(point, for: file.owner ?? list.pid) }) {} else {
-                if name == "click", case .done = outcome { tell(act, "“\(file.title)” is selected now, not opened; double! opens it.") }
+        if case .event(let name, _, let holding) = written, name == "double" || name == "click", holding.isEmpty, let list, let file = Numbers.numbers(in: written).first.flatMap(list.control), file.isFile {
+            if name == "click" {
+                let outcome = await choose(file, in: list.pid, act: act, through: gate, ticket: ticket)
+                if case .done = outcome { tell(act, "“\(file.title)” is selected now, not opened; double! opens it.") }
                 return report(outcome, act: act, since: start, gate)
             }
-            gate.forgive()
+            let outcome = await gate.pass(Reach.shared.opening(file, in: list.pid), at: file.center, act: act, ticket: ticket)
+            guard case .skipped = outcome else { return report(outcome, act: act, since: start, gate) }
+            gate.forgive()  // a real double click may still do
         }
         guard let step = await placed(written, on: list) else {
             Diary.note("#\(act) NOT done (its control is gone)")
@@ -406,9 +406,8 @@ final class Session: @unchecked Sendable {
     }
 
     private static func missing(_ step: Step, on list: Listing?) -> String {
-        let last = list?.numbered.count ?? 0
-        if let number = Numbers.numbers(in: step).first(where: { $0 < 1 || $0 > last }) {
-            return "there is no control #\(number), the list ends at #\(last). What is not in the list, such as a day in a calendar, needs its place in the screenshot as X,Y without a #, as in click!512,340"
+        if let number = Numbers.numbers(in: step).first(where: { list?.control($0) == nil }) {
+            return "#\(number) is not on the screen now; take a number from the newest list. What is not in the list, such as a day in a calendar, needs its place in the screenshot as X,Y without a #, as in click!512,340"
         }
         return "that control is not there any more, or cannot be seen; take it from the newest list, or scroll to it"
     }

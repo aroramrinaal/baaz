@@ -1,4 +1,4 @@
-// The controls on the screen with a number each, for the model to choose from. It says "#7", and #7 is
+// The controls on the screen with a number each (see Numbering), for the model to choose from. It says "#7", and #7 is
 // looked up again here just before anything goes there. What lies on top comes first: an open menu or
 // popover, then the window, then the menu bar, and last the names of what has to be scrolled to.
 
@@ -12,6 +12,7 @@ struct Listing: Sendable {
     let app: String, window: String
     private let around: Around, scrolls: [ScrollState]
     nonisolated(unsafe) private(set) var numbered: [Control]
+    private let numbers: [Int], places: [Int: Int]
     nonisolated(unsafe) private let away: [Control]
     nonisolated(unsafe) private let focused: AXUIElement?
     private let caret: String
@@ -35,11 +36,13 @@ struct Listing: Sendable {
         let all = around.dock.menu + top + body + bar
         // The Dock may be hidden, and then its icons lie below the screen.
         numbered = all.prefix(Self.most) + around.dock.items.filter { screen.contains($0.center) } + around.desktop.filter { screen.contains($0.center) }.prefix(Self.mostFiles)
+        numbers = Numbering.shared.numbers(for: numbered, in: pid)
+        places = Dictionary(zip(numbers, numbered.indices)) { first, _ in first }
         self.away = Array(away.filter { !$0.title.isEmpty }.prefix(Self.mostAway))
         isCut = scene.isCut || all.count > Self.most
     }
 
-    func control(_ number: Int) -> Control? { numbered.indices.contains(number - 1) ? numbered[number - 1] : nil }
+    func control(_ number: Int) -> Control? { places[number].map { numbered[$0] } }
 
     var isFinder: Bool { AppHabits.isFinder(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "") }
 
@@ -55,7 +58,7 @@ struct Listing: Sendable {
         let here = numbered.enumerated().map { index, control in
             let (x, y) = place(control.visibleCenter ?? control.center)
             let isFocused = focused.map { CFEqual($0, control.element) } ?? false
-            return Self.item(control, index + 1).merging(["x": x, "y": y, "focused": isFocused, "caret": isFocused ? caret : ""]) { $1 }
+            return Self.item(control, numbers[index]).merging(["x": x, "y": y, "focused": isFocused, "caret": isFocused ? caret : ""]) { $1 }
         }
         return ["type": "controls", "id": id, "app": String(app.prefix(200)), "window": String(window.prefix(300)), "more": isCut,
                 "apps": around.message, "asking": around.isAsking, "scrolls": scrolls.map { state in let (x, y) = place(state.center); return ["x": x, "y": y, "at": state.percent] },

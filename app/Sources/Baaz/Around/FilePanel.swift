@@ -8,7 +8,7 @@ import AppKit
 enum FilePanel {
     static let nameField = "saveAsNameTextField", pathField = "PathTextField"
 
-    struct Found { let name: AXUIElement?, button: AXUIElement? }
+    struct Found { let name: AXUIElement?, button: AXUIElement?, menus: [AXUIElement] }
 
     /// The dialog that is open in the app in front. Only on Reach's queue.
     static func open() -> Found? {
@@ -18,7 +18,7 @@ enum FilePanel {
             for panel in [window] + AXRead.elements(AXRead.value(window, "AXChildren")).filter({ AXRead.text(AXRead.value($0, "AXRole")) == "AXSheet" }) {
                 let id = AXRead.text(AXRead.value(panel, "AXIdentifier")) ?? ""
                 guard id == "save-panel" || id == "open-panel" else { continue }
-                return Found(name: find(nameField, in: panel), button: find("OKButton", in: panel))
+                return Found(name: find(nameField, in: panel).first, button: find("OKButton", in: panel).first, menus: find(nil, in: panel))
             }
         }
         return nil
@@ -27,12 +27,13 @@ enum FilePanel {
     /// The name in a save dialog, when that button is the one that saves. Only on Reach's queue.
     static func nameSaved(by button: AXUIElement) -> String? {
         guard AXRead.text(AXRead.value(button, "AXIdentifier")) == "OKButton", let panel = open(), let name = panel.name, let own = panel.button, CFEqual(own, button) else { return nil }
-        return value(name)
+        let shown = panel.menus.map(value).filter { !$0.isEmpty }.joined(separator: ", ")
+        return "“\(value(name))”" + (shown.isEmpty ? "" : " (the dialog showed: \(shown))")
     }
 
     /// For the model, since nothing on the screen shows that a file was written.
     static func outcome(of name: String) async -> String {
-        await wait(atMost: 1500) { open() == nil } ? "It was saved as “\(name)” with the format and the folder the dialog showed." : "The dialog is still open; it may be asking something, so look at it."
+        await wait(atMost: 1500) { open() == nil } ? "It was saved as \(name)." : "The dialog is still open; it may be asking something, so look at it."
     }
 
     static func wait(atMost milliseconds: Double, until isRight: @escaping () -> Bool) async -> Bool {
@@ -54,16 +55,18 @@ enum FilePanel {
 
     static func value(_ field: AXUIElement) -> String { AXRead.text(AXRead.value(field, "AXValue")) ?? "" }
 
-    private static func find(_ id: String, in panel: AXUIElement) -> AXUIElement? {
+    /// Those with that identifier, or without one all drop-downs: the folder and the format.
+    private static func find(_ id: String?, in panel: AXUIElement) -> [AXUIElement] {
+        var found: [AXUIElement] = []
         var waiting = AXRead.elements(AXRead.value(panel, "AXChildren")), looked = 0
         while !waiting.isEmpty, looked < 150 {
             let next = waiting.removeFirst()
             looked += 1
             let values = AXRead.values(next, ["AXIdentifier", "AXRole", "AXChildren"])
-            if AXRead.text(values["AXIdentifier"]) == id { return next }
+            if let id { if AXRead.text(values["AXIdentifier"]) == id { return [next] } } else if AXRead.text(values["AXRole"]) == "AXPopUpButton" { found.append(next) }
             // The list of files is long and holds none of it.
             if !["AXOutline", "AXTable", "AXBrowser", "AXList"].contains(AXRead.text(values["AXRole"]) ?? "") { waiting += AXRead.elements(values["AXChildren"]) }
         }
-        return nil
+        return found
     }
 }

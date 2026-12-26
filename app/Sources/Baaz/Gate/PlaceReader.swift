@@ -231,7 +231,23 @@ struct PlaceReader {
         if container == nil { container = AXRead.elements(values["AXChildren"]).first { AXRead.text(AXRead.value($0, "AXRole")) == "AXSheet" } }
         let button = container.flatMap { AXRead.element(AXRead.value($0, "AXDefaultButton")) } ?? AXRead.element(values["AXDefaultButton"])
         if let button { place.defaultButton = ControlWalk.label(of: button, AXRead.values(button, Self.asked), secure: false) ?? "" }
-        if let container { place.dialog = words(in: container) }
+        if let container {
+            place.dialog = words(in: container)
+            place.hasOneButton = Self.buttons(in: container) == 1
+        }
+    }
+
+    /// How many there are to press, but for the one with the question mark.
+    private static func buttons(in dialog: AXUIElement) -> Int {
+        var waiting = [dialog], count = 0, reads = 0
+        while !waiting.isEmpty, reads < 60, count < 2 {
+            let values = AXRead.values(waiting.removeFirst(), ["AXRole", "AXSubrole", "AXChildren", "AXIdentifier"])
+            reads += 1
+            let role = AXRead.text(values["AXRole"]) ?? ""
+            if ["AXTextField", "AXTextArea", "AXCheckBox", "AXPopUpButton", "AXRadioButton", "AXLink", "AXTable", "AXOutline"].contains(role) { return 2 }
+            if role == "AXButton" { if AXRead.text(values["AXSubrole"]) != "AXHelpButton" { count += 1 } } else { waiting += AXRead.elements(values["AXChildren"]) }
+        }
+        return waiting.isEmpty ? count : 2
     }
 
     private func words(in dialog: AXUIElement) -> String {

@@ -71,14 +71,13 @@ extension Session {
     /// Each part goes through the gate like any other step.
     private func rename(_ given: [String], act: Int, on list: Listing?, through gate: Gate, ticket: Int, _ end: (Gate.Outcome, String?) -> Void) async {
         guard let number = Numbers.read(given[0]), let list, let file = list.control(number), Renaming.isFile(file, in: list.pid) else { return end(.skipped("rename takes the number of a file in Finder or on the desktop"), nil) }
-        guard file.value != DesktopReader.covered else { return end(.skipped("a window lies over that file; hide! the app it belongs to first"), nil) }
         let old = file.title, (text, isWhole) = Renaming.typed(given[1], for: old)
-        guard let click = await placed(.event("click", [given[0]], []), on: list) else { return end(.skipped("that file is not there any more"), nil) }
-        // Escape first: a name that is still open would take the click for itself.
-        for step in [.event("key", ["escape"], []), click] as [Step] {
-            let outcome = await gate.pass(step, act: act, ticket: ticket)
-            guard case .done = outcome else { return end(outcome, nil) }
-        }
+        // Escape first: a name that is still open would take what comes for itself.
+        let escaped = await gate.pass(.event("key", ["escape"], []), act: act, ticket: ticket)
+        guard case .done = escaped else { return end(escaped, nil) }
+        let chosen = await choose(file, in: list.pid, act: act, through: gate, ticket: ticket)
+        guard case .done = chosen else { return end(chosen, nil) }
+        if let trouble = await Opener.open("Finder") { return end(.skipped(trouble), nil) }
         try? await Task.sleep(for: .milliseconds(300))
         let opened = await gate.pass(.event("key", ["return"], []), act: act, ticket: ticket)
         guard case .done = opened else { return end(opened, nil) }
