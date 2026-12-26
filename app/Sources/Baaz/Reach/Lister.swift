@@ -137,9 +137,6 @@ extension Reach {
     private static func place(of file: Control) -> Place {
         var place = PlaceReader.of(file.element)
         if place.spot.label.isEmpty { place.spot.label = file.title }
-        // An app is a folder too, but one with an ending.
-        let url = AXRead.value(file.element, "AXURL") as? URL
-        if let url, url.hasDirectoryPath, url.pathExtension.isEmpty { place.spot.subrole = FinderHabits.folder }
         return place
     }
 

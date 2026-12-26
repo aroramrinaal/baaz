@@ -12,7 +12,7 @@ enum GateDrill {
     private static let shell = Place(pid: 1, app: "com.apple.Terminal", appName: "Terminal", window: "zsh", spot: Spot(sort: .control, role: "AXTextArea", identity: 9))
     private static let permission = Place(pid: 9, app: "com.apple.UserNotificationCenter", appName: "UserNotificationCenter", spot: Spot(sort: .control, role: "AXButton", label: "Allow", identity: 9))
     private static let trash = Place(pid: 2, app: "com.apple.dock", appName: "Dock", spot: Spot(sort: .control, role: "AXDockItem", label: "Trash", identity: 5))
-    private static let file = Place(pid: 1, app: "com.apple.finder", appName: "Finder", spot: Spot(sort: .control, role: "AXRow", label: "report.pdf", identity: 6))
+    private static let file = Place(pid: 1, app: "com.apple.finder", appName: "Finder", spot: Spot(sort: .control, role: "AXRow", label: "report", identity: 6))
     private static let item = Place(pid: 1, app: "com.apple.finder", appName: "Finder", window: "Downloads", spot: Spot(sort: .control, role: "AXMenuItem", label: "Move to Trash", identity: 7))
 
     private static func dockItem(_ about: String) -> Place {
@@ -53,6 +53,9 @@ enum GateDrill {
         await tell("a permission of macOS is never given, nor is the user asked", .init(at: permission, risky: false), ["«click!5,5»"], ["hold", "resume", "skipped"])
         await tell("the Dock icon the user named goes without a question", .init(at: dockItem("Preview"), risky: true), ["«click!5,5»"], ["hold", "click 5,5", "resume"], "take Preview out of the Dock")
         await tell("the one beside it does not", .init(at: dockItem("Warp"), answer: .no), ["«click!5,5»"], ["hold", "ask", "refused no"], "take Preview out of the Dock")
+        await tell("a file the user named opens without a question", .init(at: file, risky: true), ["«double!5,5»"], ["hold", "double 5,5", "resume"], "open the report")
+        await tell("nothing goes to the bin that nobody spoke of", .init(at: item), ["«click!5,5»"], ["hold", "resume", "skipped"], "zip the report")
+        await tell("but it asks when the user did", .init(at: item, answer: .no), ["«click!5,5»"], ["hold", "ask", "refused no"], "report ko delete karo")
         await tell("double click", .init(at: send, answer: .no), ["«double!5,5»"], ["hold", "ask", "refused no"])
         await tell("mouse down on Send asks", .init(at: send, answer: .no), ["«mousedown!5,5»"], ["hold", "ask", "refused no"])
         await tell("down and up on one spot is one question", .init(at: send), ["«mousedown!5,5»", "«mouseup!»"], ["hold", "ask", "mousedown 5,5", "resume free", "hold", "mouseup ", "resume"])

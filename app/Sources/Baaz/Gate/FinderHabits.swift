@@ -5,8 +5,6 @@
 import Foundation
 
 enum FinderHabits {
-    /// What Reach writes down of a folder.
-    static let folder = "Folder"
     private static let files: Set<String> = ["AXImage", "AXStaticText", "AXTextField", "AXCell", "AXRow"]
     private static let documents: Set<String> = [
         "txt", "md", "rtf", "pdf", "csv", "json", "log", "png", "jpg", "jpeg", "heic", "gif", "tiff", "webp", "svg", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key", "mp3", "m4a", "wav", "mp4", "mov",
@@ -15,6 +13,29 @@ enum FinderHabits {
         "duplicate", "new folder", "new finder window", "new tab", "get info", "rename", "make alias", "quick look", "show original", "copy", "paste", "move item here", "select all", "undo", "clean up",
         "as icons", "as list", "as columns", "as gallery",
     ]
+
+    /// Finder does not say what is a folder and what a program, but what the user has named is what they want open.
+    static func isNamed(_ deed: Deed, at place: Place, request: String) -> Bool {
+        guard case .press("double") = deed, AppHabits.isFinder(place.app), place.dialog.isEmpty, place.spot.sort == .control else { return false }
+        let name = Spelling.key((place.spot.label as NSString).deletingPathExtension)
+        return name.count >= 3 && Spelling.key(request).contains(name)
+    }
+
+    static let uncalled = "the user did not ask for anything to be deleted, so leave it as it is"
+
+    /// Throwing a file away that nobody spoke of: once the model took its own result for one too many.
+    static func isUncalledFor(_ deed: Deed, at place: Place, request: String) -> Bool {
+        guard AppHabits.isFinder(place.app) else { return false }
+        let throwsAway = switch deed {
+        case .press: place.spot.isMenuItem && Risky.namesBin(place.spot.label) || place.spot.label.lowercased().hasPrefix("delete") && place.spot.isMenuItem
+        case .key(let chord): ["backspace", "delete"].contains(chord.key) && chord.held.contains("cmd")
+        case .drop: Risky.namesBin(place.spot.label)
+        case .write: false
+        }
+        return throwsAway && Set(Spelling.words(request).map { BorrowedWords.latin[$0] ?? $0 }).isDisjoint(with: throwing)
+    }
+
+    private static let throwing = Set("delete remove trash bin erase discard throw clean cleanup clear empty rid hatao hata hataen mitao mita mitaen fenko phenko हटाओ हटा हटाएं मिटाओ मिटा डिलीट फेंको ट्रैश".split(separator: " ").map { Spelling.plain(String($0)) })
 
     static func isDocument(_ name: String) -> Bool { documents.contains((name as NSString).pathExtension.lowercased()) }
 
@@ -27,7 +48,7 @@ enum FinderHabits {
             return place.spot.isMenuItem && (harmless.contains(words) || words.hasPrefix("compress") || words.hasPrefix("new folder with"))
         // A document or a folder only shows itself. What has another ending, or an app's, may run something.
         case .press("double") where place.spot.sort == .control && files.contains(place.spot.role):
-            return isDocument(place.spot.label) || place.spot.subrole == folder
+            return isDocument(place.spot.label)
         // Onto a folder, never onto the bin.
         case .drop(let from): return AppHabits.isFinder(from.app) && files.contains(from.spot.role) && ["AXImage", "AXTextField"].contains(place.spot.role) && !Risky.namesBin(place.spot.label)
         // Letters outside a field choose the file that begins with them.

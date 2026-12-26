@@ -52,7 +52,7 @@ struct Order: Equatable {
     /// when the browser does not say what has the keyboard. Never where it would reach other people.
     private static func isLookup(_ place: Place) -> Bool {
         guard AppHabits.isBrowser(place.app), place.dialog.isEmpty, !place.spot.isSecure, !isChat(place), !Risky.names(place.defaultButton) else { return false }
-        if place.spot.sort == .unknown { return true }
+        if place.spot.sort == .unknown { return place.sites.isEmpty }
         let words = Set(Spelling.words(place.spot.label).map { BorrowedWords.latin[$0] ?? $0 })
         return place.spot.isField && words.isDisjoint(with: ["comment", "comments", "reply", "message", "mail", "email", "post", "टिप्पणी"])
     }

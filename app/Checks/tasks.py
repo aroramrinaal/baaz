@@ -70,7 +70,7 @@ TASKS = {
     "quit-two": ("Quit Calculator and Dictionary", lambda said: not runs("Calculator") and not runs("Dictionary"), ["Calculator", "Dictionary"]),
     "word": ("Look up serendipity in the Dictionary app and tell me what it means", lambda said: any(w in said.lower() for w in ("chance", "happy", "luck", "accident")), []),
     "rotate": ("Open photo from the baaz trial folder in my home folder, rotate it to the right and save it", lambda said: size("photo.png") == "200x300", []),
-    "export": ("Open photo from the baaz trial folder in my home folder and export it as a JPEG in the same folder", lambda said: any(FOLDER.glob("*.jp*g")) and said.startswith("done"), []),
+    "export": ("Open photo from the baaz trial folder in my home folder and export it as a JPEG in the same folder", lambda said: any(FOLDER.glob("*.jp*g")), []),
     "zip": ("Compress the file plan in the baaz trial folder in my home folder", lambda said: any(FOLDER.glob("*.zip")), []),
     "settings": ("Is the Mac's appearance set to light, dark or auto? Look in System Settings", lambda said: any(w in said.lower() for w in ("light", "dark", "auto")), []),
     "hinglish": ("Home folder ke andar baaz trial folder mein plan file kholo aur Monday ko Thursday kar do, phir save karo", lambda said: "Thursday" in text("plan.txt") and "Budget" in text("plan.txt"), []),
@@ -117,7 +117,8 @@ def main() -> None:
             time.sleep(1.5)
         said, seconds, steps, asked = ask(request, 50, *then)
         time.sleep(0.5)
-        done = bool(is_done(said))
+        # What it left behind is right, and it knows that it has finished.
+        done = bool(is_done(said)) and said.startswith("done" if name != "not-in-dock" else ("done", "failed"))
         good, spent = good + done, spent + seconds
         (LOG.parent / f"Baaz-task-{name}.log").write_text(LOG.read_text())
         print(f"{'ok   ' if done else 'WRONG'} {name:12} {seconds:5.1f} s {steps:3} steps {asked} questions  {said[:110]}", flush=True)
