@@ -1,4 +1,6 @@
 // The display to capture and the settings to capture it with: the main one, without Baaz's own windows.
+// It is stretched to a square, because the models point much more accurately on one; places on it are
+// parts of the width and the height, so nothing has to be turned back.
 // How it is used, and which start may publish it, is Eyes' business.
 
 import AppKit
@@ -19,7 +21,7 @@ struct CaptureSource {
 
         let config = SCStreamConfiguration()
         config.width = Eyes.width
-        config.height = Int((Double(Eyes.width) * display.frame.height / display.frame.width).rounded())
+        config.height = Eyes.width
         config.scalesToFit = true
         config.preservesAspectRatio = false
         config.pixelFormat = kCVPixelFormatType_32BGRA

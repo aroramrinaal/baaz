@@ -1,5 +1,6 @@
 // `Baaz preview`: the real interface with a made-up task. No capture, no clicks, no brain.
-// --state orb|menu|field|working|asking|done|failed|trouble|welcome holds one; without it the whole task plays.
+// --state orb|menu|field|working|asking|done|failed|trouble|welcome holds one, and so do the voice states in
+// RehearsedVoice; without it the whole task plays. --picture FILE saves Baaz's own window and quits.
 
 import AppKit
 
@@ -14,6 +15,7 @@ import AppKit
         Panel.open()
         MenuBar.shared.install(model)
         EditMenu.install()
+        if let file = Arguments.value("picture") { Portrait.take(to: file) }
         Task { if let state = Arguments.value("state") { hold(state) } else { await play() } }
         app.run()
     }
@@ -29,7 +31,9 @@ import AppKit
         case "failed": begin(moves: 3); finish(.failed, "Safari did not open. Is it still installed?")
         case "trouble": model.trouble = .permission(.control)
         case "welcome": WelcomeWindow.show()
-        default: fail("--state orb | menu | field | working | asking | done | failed | trouble | welcome")
+        default:
+            guard !RehearsedVoice.hold(state, model) else { return }
+            fail("--state orb | menu | field | working | asking | done | failed | trouble | welcome | " + RehearsedVoice.states.joined(separator: " | "))
         }
     }
 

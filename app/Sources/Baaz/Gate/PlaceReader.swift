@@ -25,7 +25,16 @@ struct PlaceReader {
 
     static func at(_ point: CGPoint) -> Place {
         guard let hit = hit(point) else { return front() }
-        return PlaceReader().read(hit, takesKeys: false)
+        var place = PlaceReader().read(hit, takesKeys: false)
+        if place.spot.sort == .unknown, isTabStrip(hit, at: point, in: place.app) { place.spot = Spot(sort: .background, role: "AXTabGroup") }
+        return place
+    }
+
+    /// A browser names its tabs and buttons, so the bare window along the top has nothing on it to press.
+    private static func isTabStrip(_ hit: AXUIElement, at point: CGPoint, in app: String) -> Bool {
+        let values = AXRead.values(hit, ["AXRole", "AXPosition", "AXSize"])
+        guard AppHabits.isBrowser(app), AXRead.text(values["AXRole"]) == "AXWindow", let frame = AXRead.frame(values) else { return false }
+        return (0..<40).contains(point.y - frame.minY)
     }
 
     static func focus() -> Place {

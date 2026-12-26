@@ -8,5 +8,6 @@
 <key>CFBundleShortVersionString</key><string>0.1</string>
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
+<key>NSMicrophoneUsageDescription</key><string>Baaz listens only while you hold ⌥Space, and sends what you say to Sarvam to turn it into words. It keeps no recording.</string>
 <key>NSScreenCaptureUsageDescription</key><string>Baaz sends pictures of your screen to its brain on this Mac, which sends them to Sarvam so that the model can act on what you ask.</string>
 </dict></plist>

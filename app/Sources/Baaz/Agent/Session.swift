@@ -133,12 +133,14 @@ final class Session: @unchecked Sendable {
             action(n, text, final: message["final"] as? Bool ?? false)
         case "turn":
             if message["resting"] as? Bool == true { working = false }
+            Diary.note("#\(message["n"] ?? "") model took \(message["model_ms"] ?? "") ms")
             onTurn?(message)
         case "stopped":
             stopping = false
             order = (message["n"] as? Int ?? order - 1) + 1
         case "error":
             working = false
+            Diary.note("ERROR \(message["code"] ?? "") \(message["message"] ?? "")")
             onError?(message["message"] as? String ?? "The brain reported an error")
         default: break
         }
@@ -161,6 +163,7 @@ final class Session: @unchecked Sendable {
                 line.add { [weak self] in await self?.carryOut(step, act: n, through: gate, ticket: ticket) }
             }
         }
+        if final, !act.final { Diary.note("#\(n) \(Diary.quiet(text))") }
         if grew || (final && !act.final) { onAction?(n, text, final) }
         if final { act.final = true }
         acts[n] = act
@@ -182,7 +185,9 @@ final class Session: @unchecked Sendable {
     }
 
     private func carryOut(_ step: Step, act: Int, through gate: Gate, ticket: Int) async {
-        switch await gate.pass(step, act: act, ticket: ticket) {
+        let start = Clock.ms(), outcome = await gate.pass(step, act: act, ticket: ticket)
+        if case .event("noop", _, _) = step {} else { Diary.note("#\(act) \(outcome.name) after \(Int(Clock.ms() - start)) ms") }
+        switch outcome {
         case .done(let time): link.send(["type": "did", "act": act, "done": time])
         case .skipped(let why): link.send(["type": "error", "act": act, "error": why])
         case .dropped: break

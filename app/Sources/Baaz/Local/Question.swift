@@ -7,9 +7,10 @@ struct Question: Equatable, Identifiable {
     let id = UUID()
     let text: String, yes: String, no: String
 
-    /// The answer when it is typed into the bar instead of clicked.
+    /// The answer when it is typed into the bar, or said, instead of clicked. "Haan haan" is one haan.
     static func read(_ text: String) -> Answer {
-        let said = Spelling.words(text).joined(separator: " ")
+        let words = Spelling.words(text)
+        let said = words.enumerated().filter { $0.offset == 0 || words[$0.offset - 1] != $0.element }.map(\.element).joined(separator: " ")
         if yeses.contains(said) { return .yes }
         return noes.contains(said) ? .no : .none
     }

@@ -7,7 +7,7 @@ struct RequestField: View {
     @FocusState private var focused: Bool
     @State private var hint = 0
 
-    private static let hints = ["Ask Baaz anything…", "बाज़ को काम बताइए…", "Kya karna hai? Bas likh do…"]
+    private static let hints = ["Ask Baaz anything…", "बाज़ को काम बताइए…", "Kya karna hai? Bas likh do…", "Or hold ⌥Space and talk…"]
 
     var body: some View {
         TextField("", text: $model.typed, axis: .vertical)

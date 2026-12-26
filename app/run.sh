@@ -7,4 +7,5 @@ cd "$(dirname "$0")"
 ./build.sh
 ./bundle.sh
 pkill -x Baaz && sleep 1 || true
-open Baaz.app
+# What it does goes to ~/Library/Logs/Baaz.log, without what it types.
+open Baaz.app --args --log "$@"

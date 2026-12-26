@@ -4,7 +4,15 @@
 import AppKit
 
 extension Reach {
-    func place(at point: CGPoint) async -> Place { await awake { PlaceReader.at(point) } }
+    /// A busy app may not answer the first time; a few more looks are cheaper than a needless question.
+    func place(at point: CGPoint) async -> Place {
+        var place = await awake { PlaceReader.at(point) }
+        for _ in 0..<3 where place.spot.sort == .unknown && !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(200))
+            place = await ask { PlaceReader.at(point) }
+        }
+        return place
+    }
 
     func focus() async -> Place { await awake { PlaceReader.focus() } }
 

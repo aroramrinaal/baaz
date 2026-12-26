@@ -22,7 +22,12 @@ import SwiftUI
         model.start()
         Task {
             _ = await SarvamKey.find()
-            if !Permission.allGranted { WelcomeWindow.show() }
+            let offer = Permission.shouldOfferMicrophone()
+            if !Permission.allNeededGranted || offer { WelcomeWindow.show() }
+            // Started now, so that the first words do not wait for it.
+            if Permission.key.isGranted, Permission.microphone.isGranted { Task.detached { _ = try? await Brain.shared.find() } }
+            // For trying things out: `--ask "Safari kholo"` asks as if it had been typed.
+            if let request = Arguments.value("ask") { model.typed = request; model.send() }
         }
         app.run()
     }
@@ -33,7 +38,9 @@ import SwiftUI
         window = panel
         home()
         panel.orderFrontRegardless()
-        hotKey = HotKey { window?.isKeyWindow == true ? fold() : summon() }
+        // Held, ⌥Space listens, and the keyboard stays with the app in front. Tapped, it opens the bar.
+        model.voice.onTap = { window?.isKeyWindow == true ? fold() : summon() }
+        hotKey = HotKey(pressed: { FalconMenu.shared.close(); model.voice.press() }, released: { model.voice.release() })
     }
 
     /// Open the bar and put the cursor in it.
@@ -47,6 +54,7 @@ import SwiftUI
     /// Back to the orb. Work goes on; a card that is finished goes away.
     static func fold() {
         giveBackKeys()
+        model.voice.cancel()
         model.composing = false
         guard !model.busy else { return }
         model.typed = ""

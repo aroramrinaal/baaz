@@ -33,7 +33,7 @@ enum RulesCommand {
         if wrong > 0 { exit(1) }
     }
 
-    private static func words(_ reading: Reading?) -> String {
+    static func words(_ reading: Reading?) -> String {
         reading.map { $0.parts.map { "\($0.command)" }.joined(separator: "; ") } ?? "model"
     }
 }

@@ -16,7 +16,9 @@ struct BarView: View {
                     FrontAppChip()
                 }
                 .transition(Self.arrive)
-                if model.busy {
+                if model.voicePhase != .idle {
+                    LivingWing(phase: model.voicePhase, meter: model.voice.meter).transition(Self.arrive)
+                } else if model.busy {
                     RoundButton(symbol: "stop.fill", help: "Stop (Esc)") { model.stop() }
                 } else {
                     RoundButton(symbol: "arrow.up", help: "Send (Return)") { model.send() }
@@ -46,15 +48,17 @@ struct BarView: View {
             .contentShape(Circle().inset(by: -8))
             .onTapGesture { open ? Panel.fold() : Panel.summon() }
             .gesture(WindowDragGesture())
-            .help(open ? "Fold away" : "Ask Baaz (⌥Space)")
+            .help(open ? "Fold away" : "Ask Baaz (⌥Space), or hold ⌥Space and talk")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { open ? Panel.fold() : Panel.summon() }
             .accessibilityAction(named: "Show Menu") { menu.open() }
     }
 
-    /// While Baaz works the bar says what it does; click there to say something more.
+    /// While you talk the bar shows your words. While Baaz works it says what it does; click there to say something more.
     @ViewBuilder private var middle: some View {
-        if model.busy, !model.composing, model.typed.isEmpty {
+        if model.voicePhase != .idle {
+            VoiceLine(voice: model.voice).transition(Self.arrive)
+        } else if model.busy, !model.composing, model.typed.isEmpty {
             StatusLine(text: status)
                 .contentShape(Rectangle())
                 .onTapGesture { Panel.summon() }
@@ -78,6 +82,7 @@ struct BarView: View {
 
     private var mood: FalconCues.Mood {
         if model.trouble != nil || model.state == .lost { return .troubled }
+        if model.voicePhase.isHeld { return .watching }
         if model.busy { return .thinking }
         return model.state == .ready ? .watching : .resting
     }

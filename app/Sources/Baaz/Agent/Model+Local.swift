@@ -15,6 +15,7 @@ extension Model {
         Overlay.shared.cover(hands.area())
         let work = LocalRun(reading, hands: hands, ask: { [asking] in await asking.ask($0) }, show: { [weak self] move in
             guard let self, mine == self.localTurn else { return }
+            Diary.note("rule: \(move.label) \(move.place)")
             self.run?.add(move)
         })
         local = Task { [weak self] in
@@ -39,6 +40,6 @@ extension Model {
         local?.cancel()
         local = nil
         asking.answer(.no)
-        hands.drop()
+        hands?.drop()  // none in a check
     }
 }

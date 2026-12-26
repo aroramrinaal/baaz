@@ -19,11 +19,17 @@ import SwiftUI
     /// A request the rules are carrying out; see Model+Local.
     @Published var local: Task<Void, Never>? { didSet { Overlay.shared.working(state == .working || local != nil) } }
     var localTurn = 0
+    @Published var voicePhase = Voice.Phase.idle
+    let voice: Voice
+    /// Takes a request instead of carrying it out, for checks.
+    var instead: ((String) -> Void)?
+    /// Told what Baaz says at the end of a request. Speaking it out loud belongs here.
+    var onReply: ((String) -> Void)?
 
     var busy: Bool { local != nil || isLive }
     /// The model is at work on a request, or will be as soon as it is connected.
     private var isLive: Bool { state == .working || (state == .connecting && pending != nil) }
-    var expanded: Bool { composing || !typed.isEmpty || run != nil || trouble != nil }
+    var expanded: Bool { voicePhase != .idle || composing || !typed.isEmpty || run != nil || trouble != nil }
     var pending: String?
 
     private let sight = Sight()
@@ -34,7 +40,11 @@ import SwiftUI
     private var epoch = 0
     private var dismissing: DispatchWorkItem?
 
-    init() { asking.onChange = { [weak self] in self?.question = $0 } }
+    init(voice: Voice? = nil) {
+        self.voice = voice ?? Voice()
+        asking.onChange = { [weak self] in self?.question = $0 }
+        hearVoice()
+    }
 
     func start() {
         let eyes = sight.eyes
@@ -63,6 +73,7 @@ import SwiftUI
     func send() {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        Diary.note("ASK \(text)")
         let reading = RuleReader(apps: AppShelf.shared.index).read(text)
         if reading?.isStop == true {
             typed = ""
@@ -76,6 +87,7 @@ import SwiftUI
             asking.answer(Question.read(text))
             return
         }
+        if let instead { typed = ""; instead(text); return }
         guard Permission.control.isGranted else { trouble = .permission(.control); return }
         // Asking for something else is a no to what the model wanted to do.
         if question != nil, isLive { stop() }
@@ -91,6 +103,7 @@ import SwiftUI
 
     /// The model looks at the screen and works on `text`.
     func goLive(_ text: String) {
+        Diary.note("to the model")
         if session != nil, state == .ready || state == .working { say(text) } else {
             pending = text
             if run?.isLive != true || run?.sent != text { run = Run(text) }
@@ -104,6 +117,7 @@ import SwiftUI
     }
 
     func stop() {
+        voice.cancel()
         if local != nil {
             endLocal()
             run?.end(.stopped)
@@ -267,6 +281,8 @@ import SwiftUI
     private func keepRun() {
         dismissing?.cancel()
         guard let run, !run.isLive else { return }
+        Diary.note("END \(run.outcome.map { "\($0)" } ?? "") \(run.reply)")
+        if !run.reply.isEmpty { onReply?(run.reply) }
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated {
             guard let self else { return }
             if self.hoveringCard { self.keepRun() } else { self.run = nil }

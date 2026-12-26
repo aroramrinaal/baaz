@@ -1,5 +1,5 @@
-// The WebSocket to the brain: screenshots and JSON up, JSON down.
-// The message formats are described in brain/baaz_brain/api/live.py.
+// A WebSocket to the brain: screenshots, sound and JSON up, JSON down.
+// The message formats are described in brain/baaz_brain/api/live.py and, for sound, speech.py.
 // A screenshot is 4 bytes (the header's length, little endian), the header as JSON, then the JPEG.
 
 import Foundation
@@ -37,6 +37,11 @@ final class Link: NSObject, URLSessionWebSocketDelegate {
     func send(_ message: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: message), let text = String(data: data, encoding: .utf8) else { return }
         task?.send(.string(text)) { [weak self] error in if error != nil { self?.end() } }
+    }
+
+    /// What is sent before the socket is open goes out, in order, once it is.
+    func send(sound pcm: Data) {
+        task?.send(.data(pcm)) { [weak self] error in if error != nil { self?.end() } }
     }
 
     func send(frame header: [String: Any], jpeg: Data) {

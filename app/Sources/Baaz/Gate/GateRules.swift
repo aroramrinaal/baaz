@@ -92,11 +92,15 @@ enum GateRules {
             if place.sites.contains(where: ChatSites.has) { return spot.isSearch ? .pass : .ask }
             if spot.isSearch { return .pass }
             // In a page a big field may be a chat, where Return sends, or a letter, where it does not.
+            if spot.hasManyLines, spot.inPage, let site = place.sites.first, !commenting(spot), SearchSites.has(site) || SearchSites.soundsLikeOne(spot.label) { return .pass }
             if spot.hasManyLines { return spot.inPage ? .ask : ChatSites.soundsLikeOne(spot.label) ? .unclear : .pass }
         } else if spot.sort == .control { return press(place) }
         if !place.defaultButton.isEmpty { return Risky.names(place.defaultButton) ? .ask : .unclear }
         return spot.sort == .unknown ? .ask : .unclear
     }
+
+    /// A field may say both, as “Search comments or reply” does; then it is asked about.
+    private static func commenting(_ spot: Spot) -> Bool { !Set(Spelling.words(spot.label)).isDisjoint(with: ["comment", "comments", "reply", "message", "टिप्पणी"]) }
 
     private static func write(_ place: Place) -> Verdict {
         if place.spot.isSecure || place.spot.sort == .unknown { return .ask }

@@ -24,7 +24,10 @@ struct PermissionRow: View {
                 .frame(width: 36, height: 36)
                 .inset(radius: 10)
             VStack(alignment: .leading, spacing: 2) {
-                Text(permission.title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Palette.ink)
+                HStack(spacing: 6) {
+                    Text(permission.title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Palette.ink)
+                    if permission.isOptional { Text("Optional").font(.system(size: 11)).foregroundStyle(Palette.softInk) }
+                }
                 Text(permission.why).font(.system(size: 11.5)).foregroundStyle(Palette.softInk).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

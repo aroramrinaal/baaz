@@ -14,6 +14,15 @@ final class Gate: @unchecked Sendable {
         case refused(Question.Answer)
         /// The task was stopped, or the step was of no use any more.
         case dropped
+
+        var name: String {
+            switch self {
+            case .done: "done"
+            case .skipped(let why): "NOT done (\(why))"
+            case .refused: "refused"
+            case .dropped: "dropped"
+            }
+        }
     }
 
     enum Way { case free, asked, blocked(Outcome) }
@@ -97,10 +106,13 @@ final class Gate: @unchecked Sendable {
 
     /// Whether a deed may be done at a place. `look` reads the place again after a yes.
     func clear(_ deed: Deed, at place: Place, point: CGPoint? = nil, sendsLines: Bool = false, look: () async -> Place) async -> Way {
-        switch GateRules.judge(deed, at: place) {
+        let verdict = GateRules.judge(deed, at: place)
+        Diary.note("   gate \(verdict): \(place.appName) \(place.spot.sort) \(place.spot.role) “\(Secrets.masked(place.spot.label))” \(place.sites.first ?? "")")
+        switch verdict {
         case .pass: return .free
         case .unclear:
             let risky = await senses.isRisky(deed, place, wanted)
+            Diary.note("   prism says ask: \(risky.map(String.init) ?? "no answer")")
             guard !Task.isCancelled else { return .blocked(.dropped) }
             if risky == false { return .free }
         case .ask: break
@@ -112,6 +124,7 @@ final class Gate: @unchecked Sendable {
         await letGo()  // or they would get in the way of the user's own keys and clicks
         let answer = await senses.ask(Question(text: say.mayGo(deed, at: place, sendsLines: sendsLines), yes: say.yes, no: say.no), point)
         guard !Task.isCancelled else { return .blocked(.dropped) }
+        Diary.note("   user answered \(answer)")
         guard answer == .yes else { return .blocked(.refused(answer)) }
 
         await senses.pause(150)  // the app in front gets the keyboard back

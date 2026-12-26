@@ -14,6 +14,9 @@ final class Brain {
             parts?.scheme = url.scheme == "wss" ? "https" : "http"
             return parts?.url
         }
+
+        /// The WebSocket address of another part of the brain.
+        func socket(of name: String) -> URL { url.deletingLastPathComponent().appending(path: name) }
     }
 
     struct Problem: Error, CustomStringConvertible { let description: String }

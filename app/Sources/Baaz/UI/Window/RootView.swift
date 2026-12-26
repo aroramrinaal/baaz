@@ -22,6 +22,7 @@ struct RootView: View {
         .animation(.rise, value: model.trouble)
         .animation(.settle, value: model.busy)
         .animation(.settle, value: model.composing)
+        .animation(.settle, value: model.voicePhase)
     }
 
     /// A card comes up from behind the bar and settles over it; it leaves faster, without a bounce.

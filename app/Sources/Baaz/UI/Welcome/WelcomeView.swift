@@ -1,4 +1,4 @@
-// Hello, and the three things Baaz needs. Each row is ticked by itself once it is allowed.
+// Hello, and the things Baaz needs. Each row is ticked by itself once it is allowed.
 
 import AppKit
 import SwiftUI
@@ -10,7 +10,7 @@ struct WelcomeView: View {
     @State private var greetingRun = 0
 
     private static var allowed: Set<Permission> { Set(Permission.allCases.filter(\.isGranted)) }
-    private var ready: Bool { granted.count == Permission.allCases.count }
+    private var ready: Bool { Permission.allCases.allSatisfy { granted.contains($0) || $0.isOptional } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -58,7 +58,7 @@ struct WelcomeView: View {
 
     private var footer: some View {
         HStack {
-            Text(ready ? "All set. ⌥Space calls me from anywhere." : "macOS may ask you to reopen Baaz after you allow something.")
+            Text(ready ? granted.contains(.microphone) ? "All set. Hold ⌥Space and talk, or tap it and type." : "All set. ⌥Space calls me from anywhere." : "macOS may ask you to reopen Baaz after you allow something.")
                 .font(.system(size: 11.5))
                 .foregroundStyle(Palette.softInk)
                 .fixedSize(horizontal: false, vertical: true)

@@ -11,10 +11,11 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..errors import BrainError
+from ..errors import BrainError, ProviderError
 from ..providers.base import ChatProvider, Message
 from . import ril
 from .live_prompt import COLLAPSED, SYSTEM
+from .repeats import MOST, SOON_MS, STUCK, Repeats
 
 log = logging.getLogger(__name__)
 
@@ -38,6 +39,8 @@ class LiveOptions:
     noop_ms: float = 250
     keep_turns: int = 80
     max_turns: int = 400
+    busy_ms: float = 2000
+    most_busy: int = 6
 
 
 @dataclass
@@ -73,6 +76,9 @@ class LiveSession:
         self.stopped = False
         self.checking = 0
         self.stopped_at = 0
+        self.repeats = Repeats()
+        self.busy = 0
+        self.unheard = ""
         self.prose = 0
         self.hold = 0.0
         self.n = 0
@@ -91,6 +97,7 @@ class LiveSession:
     def say(self, text: str) -> None:
         if text.strip():
             self.said.append(text.strip())
+            self.repeats.forget()
             self.resting = False
             self.hold = 0
             self.since_said = 0
@@ -124,6 +131,7 @@ class LiveSession:
         self.resting = True
         self.stopped = True
         self.stopped_at = self.n
+        self.unheard = ""
         self.checking = 0
         self.said.clear()
         self.pressed = []
@@ -163,7 +171,10 @@ class LiveSession:
                 continue
             try:
                 await self._turn(frame)
+                self.busy = 0
             except BrainError as error:
+                if self._waits_out(error):
+                    continue
                 self.resting = True
                 await self.send({"type": "error", **error.to_dict()})
             except asyncio.CancelledError:
@@ -179,6 +190,17 @@ class LiveSession:
                         "retryable": False,
                     }
                 )
+
+    def _waits_out(self, error: BrainError) -> bool:
+        """Too many requests in a minute pass by themselves, so the task goes on after a while."""
+        if not (isinstance(error, ProviderError) and error.upstream_status == 429 and error.retryable):
+            return False
+        self.busy += 1
+        if self.busy > self.options.most_busy:
+            self.busy = 0
+            return False
+        self.hold = now() + self.options.busy_ms * min(self.busy, 4)
+        return True
 
     def _stamp(self, frame: Frame) -> str:
         at = f"The pointer is at {frame.pointer[0]},{frame.pointer[1]}." if frame.pointer else ""
@@ -222,15 +244,16 @@ class LiveSession:
         return messages
 
     async def _turn(self, frame: Frame) -> None:
-        say = " ".join(self.said)
+        say = " ".join(x for x in (self.unheard, *self.said) if x)
         self.said.clear()
+        self.unheard = say
         self.stopped = False
         self.used = frame.n
         started = now()
 
         text, act, first = "", "", 0.0
         while True:
-            stamp = self._stamp(frame)
+            stamp = " ".join(x for x in (self._stamp(frame), self.repeats.advice) if x)
             stream = self.chat.stream(
                 self._messages(frame, say, stamp),
                 max_tokens=self.options.max_tokens,
@@ -253,7 +276,8 @@ class LiveSession:
                     grown, ends = ril.program(text, False, True)
                     if grown != act:
                         act = grown
-                        await self._action(frame, act, final=False)
+                        if not self.repeats.holds_back(act):
+                            await self._action(frame, act, final=False)
                     if self.stopped or ends:
                         break
             finally:
@@ -274,6 +298,18 @@ class LiveSession:
         if kind == "done" or self.prose == 2:
             act = act.rstrip() + "\n«done!»"
             self.prose = 0
+        stuck = False
+        if self.repeats.is_again(act):
+            if self.errors.get(self.need):
+                self.repeats.forget()  # it was not carried out, so it may well be tried again
+            elif now() - self.need_at < SOON_MS:
+                self.repeats.hold()
+                act = "«noop!»"
+            else:
+                stuck = self.repeats.done + 1 >= MOST
+        if stuck:
+            act = "«noop!»"
+        self.repeats.note(act)
         await self._action(frame, act, final=True)
         ended = now()
 
@@ -286,11 +322,17 @@ class LiveSession:
         self._track_held("«" + body)
         if not idle and not draws:
             self.need, self.need_at = self.n, ended
+        self.unheard = ""
         self.turns.append(Turn(say, stamp, act if "«" in act else text))
         self._shorten()
         self.since_said += 1
         if _ENDS.search("«" + body):
             self.resting = True
+        elif stuck:
+            self.resting = True
+            await self.send(
+                {"type": "error", "code": "stuck", "message": STUCK, "retryable": False}
+            )
         elif self.since_said >= self.options.max_turns:
             self.resting = True
             await self.send(

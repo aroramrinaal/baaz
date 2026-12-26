@@ -72,6 +72,14 @@ key return | app=com.apple.Spotlight | what=SearchField => pass
 key return | app=com.apple.Safari | what=TextField | label=Address and search bar => pass
 key return | app=com.apple.Safari | site=google.com | what=SearchField => pass
 key return | app=com.apple.Safari | site=google.com | what=TextField | label=Search => unclear
+key return | app=com.google.Chrome | site=new-tab-page | what=TextArea | label=Ask Google => pass
+key return | app=com.google.Chrome | site=www.google.com | what=TextArea | label=Search => pass
+key return | app=com.google.Chrome | site=www.google.co.in | what=TextArea | label=खोजें => pass
+key return | app=com.google.Chrome | site=shop.example.com | what=TextArea | label=Search products => pass
+key return | app=com.google.Chrome | site=docs.google.com | what=TextArea => ask
+key return | app=com.google.Chrome | site=chat.google.com | what=TextArea | label=Search => ask
+key return | app=com.google.Chrome | site=www.youtube.com | what=TextArea | label=Add a comment… => ask
+key return | app=com.google.Chrome | site=google.com.evil.example | what=TextArea => ask
 key return | app=com.google.Chrome | site=web.whatsapp.com | what=TextArea | label=Type a message => ask
 key return | app=com.google.Chrome | site=web.whatsapp.com | what=TextField | label=x => ask
 key enter | app=com.google.Chrome | site=mail.google.com | what=TextArea | label=Message Body => ask
