@@ -289,3 +289,27 @@ Baaz, Safari kholo! => open Safari
 SAFARI KHOLO => open Safari
 safari   kholo => open Safari
 chalo Safari kholo => model
+
+# Sites by name, and searches
+YouTube kholo => visit https://www.youtube.com
+open GitHub => visit https://github.com
+Chrome mein Gmail kholo => visit https://mail.google.com in Google Chrome
+यूट्यूब खोलो => visit https://www.youtube.com
+search for lofi songs on YouTube => visit https://www.youtube.com/results?search_query=lofi%20songs
+YouTube par lofi songs search karo => visit https://www.youtube.com/results?search_query=lofi%20songs
+lofi songs YouTube par search karo => visit https://www.youtube.com/results?search_query=lofi%20songs
+search YouTube for lofi => visit https://www.youtube.com/results?search_query=lofi
+open Chrome and search for aroramrinaal.com => open Google Chrome; visit https://aroramrinaal.com in Google Chrome
+google chrome and search for aroramrinaal.com => open Google Chrome; visit https://aroramrinaal.com in Google Chrome
+Chrome kholo aur Delhi weather search karo => open Google Chrome; visit https://www.google.com/search?q=Delhi%20weather in Google Chrome
+open YouTube and search for lofi => visit https://www.youtube.com; visit https://www.youtube.com/results?search_query=lofi
+google Delhi weather => model
+search for C++ on Google => visit https://www.google.com/search?q=C%2B%2B
+search for invoices => model
+open Mail and search for invoices => model
+search this page => model
+don't search for lofi on YouTube => model
+search for lofi on YouTube and play the first one => model
+Chrome kholo aur Delhi weather search karke batao => model
+YouTube par lofi search kar do => visit https://www.youtube.com/results?search_query=lofi
+Google par Delhi weather search mat karo => model

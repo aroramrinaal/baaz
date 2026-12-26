@@ -41,6 +41,8 @@ class LiveOptions:
     max_turns: int = 400
     busy_ms: float = 2000
     most_busy: int = 6
+    settle_ms: float = 600  # how long to wait for a changing screen to come to rest
+    effect_ms: float = 1000  # and for one that does not change at all
 
 
 @dataclass
@@ -50,6 +52,8 @@ class Frame:
     acted: int
     jpeg: bytes
     pointer: tuple[int, int] | None = None
+    changed: bool | None = None  # since the last action, when the app knows
+    moving: bool = False
 
 
 @dataclass
@@ -148,7 +152,17 @@ class LiveSession:
             frame is not None
             and frame.n > self.used
             and (frame.acted >= self.need or now() - self.need_at > self.options.stale_after_ms)
+            and self._settled(frame)
         )
+
+    def _settled(self, frame: Frame) -> bool:
+        """Whether an action has shown its effect. Waiting here is cheaper than asking the model to."""
+        if not self.need or frame.changed is None or self.repeats.in_field or self.errors.get(self.need):
+            return True
+        age = now() - self.need_at
+        if frame.changed:
+            return not frame.moving or age >= self.options.settle_ms
+        return age >= self.options.effect_ms
 
     async def run(self) -> None:
         while not self.closed:
@@ -228,7 +242,10 @@ class LiveSession:
             problem = (
                 f" Error in it: {'; '.join(errors)}. It and what came after it was not carried out."
             )
-        return f"Taken {age:.2f} s after your last action.{held}{problem}" + (
+        seen = ""
+        if frame.changed is not None and not problem:
+            seen = " The screen has changed since." if frame.changed else " Nothing has changed since."
+        return f"Taken {age:.2f} s after your last action.{seen}{held}{problem}" + (
             f" {at}" if at else ""
         )
 

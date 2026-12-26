@@ -17,6 +17,7 @@ struct Replies {
     func opened(_ app: String) -> String { say("\(app) is open.", "\(app) khul gaya.", "\(app) खुल गया।") }
     func didNotOpen(_ app: String) -> String { say("\(app) did not open.", "\(app) nahi khula.", "\(app) नहीं खुला।") }
     func didNotComeUp(_ app: String) -> String { say("I asked for \(app), but it has not come to the front.", "\(app) kholne ko kaha, par woh saamne nahi aaya.", "\(app) खोलने को कहा, पर वह सामने नहीं आया।") }
+    func searched(_ what: String) -> String { say("Here are the results for “\(what)”.", "“\(what)” ke results saamne hain.", "“\(what)” के नतीजे सामने हैं।") }
     func hasQuit(_ app: String) -> String { say("\(app) is closed.", "\(app) band ho gaya.", "\(app) बंद हो गया।") }
     func wasNotOpen(_ app: String) -> String { say("\(app) was not open.", "\(app) khula hi nahi tha.", "\(app) खुला ही नहीं था।") }
     func stillOpen(_ app: String) -> String { say("I asked \(app) to quit, but it is still open. It may be asking you something.", "\(app) ko band hone ko kaha, par woh abhi bhi khula hai. Shayad kuch pooch raha hai.", "\(app) को बंद होने को कहा, पर वह अभी भी खुला है। शायद कुछ पूछ रहा है।") }
@@ -39,7 +40,6 @@ struct Replies {
     // Asking first
     func mayPress(_ label: String, in app: String) -> String { say("Click “\(label)” in \(app)?", "\(app) mein “\(label)” dabaa doon?", "\(app) में “\(label)” दबा दूँ?") }
     func mayPressKeys(_ keys: String, in app: String) -> String { say("Press \(keys) in \(app)?", "\(app) mein \(keys) dabaa doon?", "\(app) में \(keys) दबा दूँ?") }
-    func mayQuit(_ app: String) -> String { say("Quit \(app)?", "\(app) band kar doon?", "\(app) बंद कर दूँ?") }
     var yes: String { say("Yes", "Haan", "हाँ") }
     var no: String { say("No", "Nahi", "नहीं") }
     var left: String { say("All right, I left it.", "Theek hai, nahi kiya.", "ठीक है, नहीं किया।") }

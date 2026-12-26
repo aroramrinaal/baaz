@@ -23,7 +23,7 @@ enum GateCommand {
             guard let arrow = line.range(of: " => ", options: .backwards) else { fail("No “ => ” in: \(line)") }
             let wanted = line[arrow.upperBound...].trimmingCharacters(in: .whitespaces)
             let parts = line[..<arrow.lowerBound].components(separatedBy: " | ").map { $0.trimmingCharacters(in: .whitespaces) }
-            let got = "\(decide(parts[0], fields(parts.dropFirst())))"
+            let fields = fields(parts.dropFirst()), got = decide(parts[0], fields)
             if got == wanted { right += 1 } else { wrong += 1; print("WRONG  \(line)\n         got \(got)") }
         }
         print("\(right) right, \(wrong) wrong")
@@ -39,17 +39,22 @@ enum GateCommand {
         return all
     }
 
-    private static func decide(_ deed: String, _ fields: [String: String]) -> GateRules.Verdict {
+    private static func decide(_ deed: String, _ fields: [String: String]) -> String {
         let words = deed.split(separator: " ").map(String.init), place = place(fields)
+        let done: Deed
         switch words[0] {
-        case "press": return GateRules.judge(.press("click"), at: place)
-        case "write": return GateRules.judge(.write, at: place)
-        case "drop": return GateRules.judge(.drop(from: self.place(fields, "from ")), at: place)
+        case "press": done = .press("click")
+        case "write": done = .write
+        case "drop": done = .drop(from: self.place(fields, "from "))
         case "key":
             guard words.count == 2, let chord = Chord.all(in: words[1].components(separatedBy: "+"), held: []).first else { fail("No key in: \(deed)") }
-            return GateRules.judge(.key(chord), at: place)
+            done = .key(chord)
         default: fail("Not a deed: \(deed)")
         }
+        let verdict = GateRules.judge(done, at: place)
+        // "ordered": it needs no question, because the request says so.
+        if verdict != .pass, let request = fields["request"], !GateRules.isGrave(done, at: place), Order(request).covers(done, at: place, typed: fields["typed"] ?? "") { return "ordered" }
+        return "\(verdict)"
     }
 
     /// "what" is a role without its AX, or "empty" or "unknown".

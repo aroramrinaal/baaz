@@ -11,9 +11,12 @@ import AppKit
     private let reading: Reading
     private let show: (Move) -> Void
     private var moves = 0
+    /// What was begun while the user was talking.
+    private let begun: Task<[Command], Never>?
 
-    init(_ reading: Reading, hands: Hands, ask: @escaping (Question) async -> Question.Answer, show: @escaping (Move) -> Void) {
+    init(_ reading: Reading, after begun: Task<[Command], Never>? = nil, hands: Hands, ask: @escaping (Question) async -> Question.Answer, show: @escaping (Move) -> Void) {
         self.reading = reading
+        self.begun = begun
         self.hands = hands
         self.ask = ask
         self.show = show
@@ -25,7 +28,9 @@ import AppKit
         // The bar has just let go of the keyboard; the app in front needs a moment to have it.
         await pause(80)
         var replies: [String] = []
+        let done = await begun?.value ?? [], isBegun = zip(reading.parts, done).allSatisfy { $0.command == $1 }
         for (place, part) in reading.parts.enumerated() {
+            if isBegun, place < done.count { replies.append(alreadyDone(part.command)); continue }
             let end = await carryOut(part.command, last: place == reading.parts.count - 1)
             guard !Task.isCancelled else { return .declined("") }
             switch end {
@@ -50,7 +55,15 @@ import AppKit
         case .type(let text): await type(text)
         case .visit(let url, let browser): await visit(url, in: browser)
         case .press(let target): await press(target)
-        case .stop: .unsure
+        case .stop, .search: .unsure
+        }
+    }
+
+    private func alreadyDone(_ command: Command) -> String {
+        switch command {
+        case .open(let app): say.opened(app.name)
+        case .visit(let url, _): say.opened(url.host() ?? url.absoluteString)
+        default: say.done
         }
     }
 

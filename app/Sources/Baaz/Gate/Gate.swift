@@ -29,13 +29,15 @@ final class Gate: @unchecked Sendable {
 
     let senses: GateSenses
     private let lock = NSLock()
-    private var request = "", tongue = Tongue.english
+    private var request = "", heard = 0.0, order = Order(), tongue = Tongue.english
     var say: Replies { lock.lock(); defer { lock.unlock() }; return Replies(tongue: tongue) }
 
     // Only the line's one job at a time touches these.
     var held: Set<String> = [], holdsKeys = false
     var pressed: (point: CGPoint, place: Place)?
     /// The typing that needs no second look, and the one whose Returns were approved.
+    /// What was typed since the last Return or click; only looked at here, never sent or logged.
+    var written = ""
     var typing: Int?, sending: (act: Int, place: Place)?
     /// Whether the last step was a click into a text field, which hardly shows in a screenshot.
     private(set) var isInField = false
@@ -44,14 +46,19 @@ final class Gate: @unchecked Sendable {
 
     init(senses: GateSenses) { self.senses = senses }
 
-    /// What the user wants, for the check and for the language of the questions.
+    /// What the user wants, for the check, for what needs no question, and for the language of the questions.
+    /// The check also gets what was asked shortly before: "figure it out yourself" says little alone.
     func hear(_ text: String, alsoBefore: Bool) {
         lock.lock(); defer { lock.unlock() }
-        request = alsoBefore && !request.isEmpty ? String(request.suffix(500)) + "; " + text : text
+        let isRecent = Clock.ms() - heard < 90_000 && !request.isEmpty
+        order = Order(alsoBefore && !request.isEmpty ? request + ", " + text : text)
+        request = alsoBefore && !request.isEmpty || isRecent ? String(request.suffix(500)) + "; " + text : text
+        heard = Clock.ms()
         tongue = Tongue.guess(text)
     }
 
     private var wanted: String { lock.lock(); defer { lock.unlock() }; return request }
+    private var ordered: Order { lock.lock(); defer { lock.unlock() }; return order }
 
     func pass(_ step: Step, act: Int, ticket: Int) async -> Outcome {
         // What comes after a step that was not carried out is not carried out either.
@@ -111,6 +118,10 @@ final class Gate: @unchecked Sendable {
     func clear(_ deed: Deed, at place: Place, point: CGPoint? = nil, sendsLines: Bool = false, look: () async -> Place) async -> Way {
         let verdict = GateRules.judge(deed, at: place)
         Diary.note("   gate \(verdict): \(place.appName) \(place.spot.sort) \(place.spot.role) “\(Secrets.masked(place.spot.label))” \(place.sites.first ?? "")")
+        if verdict != .pass, !GateRules.isGrave(deed, at: place), ordered.covers(deed, at: place, typed: written) {
+            Diary.note("   the user asked for it")
+            return .free
+        }
         switch verdict {
         case .pass: return .free
         case .unclear:

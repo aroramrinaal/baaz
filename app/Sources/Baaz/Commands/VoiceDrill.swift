@@ -13,9 +13,10 @@ import Foundation
     /// Returns how many went wrong. The stories do not depend on each other, so they are played side by side.
     static func play() async -> Int {
         await withTaskGroup(of: Void.self) { all in
-            for story in [plain, taps, silence, slips, longHold, troubles, denied, replaced, answers, lateAnswers, stops, drafts] { all.addTask { await story() } }
+            for story in [plain, taps, silence, slips, longHold, troubles, denied, replaced, answers, lateAnswers, stops, drafts, headstarts] { all.addTask { await story() } }
         }
         pieces()
+        whileTalking()
         print("\(right) right, \(wrong) wrong")
         return wrong
     }
@@ -251,6 +252,52 @@ import Foundation
         await s.say("Notes kholo.")
         expect("a half-typed text is still there", s.asked == ["Notes kholo"] && s.model.typed == "half a tho")
         expect("a question mark is kept", Voice.tidy("Kya time hua?") == "Kya time hua?" && Voice.tidy("सफ़ारी खोलो।") == "सफ़ारी खोलो" && Voice.tidy("wait...") == "wait...")
+    }
+
+    /// What is begun as the words come in; the last ones have settled when they end in "|".
+    private static func whileTalking() {
+        for (words, wanted) in [
+            (["open", "open Chrome", "open Chrome and", "open Chrome and search for lofi"], ["open Google Chrome"]),
+            (["open Chrome|"], ["open Google Chrome"]), (["open Chrome"], []), (["Chrome kholo aur"], ["open Google Chrome"]),
+            (["Theek hai, ab Chrome kholo aur phir uspe meri profile"], ["open Google Chrome"]),
+            (["Safari kholo aur", "Safari kholo aur YouTube kholo aur"], ["open Safari", "visit https://www.youtube.com"]),
+            (["open Chrome and open Notes|"], ["open Google Chrome", "open Notes"]),
+            (["Chrome Colo", "Chrome Colo or"], ["open Google Chrome"]), (["YouTube holo or Lofi"], ["visit https://www.youtube.com"]), (["open Chrome or Safari|"], []),
+            (["open Chrome settings|"], []), (["Chrome mat kholo|"], []), (["don't open Chrome and"], []), (["Chrome band karo aur"], []),
+            (["Notes mein likho aur Chrome kholo|"], []), (["Priya ko hi bhejo aur"], []), (["Send button dabao aur"], []), (["search for lofi on YouTube|"], ["visit https://www.youtube.com/results?search_query=lofi"]),
+            (["open Safari and", "open Chrome and open Notes and"], ["open Safari"]),
+        ] {
+            var start = Headstart(apps: SampleApps.index), got: [String] = []
+            for word in words { while let command = start.next(word.replacingOccurrences(of: "|", with: ""), settled: word.hasSuffix("|")) { got.append("\(command)") } }
+            expect("while talking: \(words)", got == wanted, "\(got)")
+        }
+    }
+
+    private static func headstarts() async {
+        let s = VoiceStage()
+        var begun: [String] = []
+        s.model.insteadEarly = { begun.append("\($0)") }
+        await s.hold()
+        await s.hear(.words("YouTube"))
+        expect("a name alone begins nothing", begun.isEmpty)
+        await s.hear(.words("YouTube kholo aur"))
+        expect("a site opens while the key is still down", begun == ["visit https://www.youtube.com"] && s.model.voicePhase.isHeld, "\(begun)")
+        await s.hear(.words("YouTube kholo aur GitHub kholo"))
+        expect("the last part waits for a pause", begun.count == 1)
+        s.voice.release()
+        await s.hear(.words("YouTube kholo aur GitHub kholo aur"))
+        expect("nothing more is begun once the key is up", begun.count == 1)
+        await s.hear(.final("YouTube kholo aur GitHub kholo."))
+        expect("the whole request still comes", s.asked == ["YouTube kholo aur GitHub kholo"] && s.model.early == nil)
+
+        let asked = VoiceStage(), answer = await ask(asked)
+        asked.model.insteadEarly = { begun.append("\($0)") }
+        await asked.hold()
+        await asked.hear(.words("GitHub kholo aur"))
+        expect("nothing is begun while a question is open", begun.count == 1)
+        asked.voice.cancel()
+        asked.model.answer(.no)
+        _ = await answer.value
     }
 
     /// The shape the microphone hands sound over in.

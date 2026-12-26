@@ -8,8 +8,12 @@ extension Model {
         voice.onPhase = { [weak self] phase in
             guard let self else { return }
             self.voicePhase = phase
+            if phase == .opening { self.dropEarly() }
+            // Final words, if there are any, come right after this and take what was begun with them.
+            if !phase.isHeld, phase != .finishing { DispatchQueue.main.async { MainActor.assumeIsolated { self.leaveEarly() } } }
             if phase == .opening, self.trouble?.isAboutVoice == true { self.trouble = nil }
         }
+        voice.onWords = { [weak self] in self?.hearSoFar($0) }
         voice.openQuestion = { [weak self] in self?.question?.id }
         voice.onTrouble = { [weak self] in self?.trouble = $0 }
         voice.onSaid = { [weak self] in self?.take($0) }

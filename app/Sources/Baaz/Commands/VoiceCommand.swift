@@ -1,7 +1,7 @@
 // `Baaz voice --drill` plays the stories in VoiceDrill. `Baaz voice FILE.pcm …` holds the key for as long as
 // each recording (16 kHz mono 16-bit) lasts and sends it through the real voice code, brain and Sarvam; it
-// prints the request that comes out and how the rules read it, and carries nothing out.
-// --cut SECONDS lets go of the key early; --asking has a question open, for a yes or a no. No microphone is opened in either.
+// prints what would begin while talking, the request that comes out and how the rules read it, and does none of it.
+// --words prints them as they come; --cut SECONDS lets go of the key early; --asking has a question open, for a yes or a no. No microphone is opened in either.
 
 import AppKit
 import Combine
@@ -28,8 +28,12 @@ import Combine
         voice.isAllowed = { true }
         model.instead = { once.give("asked “\($0)”  → " + RulesCommand.words(RuleReader(apps: SampleApps.index).read($0))) }
         var first: Double?, letGo = 0.0
+        AppShelf.shared.refresh()  // what is begun early needs the names of the apps
+        try? await Task.sleep(for: .seconds(1))
         let start = Clock.ms()
-        let words = voice.$words.sink { if !$0.isEmpty, first == nil { first = Clock.ms() - start } }
+        model.insteadEarly = { print("    \(Int(Clock.ms() - start)) ms, still talking: \($0)") }
+        let words = voice.$words.sink { if !$0.isEmpty, first == nil { first = Clock.ms() - start }
+            if Arguments.has("words"), !$0.isEmpty { print("    \(Int(Clock.ms() - start)) ms “\($0)”") } }
         let phases = voice.$phase.sink { phase in
             if case .note(let note) = phase { once.give("note: \(note.text)") }
             // By then a request would have come out.

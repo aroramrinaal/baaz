@@ -12,6 +12,7 @@ extension Gate {
         if case .blocked(let outcome) = way { return outcome }
         let outcome = await carry(aimed(name, [point], step))
         guard case .done = outcome else { return outcome }
+        written = ""
         if name == "mousedown" { pressed = (point, place) } else { landed(in: place) }
         return outcome
     }

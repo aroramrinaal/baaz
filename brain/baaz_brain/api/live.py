@@ -1,5 +1,5 @@
 # The app's live connection: screenshots in, actions out.
-# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer}, JPEG) or say, did, error, hold, resume,
+# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer,changed,moving}, JPEG) or say, did, error, hold, resume,
 # stop. Between hold and resume the app checks an action, or asks the user about it.
 # Brain -> app: hello {protocol, units}, action {n, frame, final, text}, turn, stopped, error.
 
@@ -27,6 +27,8 @@ class FrameHeader(BaseModel):
     t: float
     acted: int = Field(ge=0)
     pointer: tuple[int, int] | None = None
+    changed: bool | None = None  # since the last action; None when the app does not say
+    moving: bool = False
 
 
 class Say(BaseModel):
@@ -80,7 +82,7 @@ def read_frame(data: bytes) -> Frame:
     jpeg = data[4 + size :]
     if len(jpeg) > MAX_JPEG or jpeg[:3] != b"\xff\xd8\xff":
         raise ValueError("not a JPEG of a usable size")
-    return Frame(n=header.n, t=header.t, acted=header.acted, jpeg=jpeg, pointer=header.pointer)
+    return Frame(jpeg=jpeg, **header.model_dump())
 
 
 @router.websocket("/live")

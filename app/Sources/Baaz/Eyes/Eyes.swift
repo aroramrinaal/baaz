@@ -56,6 +56,9 @@ final class Eyes: NSObject, SCStreamOutput, SCStreamDelegate {
         if was { onBlind?() }
     }
 
+    /// The newest picture itself, to compare with others.
+    var picture: CVPixelBuffer? { lock.lock(); defer { lock.unlock() }; return newest }
+
     func look() -> Data? {
         lock.lock()
         let picture = newest, cached = encoded

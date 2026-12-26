@@ -17,6 +17,18 @@ enum GateRules {
         }
     }
 
+    /// What is asked about even when the user's own words were an order to do it.
+    static func isGrave(_ deed: Deed, at place: Place) -> Bool {
+        if Risky.isGrave(place.dialog) { return true }
+        switch deed {
+        case .press: return Risky.isGrave(place.spot.label)
+        case .key(let chord):
+            if ["backspace", "delete", "d"].contains(chord.key) { return true }
+            return chord.key == "return" && (Risky.isGrave(place.defaultButton) || !place.spot.isField && Risky.isGrave(place.spot.label))
+        case .write, .drop: return true
+        }
+    }
+
     // The mouse
 
     private static func press(_ place: Place) -> Verdict {

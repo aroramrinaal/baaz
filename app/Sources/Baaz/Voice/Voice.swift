@@ -28,10 +28,12 @@ import Foundation
     struct Said: Equatable { let text: String, question: UUID?, tooLong: Bool }
 
     @Published private(set) var phase = Phase.idle { didSet { if phase != oldValue { onPhase?(phase) } } }
-    @Published private(set) var words = ""
+    @Published private(set) var words = "" { didSet { if !words.isEmpty, words != oldValue { onWords?(words) } } }
     let meter = VoiceMeter()
 
     var onPhase: ((Phase) -> Void)?
+    /// All the words so far, while the key is down; they may still change.
+    var onWords: ((String) -> Void)?
     var onTap: (() -> Void)?
     var onSaid: ((Said) -> Void)?
     var onTrouble: ((Trouble) -> Void)?

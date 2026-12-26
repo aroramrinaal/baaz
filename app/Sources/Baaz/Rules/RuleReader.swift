@@ -8,7 +8,7 @@ struct RuleReader {
 
     func read(_ request: String) -> Reading? {
         let words = Word.split(request)
-        guard !words.isEmpty, let parts = parts(words, of: request) else { return nil }
+        guard !words.isEmpty, let parts = parts(words, of: request).flatMap(placed) else { return nil }
         if parts.count > 1, parts.contains(where: { $0.command == .stop }) { return nil }
         if case .type = parts.last?.command {} else if request.trimmingCharacters(in: .whitespaces).hasSuffix("?"), !Politeness.mayEndInQuestion(words) { return nil }
         return Reading(request: request, parts: parts, tongue: Tongue.of(words, in: request))
@@ -21,13 +21,19 @@ struct RuleReader {
         }
         for joint in Joint.all(in: words) {
             let left = Array(words[..<joint.end]), right = Array(words[joint.next...])
-            guard let first = commands(left, of: text), let rest = parts(right, of: text) else { continue }
+            guard let rest = parts(right, of: text), let first = commands(left, of: text) ?? bareBrowser(left, before: rest) else { continue }
             // Text to type may itself go on after an "and". Only quotes say where it ends.
             if TypedText.isOpenEnded(left) { return nil }
             if case .type = rest.first?.command, TypedText.isUnquotedBeforeVerb(right), !hasVerb(left) { return nil }
             return first.map { Reading.Part(command: $0, start: left[0].range.lowerBound) } + rest
         }
         return nil
+    }
+
+    /// "Chrome and search for lofi": the first word of a sentence is easily lost on the way.
+    private func bareBrowser(_ words: [Word], before rest: [Reading.Part]) -> [Command]? {
+        guard case .search = rest.first?.command, let app = app(Politeness.strip(words), sure: true), AppHabits.isBrowser(app.id) else { return nil }
+        return [.open(app)]
     }
 
     /// One command, or several from one verb: "Safari aur Notes kholo".
@@ -40,7 +46,7 @@ struct RuleReader {
         let phrase = Phrase(words)
         guard !phrase.words.isEmpty else { return nil }
         if let ideas = phrase.ideas, let command = ClosedRule.command(for: ideas, done: phrase.done) { return [command] }
-        if let command = visiting(phrase, of: text) ?? finding(phrase, of: text) ?? quitting(phrase) { return [command] }
+        if let command = visiting(phrase, of: text) ?? searching(phrase, of: text) ?? finding(phrase, of: text) ?? quitting(phrase) { return [command] }
         if let apps = opening(phrase) { return apps }
         return pressing(phrase, from: words, of: text).map { [$0] }
     }

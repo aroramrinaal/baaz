@@ -23,6 +23,10 @@ import SwiftUI
     let voice: Voice
     /// Takes a request instead of carrying it out, for checks.
     var instead: ((String) -> Void)?
+    var insteadEarly: ((Command) -> Void)?
+    /// What was begun while the user was still talking; see Model+Headstart.
+    var early: Early?
+    var earlyHold = 0, earlyTurn = 0
     /// Told what Baaz says at the end of a request. Speaking it out loud belongs here.
     var onReply: ((String) -> Void)?
 
@@ -104,6 +108,19 @@ import SwiftUI
     /// The model looks at the screen and works on `text`.
     func goLive(_ text: String) {
         Diary.note("to the model")
+        if let begun = takeEarly(), let work = begun.work {
+            run = Run(text)
+            begun.moves.forEach { run?.add($0) }
+            let hold = earlyHold
+            Task {
+                let done = await work.value.compactMap(\.alreadyDone)
+                guard hold == earlyHold, run?.isLive == true else { return }
+                let whole = done.isEmpty ? text : text + " (Already done: \(done.joined(separator: ", ")).)"
+                run?.sent = whole
+                goLive(whole)
+            }
+            return
+        }
         if session != nil, state == .ready || state == .working { say(text) } else {
             pending = text
             if run?.isLive != true || run?.sent != text { run = Run(text) }
@@ -118,13 +135,14 @@ import SwiftUI
 
     func stop() {
         voice.cancel()
+        dropEarly()
         if local != nil {
             endLocal()
             run?.end(.stopped)
             Overlay.shared.reset()
             return
         }
-        guard state != .off else { return }
+        guard state != .off else { run?.end(.stopped); return }
         pending = nil
         if let session { session.stop(); state = .ready }
         run?.end(.stopped)

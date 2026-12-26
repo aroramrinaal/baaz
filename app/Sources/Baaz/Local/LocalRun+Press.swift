@@ -9,7 +9,9 @@ extension LocalRun {
         let pid = app.processIdentifier, place = app.localizedName ?? ""
         guard let control = await choose(target, in: scene, app: place), !Task.isCancelled else { return .unsure }
 
-        if Risky.needsYes(control, called: target.full, dialog: scene.dialog) {
+        // Its exact name was said, so only what cannot be taken back is asked about.
+        let isNamed = ControlMatch.exact(target, in: scene.controls).count == 1 && !Risky.isGrave(control.label) && !Risky.isGrave(target.full) && !Risky.isGrave(scene.dialog)
+        if !isNamed, Risky.needsYes(control, called: target.full, dialog: scene.dialog) {
             if let no = await confirm(say.mayPress(control.label, in: place)) { return no }
         }
         guard let now = await Reach.shared.current(control, in: pid), front == app, !Task.isCancelled else { return .unsure }

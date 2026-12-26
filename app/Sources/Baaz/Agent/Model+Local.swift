@@ -10,10 +10,12 @@ extension Model {
         let mine = localTurn
         timing = ""
         pending = nil  // a request that still waits for the brain gives way to this one
+        let begun = takeEarly()
         run = Run(reading.request)
+        begun?.moves.forEach { run?.add($0) }
         // The cursor is drawn on this; nothing is captured.
         Overlay.shared.cover(hands.area())
-        let work = LocalRun(reading, hands: hands, ask: { [asking] in await asking.ask($0) }, show: { [weak self] move in
+        let work = LocalRun(reading, after: begun?.work, hands: hands, ask: { [asking] in await asking.ask($0) }, show: { [weak self] move in
             guard let self, mine == self.localTurn else { return }
             Diary.note("rule: \(move.label) \(move.place)")
             self.run?.add(move)

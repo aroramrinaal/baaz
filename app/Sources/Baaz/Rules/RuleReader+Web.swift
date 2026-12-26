@@ -6,14 +6,19 @@ extension RuleReader {
     func visiting(_ phrase: Phrase, of text: String) -> Command? {
         if phrase.words.count == 1, let url = WebAddress.read(phrase.words, of: text) { return .visit(url, browser: nil) }
         guard let (_, about, _) = phrase.verb(in: [.open, .go, .visit]) else { return nil }
-        if let url = WebAddress.read(about, of: text) { return .visit(url, browser: nil) }
+        if let url = address(about, of: text) { return .visit(url, browser: nil) }
         // "example.com in Chrome" and "Chrome mein example.com"
         for (place, word) in about.enumerated() where place > 0 && place < about.count - 1 {
             let before = Array(about[..<place]), after = Array(about[(place + 1)...])
-            if word.plain == "in", let url = WebAddress.read(before, of: text), let app = browser(after) { return .visit(url, browser: app) }
-            if ["mein", "me", "में"].contains(word.plain), let app = browser(before), let url = WebAddress.read(after, of: text) { return .visit(url, browser: app) }
+            if word.plain == "in", let url = address(before, of: text), let app = browser(after) { return .visit(url, browser: app) }
+            if ["mein", "me", "में"].contains(word.plain), let app = browser(before), let url = address(after, of: text) { return .visit(url, browser: app) }
         }
         return nil
+    }
+
+    /// An address, or a site by its name unless an app is called that.
+    private func address(_ words: [Word], of text: String) -> URL? {
+        WebAddress.read(words, of: text) ?? (app(words, sure: true) == nil ? WebSites.find(words) : nil)
     }
 
     private func browser(_ words: [Word]) -> MacApp? {

@@ -49,6 +49,16 @@ enum Risky {
 
     private static func plain(_ words: String) -> Set<String> { Set(words.split(separator: " ").map { Spelling.plain(String($0)) }) }
 
+    /// Paying, deleting, signing out and the like: asked about even when the user has asked for it.
+    static func isGrave(_ label: String) -> Bool {
+        let words = Set(Spelling.words(label).map { BorrowedWords.latin[$0] ?? $0 })
+        if label.contains("₹") || !words.isDisjoint(with: single.subtracting(sending).subtracting(["merge", "deploy"])) { return true }
+        return names(label) && words.isDisjoint(with: single)  // one of the phrases, such as "sign out"
+    }
+
+    /// Those of the words below that only pass something on.
+    static let sending = plain("send resend post publish tweet repost reply submit share forward bhejo bhejen bhejne bhejna bhej भेजो भेजें भेजे भेजिए भेजने भेजना भेज प्रकाशित साझा")
+
     private static let single = plain("""
         send resend post publish tweet repost reply submit share forward pay buy purchase order checkout subscribe unsubscribe donate transfer confirm \
         delete remove erase discard trash empty reset uninstall install deactivate wipe clear logout signout merge deploy withdraw book \

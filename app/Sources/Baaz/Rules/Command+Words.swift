@@ -14,6 +14,7 @@ extension Command: CustomStringConvertible {
         case .key(let keys): "key \(keys.joined(separator: "+"))"
         case .type(let text): "type “\(text)”"
         case .visit(let url, let browser): "visit \(url.absoluteString)" + (browser.map { " in \($0.name)" } ?? "")
+        case .search(let query): "search “\(query)”"
         case .press(let target): "press “\(target.name)”" + (target.kind.map { " (\($0.rawValue))" } ?? "") + (target.exactOnly ? " only if named exactly so" : "")
         case .stop: "stop"
         }

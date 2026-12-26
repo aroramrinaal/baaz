@@ -17,7 +17,8 @@ extension LocalRun {
 
     func press(keys: [String]) async -> StepEnd {
         guard let app = front, Hands.problem(.event("key", keys, [])) == nil else { return .unsure }
-        var asks = Risky.needsYes(keys: keys, in: app.bundleIdentifier ?? "")
+        // "Press enter" is an order; only what deletes is asked about.
+        var asks = ["backspace", "delete", "d"].contains(keys.last) && Risky.needsYes(keys: keys, in: app.bundleIdentifier ?? "")
         if !asks, keys.last == "return" || keys.last == "space" { asks = Risky.isRisky(dialog: await Reach.shared.dialog(in: app.processIdentifier)) }
         if asks, let no = await confirm(say.mayPressKeys(Narrator.keys(keys), in: app.localizedName ?? "")) { return no }
         guard !asks || front == app else { return .unsure }

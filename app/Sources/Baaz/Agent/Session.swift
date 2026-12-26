@@ -34,6 +34,7 @@ final class Session: @unchecked Sendable {
     private var order = 1
     private var acted = 0
     private var frames = 0
+    private var stillness = Stillness()
     private var working = false
     private var checking = false
     private var closed = false
@@ -116,8 +117,9 @@ final class Session: @unchecked Sendable {
 
     private func look(skipIfBusy: Bool) {
         if skipIfBusy, link.waiting > 0 { return }
+        stillness.take(eyes.picture)
         guard let jpeg = eyes.look() else { return }
-        var header: [String: Any] = ["n": frames, "t": Clock.ms(), "acted": acted]
+        var header: [String: Any] = ["n": frames, "t": Clock.ms(), "acted": acted, "changed": stillness.hasChanged, "moving": stillness.isMoving]
         if let p = eyes.pointer() { header["pointer"] = [p.0, p.1] }
         link.send(frame: header, jpeg: jpeg)
         frames += 1
@@ -167,6 +169,7 @@ final class Session: @unchecked Sendable {
         if grew || (final && !act.final) { onAction?(n, text, final) }
         if final { act.final = true }
         acts[n] = act
+        if final, !text.contains("«noop!") { stillness.acted() }
         finish()
     }
 

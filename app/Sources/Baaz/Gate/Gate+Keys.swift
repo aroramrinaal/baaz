@@ -19,6 +19,7 @@ extension Gate {
             case .free: break
             }
         }
+        if chords.contains(where: { $0.key == "return" }) { written = "" }
         guard name == "keydown" else { return await carry(step) }
         // Held down, these would go on and on, long after the one press that was looked at.
         if let last = chords.last, wasAsked || ["return", "backspace", "delete", "space"].contains(last.key) { return await carry(.event("key", names, holding)) }
@@ -61,6 +62,7 @@ extension Gate {
             typing = act
         }
         let outcome = await carry(.text(text))
+        written += text
         if text.hasSuffix("\t") {
             typing = nil  // the next field is another place
             await senses.pause(120)
@@ -77,6 +79,7 @@ extension Gate {
         case .asked: sending = (act, place)
         case .free: break
         }
+        written = ""
         // In one line of a form Return may have gone on to another place.
         if !place.spot.hasManyLines { typing = nil }
         return await carry(.text("\n"))

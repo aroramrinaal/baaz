@@ -3,7 +3,7 @@
 import Foundation
 
 enum HearingEvent: Equatable {
-    /// The words so far. They may be wrong, so they are shown and never acted on.
+    /// The words so far. They may be wrong, so they are shown, and only what is harmless is begun on them.
     case words(String)
     case final(String)
     case trouble(VoiceTrouble)

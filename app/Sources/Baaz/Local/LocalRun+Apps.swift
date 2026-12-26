@@ -19,7 +19,7 @@ extension LocalRun {
             return .done(say.wasNotOpen(named?.name ?? id))
         }
         let name = named?.name ?? app.localizedName ?? id
-        if let no = await confirm(say.mayQuit(name)) { return no }
+        // The request named it, and an app with unsaved work asks by itself.
         guard !Task.isCancelled else { return .declined(say.left) }
         note("xmark.app", "Quit \(name)")
         app.terminate()
@@ -32,11 +32,12 @@ extension LocalRun {
         let ahead = front.flatMap { AppHabits.isBrowser($0.bundleIdentifier ?? "") ? $0.bundleURL : nil }
         guard let browser = named?.url ?? ahead ?? NSWorkspace.shared.urlForApplication(toOpen: url) else { return .unsure }
         let host = url.host() ?? url.absoluteString
-        note("globe", "Open \(host)")
+        let query = SearchPage.query(of: url)
+        note(query == nil ? "globe" : "magnifyingglass", query.map { "Search “\(Narrator.short($0))”" } ?? "Open \(host)")
         do { _ = try await NSWorkspace.shared.open([url], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration()) } catch { return .failed(say.didNotOpen(host)) }
         guard let id = Bundle(url: browser)?.bundleIdentifier, await comesUp(id) else { return .failed(say.didNotComeUp(host)) }
         await hasWindow()
-        return .done(say.opened(host))
+        return .done(query.map(say.searched) ?? say.opened(host))
     }
 
     private func comesUp(_ id: String) async -> Bool {

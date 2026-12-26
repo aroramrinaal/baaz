@@ -13,8 +13,21 @@ enum Command: Equatable {
     case key([String])
     case type(String)
     case visit(URL, browser: MacApp?)
+    /// Where is not said; RuleReader.placed turns it into a visit or gives the request up.
+    case search(String)
     case press(Target)
     case stop
+}
+
+extension Command {
+    /// For the model, when Baaz did this before asking it.
+    var alreadyDone: String? {
+        switch self {
+        case .open(let app): "\(app.name) is open"
+        case .visit(let url, _): "\(url.host() ?? url.absoluteString) is open in the browser"
+        default: nil
+        }
+    }
 }
 
 struct Scroll: Equatable {
