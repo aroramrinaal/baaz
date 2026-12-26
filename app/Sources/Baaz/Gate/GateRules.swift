@@ -8,7 +8,9 @@ import Foundation
 enum GateRules {
     enum Verdict: Equatable { case pass, ask, unclear }
 
-    static func judge(_ deed: Deed, at place: Place) -> Verdict {
+    static func judge(_ deed: Deed, at place: Place) -> Verdict { CalmApps.settles(strict(deed, at: place), deed, at: place) }
+
+    private static func strict(_ deed: Deed, at place: Place) -> Verdict {
         switch deed {
         case .press: press(place)
         case .drop(let from): drop(from, on: place)
@@ -99,6 +101,8 @@ enum GateRules {
     private static func returns(_ chord: Chord, at place: Place) -> Verdict {
         let spot = place.spot
         if place.app.lowercased() == AppHabits.spotlight { return .pass }
+        // In Finder it begins or ends a new name; ⌘↓ is what opens.
+        if AppHabits.isFinder(place.app), place.dialog.isEmpty, chord.held.isEmpty, spot.role != "AXButton" { return .pass }
         if Risky.needsYes(keys: chord.keys, in: place.app) || AppHabits.isTerminal(place.app) || Risky.isRisky(dialog: place.dialog) { return .ask }
         if spot.isSecure { return .unclear }
         if spot.isField {

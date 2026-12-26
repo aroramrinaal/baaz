@@ -12,8 +12,10 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .repeats import AGENDA
+from .tips import tip
 
-MOST = 200
+MOST = 260
+DOCK, DESKTOP = "Dock", "desktop"
 SHOWN_CHANGES = 8
 _PLAIN = str.maketrans({'"': "'", "«": "<", "»": ">"})
 NUMBER = re.compile(r"#(\d+)")
@@ -46,16 +48,41 @@ class Control(BaseModel):
         return on + (f" = {_quoted(self.value)}" if self.value or self.kind == "text field" else "")
 
 
+class App(BaseModel):
+    n: int = Field(ge=1)  # stays the same until it quits
+    name: str = Field(max_length=100)
+    front: bool = False
+    hidden: bool = False
+
+
+class Scroll(BaseModel):
+    x: int
+    y: int
+    at: int = Field(ge=0, le=100)  # percent of the way down
+
+    @property
+    def text(self) -> str:
+        where = {0: "at the very top", 100: "at the very end"}.get(self.at, f"{self.at}% of the way down")
+        return f"what is around {self.x},{self.y} is {where}"
+
+
 class ControlList(BaseModel):
     id: int = Field(ge=0)
     app: str = Field(default="", max_length=200)
     window: str = Field(default="", max_length=300)
     more: bool = False
     items: list[Control] = Field(max_length=MOST)
+    apps: list[App] = Field(default=[], max_length=100)
+    scrolls: list[Scroll] = Field(default=[], max_length=10)
 
     @cached_property
     def _often(self) -> Counter[str]:
-        return Counter(item.title for item in self.items)
+        return Counter(item.title for item in self._here)
+
+    @property
+    def _here(self) -> list[Control]:
+        """Those of the app in front and of open menus."""
+        return [item for item in self.items if item.layer not in (DOCK, DESKTOP)]
 
     def _title(self, item: Control) -> str:
         """With its place, where a name alone does not tell it from another."""
@@ -70,7 +97,7 @@ class ControlList(BaseModel):
         yield INTRO
         if self.app:
             yield f"In front: {self.app}" + (f", window {_quoted(self.window)}" if self.window else "")
-        for item in self.items:
+        for item in self._here:
             if item.away:
                 yield f"- {item.title}{item.state}: out of view, scroll {item.away} to reach it"
                 continue
@@ -82,6 +109,15 @@ class ControlList(BaseModel):
             yield line
         if self.more:
             yield "There is more than is listed here; use the screenshot for the rest."
+        if self.scrolls:
+            yield f"Scrolled: {'; '.join(scroll.text for scroll in self.scrolls)}."
+        if self.apps:
+            yield f"Running apps: {', '.join(_app(app) for app in self.apps)}. An app that is not named here is not running."
+        for layer, title in ((DOCK, "Icons in the Dock"), (DESKTOP, "Files on the desktop")):
+            if items := [item for item in self.items if item.layer == layer]:
+                yield f"{title}: {', '.join(_beside(item) for item in items)}."
+        if self.app and (words := tip(self.app)):
+            yield words
 
     def named(self, act: str) -> str:
         """An action with names for numbers, which mean something else in the next list."""
@@ -93,9 +129,9 @@ class ControlList(BaseModel):
 
         head, mark, body = act.partition("«")
         event = body.partition("!")[0].strip()
-        if event == "fill":  # what is typed stays as it is
+        if event in ("fill", "rename"):  # what is typed stays as it is
             return head + mark + NUMBER.sub(name, body, count=1)
-        return act if event in ("type", "open", "done", "fail", "answer", "note", "menu", *AGENDA) else head + mark + NUMBER.sub(name, body)
+        return act if event in ("type", "open", "done", "fail", "answer", "note", "menu", "copy", *AGENDA) else head + mark + NUMBER.sub(name, body)
 
     def news(self, old: "ControlList | None") -> str:
         """What is different from an older list, in a few words; empty when nothing is."""
@@ -104,6 +140,11 @@ class ControlList(BaseModel):
         parts = []
         if (self.app, self.window) != (old.app, old.window):
             parts.append(f"now in front: {self.app}, window {_quoted(self.window)}")
+        was, are = ({app.n: app.name for app in one.apps} for one in (old, self))
+        parts += [f"{are[n]} is running now" for n in are if was and n not in was]
+        parts += [f"{was[n]} is not running any more" for n in was if are and n not in are]
+        if old.scrolls and self.scrolls and self.scrolls != old.scrolls:
+            parts.append("scrolled: " + "; ".join(scroll.text for scroll in self.scrolls))
         before, now = old._states, self._states
         parts += [f"{title}{state}" for title, state in now.items() if title in before and before[title] != state and state]
         for word, some, others in (("new", now, before), ("gone", before, now)):
@@ -117,7 +158,7 @@ class ControlList(BaseModel):
     def _states(self) -> dict[str, str]:
         states: dict[str, str] = {}
         count: Counter[str] = Counter()
-        for item in self.items:
+        for item in self._here:
             count[item.title] += 1
             nth = f" ({count[item.title]})" if count[item.title] > 1 else ""
             states[item.title + nth] = item.state
@@ -140,6 +181,14 @@ class Lists:
 
     def get(self, number: int | None) -> ControlList | None:
         return None if number is None else self._all.get(number)
+
+
+def _app(app: App) -> str:
+    return f"A{app.n} {_quoted(app.name)}" + (" (in front)" if app.front else " (hidden)" if app.hidden else "")
+
+
+def _beside(item: Control) -> str:
+    return f"#{item.n} {_quoted(item.name)}" + (f" ({_quoted(item.value)[1:-1]})" if item.value else "")
 
 
 def _quoted(text: str) -> str:

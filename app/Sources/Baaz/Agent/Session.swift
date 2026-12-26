@@ -21,8 +21,9 @@ final class Session: @unchecked Sendable {
     /// The user did not allow an action, and the session has stopped.
     var onRefused: ((Question.Answer) -> Void)?
 
-    private let link: Link, eyes: Eyes, hands: Hands
-    private let ask: @MainActor (Question) async -> Question.Answer
+    private let link: Link, eyes: Eyes
+    let hands: Hands
+    let ask: @MainActor (Question) async -> Question.Answer
     private let line = GateLine()
     private lazy var gate = makeGate()
     private var gates = 0
@@ -59,6 +60,8 @@ final class Session: @unchecked Sendable {
     private var brainPaused = false, goesOn: Bool?
     /// The act that is writing to the calendar; it cannot be broken off, and reports by itself.
     private var writing: Int?
+    /// The state of the clipboard when the user last asked for something.
+    private var clipboard = Clipboard.count
     /// The last act of which anything was carried out.
     private var begun = 0
     private let lock = NSLock()
@@ -87,6 +90,7 @@ final class Session: @unchecked Sendable {
         queue.async {
             self.gate.hear(request, alsoBefore: self.working)
             self.working = true
+            self.clipboard = Clipboard.count
             self.lister.forget()  // the user may have gone somewhere else since
             self.look(skipIfBusy: false)
             self.link.send(["type": "say", "text": text, "tongue": Tongue.guess(request).name])
@@ -184,7 +188,7 @@ final class Session: @unchecked Sendable {
         if skipIfBusy, link.waiting > 0 { return }
         stillness.take(eyes.picture)
         guard let jpeg = eyes.look() else { return }
-        var header: [String: Any] = ["n": frames, "t": Clock.ms(), "acted": acted, "changed": stillness.hasChanged, "moving": stillness.isMoving]
+        var header: [String: Any] = ["n": frames, "t": Clock.ms(), "acted": acted, "changed": stillness.hasChanged, "moving": stillness.isMoving, "copied": Clipboard.count != clipboard]
         let list = lister.current(acted: acted, stillness)
         if let id = list.id { header["controls"] = id }
         header["reading"] = list.isReading
@@ -211,7 +215,7 @@ final class Session: @unchecked Sendable {
         case "checking":
             Diary.note("#\(message["n"] ?? "") second look")
             if let n = message["n"] as? Int { onChecking?(n) }
-        case "checked": Diary.note("#\(message["n"] ?? "") second look says \(message["verdict"] ?? "")")
+        case "checked": Diary.note("#\(message["n"] ?? "") second look says \(message["verdict"] ?? "") \(message["text"] ?? "")")
         case "turn":
             if message["resting"] as? Bool == true { working = false }
             Diary.note("#\(message["n"] ?? "") model took \(message["model_ms"] ?? "") ms, the first word \(message["model_first_ms"] ?? "")")
@@ -280,6 +284,10 @@ final class Session: @unchecked Sendable {
             await agenda(name, given, act: act, saying: gate.say, gate)
             return
         }
+        if case .event(let name, let given, _) = written, Self.wholeSteps.contains(name) {
+            await whole(name, given, act: act, on: list, through: gate, ticket: ticket)
+            return
+        }
         if case .event("menu", let path, _) = written {
             switch await Reach.shared.ask({ MenuPath.find(path.first ?? "") }) {
             case .trouble(let why): report(.skipped(why), act: act, since: start, gate)
@@ -292,6 +300,10 @@ final class Session: @unchecked Sendable {
             return
         }
         for number in Numbers.numbers(in: written) { Diary.note("   #\(number) is \(list?.control(number).map { "\($0.kind) “\($0.label)” \($0.layer) \($0.frame)" } ?? "unknown")") }
+        if let icon = dockIcon(under: written, on: list) {
+            report(.skipped("that place is the icon of \(icon) in the Dock. If you mean something in the Dock, use its number from the list; for an app use open! or quit!"), act: act, since: start, gate)
+            return
+        }
         guard let step = await placed(written, on: list) else {
             Diary.note("#\(act) NOT done (its control is gone)")
             link.send(["type": "error", "act": act, "error": Self.missing(written, on: list)])
@@ -303,7 +315,33 @@ final class Session: @unchecked Sendable {
             report(await gate.pass(direct, at: point, act: act, ticket: ticket), act: act, since: start, gate)
             return
         }
-        report(await gate.pass(step, act: act, ticket: ticket), act: act, since: start, gate, isWaiting: step == .event("noop", [], []))
+        let copied = Clipboard.isCopying(step) ? Clipboard.count : nil
+        let outcome = await gate.pass(step, act: act, ticket: ticket)
+        if case .done = outcome, let copied, !(await Clipboard.changed(since: copied)) { tell(act, "Nothing was copied: the clipboard is as it was.") }
+        report(outcome, act: act, since: start, gate, isWaiting: step == .event("noop", [], []), wasAimed: Numbers.numbers(in: written).isEmpty)
+    }
+
+    /// A place read off the picture is not good enough for the Dock, where one icon is beside the next.
+    private func dockIcon(under step: Step, on list: Listing?) -> String? {
+        guard case .event(let name, let arguments, _) = step, ["click", "right", "double", "middle", "mousedown", "drag"].contains(name), Numbers.numbers(in: step).isEmpty, !arguments.isEmpty,
+              let point = hands.places(name, arguments).first else { return nil }
+        return list?.dockIcon(at: point)
+    }
+
+    /// The brain takes no turn while a step is at work that may take a while or ask the user.
+    func hold(_ act: Int) {
+        link.send(["type": "hold", "act": act])
+        queue.async { self.checking = true }
+    }
+
+    func letGo(_ act: Int) {
+        link.send(["type": "resume", "act": act, "let_go": false])
+        queue.async { self.checking = false }
+    }
+
+    func tell(_ act: Int, _ words: String) {
+        Diary.note("   told: \(words)")
+        link.send(["type": "told", "act": act, "text": String(words.prefix(2500))])
     }
 
     /// No new turn while macOS or Baaz asks the user. What came of it goes to the brain in words.
@@ -370,12 +408,13 @@ final class Session: @unchecked Sendable {
 
     private static func arguments(_ step: Step) -> [String] { if case .event(_, let all, _) = step { all } else { [] } }
 
-    private func report(_ outcome: Gate.Outcome, act: Int, since start: Double, _ gate: Gate, isWaiting: Bool = false) {
+    func report(_ outcome: Gate.Outcome, act: Int, since start: Double, _ gate: Gate, isWaiting: Bool = false, wasAimed: Bool = false) {
+        if wasAimed, !gate.hit.isEmpty { Diary.note("   it landed on \(gate.hit)") }
         if !isWaiting { Diary.note("#\(act) \(outcome.name) after \(Int(Clock.ms() - start)) ms") }
         switch outcome {
         case .done(let time):
             if !isWaiting { queue.async { self.begun = max(self.begun, act) } }
-            link.send(["type": "did", "act": act, "done": time, "field": gate.isInField])
+            link.send(["type": "did", "act": act, "done": time, "field": gate.isInField, "hit": wasAimed ? gate.hit : ""])
         case .skipped(let why): link.send(["type": "error", "act": act, "error": why])
         case .dropped: break
         case .refused(let answer):
@@ -386,7 +425,7 @@ final class Session: @unchecked Sendable {
     }
 
     /// The step with places for numbers; each control is looked up once more.
-    private func placed(_ step: Step, on list: Listing?) async -> Step? {
+    func placed(_ step: Step, on list: Listing?) async -> Step? {
         var places: [Int: [String]] = [:]
         for number in Numbers.numbers(in: step) {
             guard let list, let control = list.control(number), let point = await Reach.shared.whereabouts(of: control, in: list.pid),

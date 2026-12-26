@@ -1,5 +1,5 @@
 # The app's live connection: screenshots in, actions out.
-# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer,changed,moving,controls,reading}, JPEG) or controls,
+# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer,changed,moving,controls,reading,copied}, JPEG) or controls,
 # say, did, error, told (what came of a step, in words), hold, resume, pause, carry_on, stop. A list of controls comes before the first frame that names it. Between hold and resume the app checks an action, or asks the user about it.
 # Between pause and carry_on the user has the Mac: a turn under way is dropped, and the next one starts from a new screenshot.
 # Brain -> app: hello {protocol, units}, action {n, frame, list, final, text}, checking, checked, turn, paused, stopped, error.
@@ -33,6 +33,7 @@ class FrameHeader(BaseModel):
     changed: bool | None = None  # since the last action; None when the app does not say
     moving: bool = False
     controls: int | None = Field(default=None, ge=0)
+    copied: bool | None = None
     reading: bool = False
 
 
@@ -51,6 +52,7 @@ class Did(BaseModel):
     act: int = Field(ge=0)
     done: float
     field: bool = False  # it was a click into a text field
+    hit: str = Field(default="", max_length=400)  # what a click without a number landed on
 
 
 class ActError(BaseModel):
@@ -125,7 +127,7 @@ async def live(socket: WebSocket, providers: ProvidersDep):
     async def complain(text: str) -> None:
         await send({"type": "error", "code": "bad_message", "message": text, "retryable": False})
 
-    session = LiveSession(providers.live_chat, send, checker=Checker(providers.check_chat))
+    session = LiveSession(providers.live_chat, send, checker=Checker(providers.check_chat, providers.check_quick))
     await send({"type": "hello", "protocol": PROTOCOL_VERSION, "units": list(UNITS)})
     loop = asyncio.create_task(session.run())
     try:
@@ -154,8 +156,8 @@ async def live(socket: WebSocket, providers: ProvidersDep):
                     session.lists.add(incoming)
                 case Say(text=text, tongue=tongue):
                     session.say(text, tongue)
-                case Did(act=act, done=done, field=field):
-                    session.did(act, done, field=field)
+                case Did(act=act, done=done, field=field, hit=hit):
+                    session.did(act, done, field=field, hit=hit)
                 case ActError(act=act, error=error):
                     session.error(act, error)
                 case Told(act=act, text=text):

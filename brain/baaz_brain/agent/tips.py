@@ -1,0 +1,22 @@
+# What is quickest in an app, told to the model only while that app is in front. A handful of words here
+# saves it from finding things out by clicking.
+
+TIPS = {
+    "calculator": 'type the whole sum at once, type!"128*46=", and read the result; no button needs a click.',
+    "textedit": 'menu!"File > New" makes a document, and what you type! goes into it at once. Without a window, or with an open panel, do that first.',
+    "notes": 'menu!"File > New Note" makes a note and puts the caret in it; type the title, a new line, and the text in one type!. jump!"bottom" on the list of notes shows the oldest one.',
+    "finder": 'a file gets a new name with rename!#N,"new name", never by clicking its name. double!#N opens it, key!cmd,shift,n makes a folder, key!cmd,shift,g goes to a path.',
+    "preview": 'menu!"File > Rename…" and menu!"File > Export…" work on the open file.',
+    "system settings": "type a word into the search field on the left and choose from the results; scrolling through the list takes far longer.",
+    "reminders": "use remind!, change! and agenda!, not the window.",
+    "calendar": "use event!, change! and agenda!, not the window.",
+    "safari": "key!cmd,l goes to the address bar; type a whole search or address there, then key!return.",
+    "google chrome": "key!cmd,l goes to the address bar; type a whole search or address there, then key!return.",
+    "terminal": "type a command with type! and run it with key!return.",
+}
+
+
+def tip(app: str) -> str:
+    """For the app in front; empty when there is nothing to say."""
+    words = TIPS.get(app.strip().lower(), "")
+    return f"In {app}: {words}" if words else ""

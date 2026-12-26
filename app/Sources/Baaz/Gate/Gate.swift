@@ -41,6 +41,8 @@ final class Gate: @unchecked Sendable {
     var typing: Int?, sending: (act: Int, place: Place)?
     /// Whether the last step was a click into a text field, which hardly shows in a screenshot.
     private(set) var isInField = false
+    /// What the last press landed on, in words for the model.
+    private(set) var hit = ""
     private var spoilt: Int?, ticket = 0
     /// The user has been typing too, so what stands in the line is not only what was written here.
     var isShared = false
@@ -60,6 +62,8 @@ final class Gate: @unchecked Sendable {
         tongue = Tongue.guess(text)
     }
 
+    /// The user said to close or quit something.
+    var hasOrderToClose: Bool { ordered.closes }
     private var wanted: String { lock.lock(); defer { lock.unlock() }; return request }
     private var ordered: Order { lock.lock(); defer { lock.unlock() }; return order }
 
@@ -81,6 +85,7 @@ final class Gate: @unchecked Sendable {
         self.ticket = ticket
         hasAsked = false
         isInField = false
+        hit = ""
     }
 
     private func looksFirst(_ step: Step, act: Int) -> Bool {
@@ -110,8 +115,12 @@ final class Gate: @unchecked Sendable {
             // The hands let go of everything, which must not drop something in passing.
             await letGo()
             return await carry(step)
-        // A right click opens a menu; what is in it comes through here again. The rest changes nothing.
-        case "right", "move", "scroll", "noop", "pause", "answer", "point", "note", "mark", "arrow", "clear", "type": return await carry(step)
+        // A right click opens a menu; what is in it comes through here again.
+        case "right":
+            if let point = senses.points(name, arguments).first { hit = await senses.at(point).words }
+            return await carry(step)
+        // The rest changes nothing.
+        case "move", "scroll", "noop", "pause", "answer", "point", "note", "mark", "arrow", "clear", "type": return await carry(step)
         default: return .skipped("there is no event \(name)")
         }
     }
@@ -168,7 +177,7 @@ final class Gate: @unchecked Sendable {
         guard let yes = menuYes else { return false }
         guard Clock.ms() < yes.until else { menuYes = nil; return false }
         let old = yes.place
-        guard yes.deed == deed, place.spot.isMenuItem, old.pid == place.pid, old.window == place.window, old.sites == place.sites, old.dialog == place.dialog, old.spot.label == place.spot.label else { return false }
+        guard yes.deed == deed, place.spot.isMenuItem, old.pid == place.pid, old.window == place.window, old.sites == place.sites, old.dialog == place.dialog, old.about == place.about, old.spot.label == place.spot.label else { return false }
         menuYes = nil
         return true
     }
@@ -184,7 +193,10 @@ final class Gate: @unchecked Sendable {
         isShared = true
     }
 
-    func landed(in place: Place) { isInField = place.spot.isField }
+    func landed(in place: Place) {
+        isInField = place.spot.isField
+        hit = place.words
+    }
 
     func letGo() async {
         guard holdsKeys || pressed != nil else { return }

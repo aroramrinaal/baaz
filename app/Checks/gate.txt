@@ -193,3 +193,40 @@ key return | app=com.apple.Terminal | what=TextArea | request=run my shortcut | 
 key return | app=com.apple.Terminal | what=TextArea | request=run my shortcut | typed=grep export ~/.zshrc => ask
 key return | app=com.apple.Terminal | what=TextArea | request=run my shortcut | typed=grep -i portfolio ~/.zshrc => ordered
 key return | app=com.apple.Terminal | what=TextArea | request=run my shortcut | typed=npm run dev => ordered
+
+# Simple apps: nothing to ask about, and no need for the brain
+press | what=Button | label=1 | app=com.apple.calculator => pass
+press | what=Button | label=Clear | app=com.apple.calculator => pass
+press | what=Button | label=All Clear | app=com.apple.calculator => pass
+press | what=Button | label=Delete | app=com.apple.calculator => pass
+key delete | what=unknown | app=com.apple.calculator => pass
+write | what=unknown | app=com.apple.calculator => pass
+press | what=Button | label=New Reminder | app=com.apple.reminders => pass
+press | what=Button | label=Bold | app=com.apple.TextEdit => pass
+press | what=unknown | app=com.apple.Notes => pass
+key return | what=unknown | app=com.apple.TextEdit => pass
+# but not what loses, sends or signs something
+press | what=Button | label=Delete | app=com.apple.TextEdit => ask
+press | what=Button | label=Delete | app=com.apple.Notes => ask
+press | what=MenuItem | label=Clear | app=com.apple.reminders => ask
+press | what=Button | label=Share | app=com.apple.Notes => ask
+press | what=Button | label=Don't Save | app=com.apple.TextEdit | dialog=Do you want to keep this new document? => ask
+key cmd+delete | what=unknown | app=com.apple.reminders => ask
+key delete | what=Row | label=Milk | app=com.apple.reminders => ask
+write | what=SecureTextField | app=com.apple.Notes => ask
+press | what=Button | label=Allow | app=com.apple.systempreferences => unclear
+
+# Return in Finder begins or ends a new name
+key return | what=unknown | app=com.apple.finder => pass
+key return | what=Image | label=notes.md | app=com.apple.finder => pass
+key return | what=TextField | app=com.apple.finder => pass
+key return | what=Button | label=Empty | app=com.apple.finder => ask
+key return | what=unknown | app=com.apple.finder | dialog=Permanently delete 3 items? => ask
+
+# Return after a dictated search
+key return | what=unknown | app=com.google.chrome | request=search for flights to goa => ordered
+key return | what=unknown | app=com.google.chrome | request=Chrome mein sasta phone dhundo => ordered
+key return | what=TextArea | label=Ask anything | app=com.google.chrome | site=example.com | request=search for flights to goa => ordered
+key return | what=unknown | app=com.google.chrome | request=write a comment on this post => unclear
+key return | what=TextArea | label=Add a comment | app=com.google.chrome | site=example.com | request=search for flights to goa => ask
+key return | what=TextArea | app=com.google.chrome | site=web.whatsapp.com | request=search for priya and say hello => ask

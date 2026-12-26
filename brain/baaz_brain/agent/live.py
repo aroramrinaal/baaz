@@ -31,6 +31,11 @@ Send = Callable[[dict[str, Any]], Awaitable[None]]
 _ENDS = re.compile(r"(^|[>«])(done|fail|answer)!")
 _EVENTS = re.compile(r'(?:^|>)\s*([a-z]+)!((?:"[^"]*"|[^>»"])*)')
 _HELD = re.compile(r"(?:^|[>«])\s*(keydown|keyup|mousedown|mouseup|done|fail)!([^>»]*)")
+_COPIED = re.compile(r"\bcop(?:y|ied)\b|clipboard|कॉपी|क्लिपबोर्ड", re.I)
+NOT_COPIED = (
+    "(Check: nothing has been put on the clipboard since the user asked, so nothing was copied. "
+    'If a text or a name was to be copied, do it now with copy!"the text"; otherwise end as before.)'
+)
 MOUSE = "the mouse button"
 MEANWHILE = (
     "The user has just used the Mac themselves, so the screen may show something else than you expect. "
@@ -73,6 +78,7 @@ class Frame:
     moving: bool = False
     controls: int | None = None  # which list belongs to it
     reading: bool = False  # the app is still reading the controls
+    copied: bool | None = None  # whether something was put on the clipboard since the user asked, when the app knows
 
 
 @dataclass
@@ -127,6 +133,9 @@ class LiveSession:
         self.typed = False
         self.tongue = ""  # the language of the user's latest words, when the app knows it
         self.told: dict[int, str] = {}
+        self.hits: dict[int, str] = {}  # what a click without a number landed on
+        self.warned = False
+        self.asked = ""  # the user's latest words
 
     def frame(self, frame: Frame) -> None:
         self.latest = frame
@@ -138,16 +147,20 @@ class LiveSession:
         self.tongue = tongue or self.tongue
         if text.strip():
             self.said.append(text.strip())
+            self.asked = text
             self.steps = [*self.steps[-self.options.keep_steps :], f"The user: {text.strip()}"]
             self.repeats.forget()
             self.rounds.forget()
             self.resting = False
             self.hold = 0
             self.since_said = self.worked = self.checks = 0
+            self.warned = False
             self.said_at = now()
             self.wake.set()
 
-    def did(self, act: int, done: float, *, field: bool = False) -> None:
+    def did(self, act: int, done: float, *, field: bool = False, hit: str = "") -> None:
+        if hit:
+            self.hits = {act: " ".join(hit.split())}
         if field and act == self.n:
             self.repeats.in_field = True
         self.done_at[act] = max(done, self.done_at.get(act, 0.0))
@@ -406,9 +419,9 @@ class LiveSession:
         if kind == "done" or self.prose == 2:
             act = act.rstrip() + "\n«done!»"
             self.prose = 0
-        act = ril.quoted_end(act)
+        act = ril.whole_ending(text, ril.quoted_end(act))
         named = controls.named(act) if controls else act
-        moved_on = frame.changed is True and (controls is None or bool(news))
+        moved_on = frame.changed is True and (controls is None or "Different now" in news or "The Mac says" in news)
         stuck = False
         if self.repeats.is_again(named):
             if self.errors.get(self.need):
@@ -420,6 +433,11 @@ class LiveSession:
                 act = "«noop!»"
             else:
                 stuck = self.repeats.is_enough(moved_on=moved_on)
+        stuck = stuck or self.repeats.scrolls_on(named)
+        if self._has_not_copied(frame, act):
+            self.warned = True
+            self.said.append(NOT_COPIED)
+            act, stuck = "«noop!»", False
         circles = "noop!" not in act and self.rounds.note(
             named, controls.text if controls else "", moved_on=moved_on
         )
@@ -488,7 +506,22 @@ class LiveSession:
                 self.steps[-1] += f" → the Mac says: {told}"
             self.seen = controls
             return f"The Mac says about it: {told}"
-        if not self.need or frame.acted < self.need or controls is None:
+        if not self.need or frame.acted < self.need:
+            return ""
+        hit = self.hits.pop(self.need, "")
+        if hit and self.steps:
+            self.steps[-1] += f" (it landed on {hit})"
+        landed = f"Your last action landed on {hit}. " if hit else ""
+        return (landed + self._differences(controls)).strip()
+
+    def _has_not_copied(self, frame: Frame, act: str) -> bool:
+        """Wants to end a request to copy something, though the clipboard is as it was. Pointed out once."""
+        event = parse(act)
+        ends = event is not None and event[0] in ("done", "answer")
+        return ends and not self.warned and frame.copied is False and bool(_COPIED.search(self.asked))
+
+    def _differences(self, controls: ControlList | None) -> str:
+        if controls is None:
             return ""
         news, self.seen = controls.news(self.seen), controls
         if not news:
@@ -525,7 +558,7 @@ class LiveSession:
         why = IN_CIRCLES if not ends else (GAVE_UP if name == "fail" else FINISHED) + words
         await self.send({"type": "checking", "n": self.n})
         verdict = await self._look(frame, why, controls)
-        await self.send({"type": "checked", "n": self.n, "verdict": verdict.kind if verdict else ""})
+        await self.send({"type": "checked", "n": self.n, "verdict": verdict.kind if verdict else "", "text": verdict.text if verdict else ""})
         if self.cut:
             self.checks -= 1
             return act, False

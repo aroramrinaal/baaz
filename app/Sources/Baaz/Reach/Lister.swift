@@ -71,7 +71,7 @@ extension Reach {
         guard Permission.control.isGranted else { return nil }
         let inUse = await ask { Self.inUse() }
         guard let app = chosen ?? inUse, let scene = await look(at: app, detailed: true) else { return nil }
-        return Listing(scene, id: id, pid: app.processIdentifier, app: app.localizedName ?? "")
+        return Listing(scene, id: id, pid: app.processIdentifier, app: app.localizedName ?? "", around: await ask { Around.now() })
     }
 
     private static func inUse() -> NSRunningApplication? {
@@ -84,7 +84,7 @@ extension Reach {
 
     /// Where a control is by now; nil when it is gone, has another name or cannot be seen.
     func whereabouts(of control: Control, in pid: pid_t) async -> CGPoint? {
-        await ask { (Presser.still(control) ?? Presser.again(control, pid: pid))?.visibleCenter }
+        await ask { (Presser.still(control) ?? Presser.again(control, pid: control.owner ?? pid))?.visibleCenter }
     }
 
     func direct(menu item: AXUIElement) -> Gate.Direct {

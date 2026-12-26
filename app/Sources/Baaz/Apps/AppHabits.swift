@@ -20,6 +20,7 @@ enum AppHabits {
     static let spotlight = "com.apple.spotlight"
 
     static func isTerminal(_ id: String) -> Bool { terminals.union(plainTerminals).contains(id.lowercased()) }
+    static func isFinder(_ id: String) -> Bool { id.lowercased() == finder }
     static func isBrowser(_ id: String) -> Bool { browsers.contains(id.lowercased()) }
     static func isMessenger(_ id: String) -> Bool { messengers.contains(id.lowercased()) }
 

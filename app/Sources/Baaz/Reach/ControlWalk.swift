@@ -67,7 +67,10 @@ struct ControlWalk {
         let frame = AXRead.frame(values)
         var clip = clip
         if role == "AXWebArea" { scene.hasPage = true }
-        if role == "AXScrollArea", let frame { clip = clip.intersection(frame) }
+        if role == "AXScrollArea", let frame {
+            clip = clip.intersection(frame)
+            if detailed, scene.scrolls.count < 4, let state = ScrollState.of(element, frame: frame) { scene.scrolls.append(state) }
+        }
         if role == "AXMenu" {
             guard let frame, frame.width > 1, frame.height > 1 else { return }  // closed
             clip = frame

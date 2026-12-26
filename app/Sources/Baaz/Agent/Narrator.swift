@@ -15,6 +15,7 @@ enum Narrator {
             }
         }
         if !typed.isEmpty { return Move(id: number, symbol: "character.cursor.ibeam", label: "Type “\(short(typed))”", place: app) }
+        if let rename = events.first, rename.name == "rename" { return Move(id: number, symbol: "pencil", label: "Rename to “\(short(rename.arguments.last ?? ""))”", place: app) }
         if let fill = events.first, fill.name == "fill" { return Move(id: number, symbol: "character.cursor.ibeam", label: "Type “\(short(fill.arguments.last ?? ""))”", place: app) }
         guard let event = events.first, let (symbol, label) = words(event.name, event.arguments) else { return nil }
         let thing = event.arguments.lazy.compactMap(Numbers.read).first.flatMap(name).map { " “\(short($0))”" } ?? ""
@@ -38,6 +39,13 @@ enum Narrator {
         case "keydown": ("keyboard", "Hold " + keys(arguments))
         case "keyup": ("keyboard", "Let go")
         case "open": ("arrow.up.forward.app", "Open " + short(URL(string: arguments.first ?? "")?.host() ?? arguments.first ?? ""))
+        case "quit": ("xmark.app", "Quit " + app(arguments))
+        case "hide": ("eye.slash", "Hide " + app(arguments))
+        case "close": ("xmark.rectangle", "Close the window")
+        case "minimize": ("arrow.down.right.and.arrow.up.left", "Minimize the window")
+        case "window": ("macwindow", "Go to “\(short(arguments.last ?? ""))”")
+        case "copy": ("doc.on.clipboard", "Copy “\(short(arguments.first ?? ""))”")
+        case "jump": arguments.first == "top" ? ("arrow.up.to.line", "Go to the top") : ("arrow.down.to.line", "Go to the end")
         case "menu": ("filemenu.and.selection", "Choose “\(short(arguments.first?.split(separator: ">").last.map(String.init) ?? ""))”")
         case "remind": ("checklist", "Add reminder “\(short(arguments.first ?? ""))”")
         case "event": ("calendar.badge.plus", "Add event “\(short(arguments.first ?? ""))”")
@@ -49,6 +57,13 @@ enum Narrator {
         case "note": ("note.text", "Leave a note")
         default: nil
         }
+    }
+
+    /// A number means nothing to people.
+    private static func app(_ arguments: [String]) -> String {
+        let what = arguments.first ?? ""
+        guard let match = what.wholeMatch(of: #/[Aa](\d+)/#) else { return short(what) }
+        return AppList.shared.now().first { "\($0.number)" == match.1 }.map(\.name) ?? "the app"
     }
 
     private static func scroll(_ arguments: [String]) -> (symbol: String, label: String) {

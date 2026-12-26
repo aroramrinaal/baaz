@@ -171,6 +171,8 @@ struct PlaceReader {
         if isLate, !place.spot.isField { place.spot = Spot() }
         if takesKeys, IsSecureEventInputEnabled(), !place.spot.isField { place.spot = Self.secret }
         finish(window ?? AXRead.window(of: AXRead.app(place.pid)))
+        // "Remove from Dock" says nothing without the icon it is about.
+        if place.spot.isMenuItem, place.app.lowercased().hasPrefix("com.apple.dock") { place.about = DockReader.menuOwner() ?? "" }
     }
 
     /// The innermost thing with a job of its own is what gets the click. A field wins over anything in it

@@ -5,12 +5,13 @@
 import Foundation
 
 struct Order: Equatable {
-    /// To send, post or tell somebody; to commit, push or run; to close.
-    private(set) var sends = false, works = false, closes = false
+    /// To send, post or tell somebody; to commit, push or run; to close; to look something up.
+    private(set) var sends = false, works = false, closes = false, searches = false
 
     init(_ request: String = "") {
         let words = Word.split(request).map { $0.quoted ? "" : Self.unglued($0.plain) }
         let line = " " + words.joined(separator: " ") + " "
+        searches = words.indices.contains { Self.searching.contains(words[$0]) && !Self.isForbidden(words, at: $0) }
         guard !Self.waits.contains(where: { line.contains(" \($0) ") }) else { return }
         // "Write to Priya, but don't send it" takes back whatever else sounded like an order.
         if words.indices.contains(where: { Self.sending.contains(words[$0]) && Self.isForbidden(words, at: $0) }) { return }
@@ -34,6 +35,7 @@ struct Order: Equatable {
         case .key(let chord) where chord.key == "return":
             if AppHabits.isTerminal(place.app) { return typed.isEmpty ? works : !ShellRisk.isRisky(typed) }
             if place.spot.sort == .control, !place.spot.isField { return covers(.press("click"), at: place, typed: typed) }
+            if searches, Self.isLookup(place) { return true }
             return sends || works && Set(Spelling.words(place.spot.label)).contains("commit")
         case .key(let chord): return chord.key == "q" && closes
         case .write, .drop: return false
@@ -44,6 +46,15 @@ struct Order: Equatable {
     private static func unglued(_ word: String) -> String {
         let rest = String(word.dropFirst(3))
         return word.hasPrefix("and") && (sending.contains(rest) || working.contains(rest) || rest == "commit") ? rest : word
+    }
+
+    /// Return in a browser after "search for …": in the address bar or a search box it only searches, also
+    /// when the browser does not say what has the keyboard. Never where it would reach other people.
+    private static func isLookup(_ place: Place) -> Bool {
+        guard AppHabits.isBrowser(place.app), place.dialog.isEmpty, !place.spot.isSecure, !isChat(place), !Risky.names(place.defaultButton) else { return false }
+        if place.spot.sort == .unknown { return true }
+        let words = Set(Spelling.words(place.spot.label).map { BorrowedWords.latin[$0] ?? $0 })
+        return place.spot.isField && words.isDisjoint(with: ["comment", "comments", "reply", "message", "mail", "email", "post", "टिप्पणी"])
     }
 
     private static func isChat(_ place: Place) -> Bool { AppHabits.isMessenger(place.app) || place.sites.contains(where: ChatSites.has) }
@@ -77,6 +88,7 @@ struct Order: Equatable {
     private static let saying = plain("bol bolo boldo keh kehdo kaho बोल बोलो कह कहो")
     private static let working = plain("push merge run start launch install execute deploy sync chalao chala chalu पुश चलाओ चला")
     private static let workButtons = plain("commit push sync run merge publish")
+    private static let searching = plain("search google lookup find look dhundo dhoondo dhundho dhoondho khojo khoj सर्च ढूंढो ढूँढो खोजो खोज गूगल")
     private static let closing = plain("close quit exit shut band bandh बंद")
     private static let money = plain("rs inr rupee rupees rupaye rupay rupya paise paisa money dollar dollars upi payment रुपये रुपए पैसे पैसा")
     private static let waits = ["draft", "prepare", "taiyaar", "taiyar", "tayyar", "तैयार", "let me", "check first", "stop there", "pehle dikhao", "before sending", "before you send"].map(Spelling.plain)

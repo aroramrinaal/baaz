@@ -17,6 +17,8 @@ struct Control {
     var value = "", layer = "", away = "", clip = CGRect.infinite
     /// What else it could be called, when it has no name.
     var hint = ""
+    /// The app it belongs to, when that is not the one in front.
+    var owner: pid_t?
 
     /// The middle of the part that shows: half a field below the edge is still a field.
     var visibleCenter: CGPoint? {
@@ -79,4 +81,5 @@ struct Scene {
     /// What has the keyboard, and whether there was more than could be read; from a detailed walk.
     var focused: AXUIElement?
     var isCut = false
+    var scrolls: [ScrollState] = []
 }

@@ -226,3 +226,20 @@ async def test_a_screen_that_never_changes_is_not_waited_for_long():
     assert "Nothing has changed since." in text_of(chat.requests[1][-1])
     app.session.close()
     await task
+
+
+@pytest.mark.parametrize(
+    ("answer", "words"),
+    [
+        ('«answer!"It is called "my note.txt"."»', 'It is called "my note.txt".'),
+        ('«done!"Renamed to \\"a\\" and "b""»', 'Renamed to "a" and "b"'),
+        ('«done!"Plain."»', "Plain."),
+    ],
+)
+async def test_quotes_inside_an_ending_do_not_cut_it_off(answer, words):
+    app = App(ScriptedChat([answer]))
+    app.look()
+    app.session.say("what is it called")
+    await app.run(lambda: app.finals())
+    reader = ril.Reader()
+    assert reader.feed(app.finals()[0])[-1][2] == [words]

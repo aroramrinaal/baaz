@@ -5,18 +5,19 @@
 import AppKit
 
 struct Listing: Sendable {
-    static let most = 130, mostAway = 16
+    static let most = 130, mostAway = 16, mostFiles = 30
 
     let id: Int
     let pid: pid_t
     let app: String, window: String
+    private let around: Around, scrolls: [ScrollState]
     nonisolated(unsafe) private(set) var numbered: [Control]
     nonisolated(unsafe) private let away: [Control]
     nonisolated(unsafe) private let focused: AXUIElement?
     private let isCut: Bool
 
-    init(_ scene: Scene, id: Int, pid: pid_t, app: String) {
-        (self.id, self.pid, self.app) = (id, pid, app)
+    init(_ scene: Scene, id: Int, pid: pid_t, app: String, around: Around = Around()) {
+        (self.id, self.pid, self.app, self.around, scrolls) = (id, pid, app, around, scene.scrolls)
         window = scene.title
         focused = scene.focused
         let screen = CGDisplayBounds(CGMainDisplayID())
@@ -29,13 +30,16 @@ struct Listing: Sendable {
             guard seen.insert("\(control.isField)|\(control.label)|\(Int(at.x) / 6)|\(Int(at.y) / 6)").inserted else { continue }
             if control.role == "AXMenuBarItem" { bar.append(control) } else if control.layer.isEmpty { body.append(control) } else { top.append(control) }
         }
-        let all = top + body + bar
-        numbered = Array(all.prefix(Self.most))
+        let all = around.dock.menu + top + body + bar
+        // The Dock may be hidden, and then its icons lie below the screen.
+        numbered = all.prefix(Self.most) + around.dock.items.filter { screen.contains($0.center) } + around.desktop.filter { screen.contains($0.center) }.prefix(Self.mostFiles)
         self.away = Array(away.filter { !$0.label.isEmpty || !$0.hint.isEmpty }.prefix(Self.mostAway))
         isCut = scene.isCut || all.count > Self.most
     }
 
     func control(_ number: Int) -> Control? { numbered.indices.contains(number - 1) ? numbered[number - 1] : nil }
+
+    func dockIcon(at point: CGPoint) -> String? { around.dock.items.first { $0.frame.contains(point) }?.label }
 
     func name(_ number: Int) -> String? {
         guard let control = control(number) else { return nil }
@@ -49,7 +53,9 @@ struct Listing: Sendable {
             let (x, y) = place(control.visibleCenter ?? control.center)
             return Self.item(control, index + 1).merging(["x": x, "y": y, "focused": focused.map { CFEqual($0, control.element) } ?? false]) { $1 }
         }
-        return ["type": "controls", "id": id, "app": String(app.prefix(200)), "window": String(window.prefix(300)), "more": isCut, "items": here + away.map { Self.item($0, 0) }]
+        return ["type": "controls", "id": id, "app": String(app.prefix(200)), "window": String(window.prefix(300)), "more": isCut,
+                "apps": around.message, "scrolls": scrolls.map { state in let (x, y) = place(state.center); return ["x": x, "y": y, "at": state.percent] },
+                "items": here + away.map { Self.item($0, 0) }]
     }
 
     private static func item(_ control: Control, _ number: Int) -> [String: Any] {

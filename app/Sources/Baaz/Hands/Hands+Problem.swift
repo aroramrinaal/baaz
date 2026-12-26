@@ -25,6 +25,7 @@ extension Hands {
         case "open": return a.count == 1 ? nil : "open takes the name of an app or a web address, in quotes"
         case _ where AgendaStep.names.contains(n): return AgendaStep.problem(n, a)
         case "menu": return a.count == 1 ? nil : "menu takes a path in quotes, such as \"File > New\""
+        case _ where Session.wholeSteps.contains(n): return nil  // Session looks at it with its number still there
         case "fill": return a.count == 2 ? nil : "fill takes #N,\"text\""
         case "type", "answer", "pause", "noop", "done", "fail", "clear": return nil
         default: return "there is no event \(n)"

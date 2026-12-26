@@ -20,6 +20,7 @@ class Providers:
     chat: ChatProvider
     live_chat: ChatProvider
     check_chat: ChatProvider
+    check_quick: ChatProvider
     speech_to_text: SpeechToText
     decider: Decider
     text: TextTools
@@ -36,6 +37,7 @@ def build_providers(settings: Settings) -> Providers:
         chat=sarvam_chat(http, settings.chat_model),
         live_chat=sarvam_chat(http, settings.live_model),
         check_chat=sarvam_chat(http, settings.check_model, effort="low"),
+        check_quick=sarvam_chat(http, settings.check_model),
         speech_to_text=SarvamSpeechToText(
             http,
             base_url=settings.sarvam_base_url,

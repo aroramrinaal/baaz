@@ -56,8 +56,9 @@ class Verdict:
 @dataclass
 class Checker:
     chat: ChatProvider
-    seconds: float = 15
-    pause: float = 2
+    quick: ChatProvider | None = None  # asked as well when the first one takes too long or fails
+    seconds: float = 10
+    patience: float = 3  # it mostly answers in 1.5 s, but now and then not for ten
 
     async def look(
         self,
@@ -72,27 +73,46 @@ class Checker:
         question = QUESTION.format(
             today=today, steps="\n".join(steps), why=why, controls=controls.text if controls else ""
         )
+        asked = {asyncio.create_task(self._ask(self.chat, question, jpeg))}
+        second = self.quick or self.chat
         try:
             async with asyncio.timeout(self.seconds):
-                for tries_left in (1, 0):
-                    try:
-                        return read(await self._ask(question, jpeg))
-                    except BrainError as error:
-                        if not (tries_left and error.retryable):
-                            raise
-                        await asyncio.sleep(self.pause)
-        except (BrainError, TimeoutError) as error:
-            log.warning("no second look: %s", type(error).__name__)
+                answered, _ = await asyncio.wait(asked, timeout=self.patience)
+                if verdict := _verdict(answered):
+                    return verdict
+                asked.add(asyncio.create_task(self._ask(second, question, jpeg)))
+                waiting = asked - answered
+                while waiting:
+                    answered, waiting = await asyncio.wait(waiting, return_when=asyncio.FIRST_COMPLETED)
+                    if verdict := _verdict(answered):
+                        return verdict
+        except TimeoutError:
+            log.warning("no second look in time")
+        finally:
+            for task in asked:
+                task.cancel()
+            await asyncio.gather(*asked, return_exceptions=True)
         return None
 
-    async def _ask(self, question: str, jpeg: bytes) -> str:
+    async def _ask(self, chat: ChatProvider, question: str, jpeg: bytes) -> str:
         url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
         content: list[dict[str, Any]] = [
             {"type": "image_url", "image_url": {"url": url}},
             {"type": "text", "text": question},
         ]
         messages: list[Message] = [{"role": "user", "content": content}]
-        return "".join([piece async for piece in self.chat.stream(messages, max_tokens=4000, temperature=0.2)])
+        return "".join([piece async for piece in chat.stream(messages, max_tokens=4000, temperature=0.2)])
+
+
+def _verdict(answered: set[asyncio.Task[str]]) -> Verdict | None:
+    for task in answered:
+        if error := task.exception():
+            if not isinstance(error, BrainError):
+                raise error
+            log.warning("a second look failed: %s", type(error).__name__)
+        elif verdict := read(task.result()):
+            return verdict
+    return None
 
 
 def read(answer: str) -> Verdict | None:
