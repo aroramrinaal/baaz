@@ -1,5 +1,7 @@
 # Speech: speak (linear16 is raw mono PCM), transcribe one recording, and live speech.
 # The live socket takes 16 kHz mono 16-bit PCM frames and {"type": "end"}; JSON events come back.
+# With turns=manual (push-to-talk) a turn starts with its first sound and ends with {"type": "release"},
+# and every release is answered by one "final", with no text when nothing was said.
 # codemix is the default because it writes English words in English, matching labels on screen.
 
 import asyncio
@@ -58,32 +60,45 @@ async def listen(
     providers: ProvidersDep,
     language: LanguageOrAuto = "auto",
     mode: SpeechMode = "codemix",
+    turns: Literal["auto", "manual"] = "auto",
     silence_ms: Annotated[int, Query(ge=100, le=5000)] = 500,
     keyterm: Annotated[list[str], Query(max_length=50)] = [],  # noqa: B006
 ):
     await socket.accept()
     try:
-        async with providers.speech_to_text.listen(
-            language=language, mode=mode, silence_ms=silence_ms, keyterms=keyterm
-        ) as session:
-            await _relay(socket, session)
-    except ProviderError as error:
-        await socket.send_json({"type": "error", "fatal": True, **error.to_dict()})
+        try:
+            async with providers.speech_to_text.listen(
+                language=language, mode=mode, turns=turns, silence_ms=silence_ms, keyterms=keyterm
+            ) as session:
+                await _relay(socket, session, push_to_talk=turns == "manual")
+        except ProviderError as error:
+            await socket.send_json({"type": "error", "fatal": True, **error.to_dict()})
+        await socket.close()
     except WebSocketDisconnect:
-        return
-    await socket.close()
+        return  # the app has what it wanted and is gone
 
 
-async def _relay(socket: WebSocket, session: SpeechSession) -> None:
+async def _relay(socket: WebSocket, session: SpeechSession, *, push_to_talk: bool) -> None:
     async def microphone() -> None:
+        talking = False
         while True:
             message = await socket.receive()
             if message["type"] == "websocket.disconnect":
                 raise WebSocketDisconnect(message.get("code", 1000))
             if pcm := message.get("bytes"):
+                if push_to_talk and not talking:
+                    talking = True
+                    await session.start_turn()
                 await session.send_audio(pcm)
-            elif _is_end(message.get("text")):
-                await session.finish()
+                continue
+            match _kind(message.get("text")):
+                case "release" if talking:
+                    talking = False
+                    await session.end_turn()
+                case "release" if push_to_talk:
+                    await socket.send_json({"type": "final", "text": ""})
+                case "end":
+                    await session.finish()
 
     async def transcripts() -> None:
         async for event in session.events():
@@ -103,9 +118,9 @@ async def _relay(socket: WebSocket, session: SpeechSession) -> None:
         await asyncio.gather(*tasks, return_exceptions=True)
 
 
-def _is_end(text: str | None) -> bool:
+def _kind(text: str | None) -> str | None:
     try:
         message = json.loads(text or "")
     except ValueError:
-        return False
-    return isinstance(message, dict) and message.get("type") == "end"
+        return None
+    return message.get("type") if isinstance(message, dict) else None

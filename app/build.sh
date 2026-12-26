@@ -6,5 +6,5 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p .build/release
-swiftc -O -swift-version 5 -target arm64-apple-macosx26.0 -module-name Baaz Sources/Baaz/*.swift -o .build/release/Baaz
+swiftc -O -swift-version 5 -target arm64-apple-macosx26.0 -module-name Baaz $(find Sources/Baaz -name "*.swift") -o .build/release/Baaz
 echo "built .build/release/Baaz"

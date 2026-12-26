@@ -20,6 +20,7 @@ from .sarvam import (
 class Providers:
     chat: ChatProvider
     live_chat: ChatProvider
+    check_chat: ChatProvider
     speech_to_text: SpeechToText
     text_to_speech: TextToSpeech
     decider: Decider
@@ -36,6 +37,7 @@ def build_providers(settings: Settings) -> Providers:
     return Providers(
         chat=sarvam_chat(http, settings.chat_model),
         live_chat=sarvam_chat(http, settings.live_model),
+        check_chat=sarvam_chat(http, settings.check_model, effort="low"),
         speech_to_text=SarvamSpeechToText(
             http,
             base_url=settings.sarvam_base_url,

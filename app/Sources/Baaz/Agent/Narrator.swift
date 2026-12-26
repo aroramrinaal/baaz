@@ -1,0 +1,74 @@
+// Turns the agent's actions into words for people: «key!cmd,space» becomes "Press ⌘ Space".
+// Waiting, drawing upkeep and endings are not moves, so they give nil.
+
+import Foundation
+
+enum Narrator {
+    static func move(_ ril: String, number: Int, in app: String = "", calling name: (Int) -> String? = { _ in nil }) -> Move? {
+        var reader = RilReader()
+        var typed = "", events: [(name: String, arguments: [String])] = []
+        for step in reader.feed(Substring(ril)) {
+            switch step {
+            case .text(let piece): typed += piece
+            case .event(let name, let arguments, _): events.append((name, arguments))
+            case .bad: break
+            }
+        }
+        if !typed.isEmpty { return Move(id: number, symbol: "character.cursor.ibeam", label: "Type “\(short(typed))”", place: app) }
+        if let fill = events.first, fill.name == "fill" { return Move(id: number, symbol: "character.cursor.ibeam", label: "Type “\(short(fill.arguments.last ?? ""))”", place: app) }
+        guard let event = events.first, let (symbol, label) = words(event.name, event.arguments) else { return nil }
+        let thing = event.arguments.lazy.compactMap(Numbers.read).first.flatMap(name).map { " “\(short($0))”" } ?? ""
+        return Move(id: number, symbol: symbol, label: label + thing, place: app)
+    }
+
+    /// Before it says that it is done, Baaz looks whether it is.
+    static func secondLook(_ number: Int) -> Move { Move(id: 1_000_000 + number, symbol: "checkmark.circle", label: "Check the result") }
+
+    private static func words(_ name: String, _ arguments: [String]) -> (symbol: String, label: String)? {
+        switch name {
+        case "click": ("cursorarrow.click", "Click")
+        case "double": ("cursorarrow.click.2", "Double-click")
+        case "triple": ("cursorarrow.click.2", "Triple-click")
+        case "right": ("contextualmenu.and.cursorarrow", "Right-click")
+        case "middle": ("cursorarrow.click", "Middle-click")
+        case "move": ("cursorarrow.motionlines", "Move")
+        case "drag", "mousedown", "mouseup": ("hand.draw", "Drag")
+        case "scroll": scroll(arguments)
+        case "key": ("keyboard", "Press " + keys(arguments))
+        case "keydown": ("keyboard", "Hold " + keys(arguments))
+        case "keyup": ("keyboard", "Let go")
+        case "open": ("arrow.up.forward.app", "Open " + short(URL(string: arguments.first ?? "")?.host() ?? arguments.first ?? ""))
+        case "menu": ("filemenu.and.selection", "Choose “\(short(arguments.first?.split(separator: ">").last.map(String.init) ?? ""))”")
+        case "remind": ("checklist", "Add reminder “\(short(arguments.first ?? ""))”")
+        case "event": ("calendar.badge.plus", "Add event “\(short(arguments.first ?? ""))”")
+        case "agenda": ("calendar", "Look in your agenda")
+        case "change": ("calendar.badge.clock", "Change the \(short(arguments.dropFirst().first ?? "entry"))")
+        case "remove": ("calendar.badge.minus", "Delete it")
+        case "point", "arrow": ("hand.point.up.left", "Point")
+        case "mark": ("circle.dashed", "Circle")
+        case "note": ("note.text", "Leave a note")
+        default: nil
+        }
+    }
+
+    private static func scroll(_ arguments: [String]) -> (symbol: String, label: String) {
+        let down = (arguments.first.flatMap(Double.init) ?? 0) < 0
+        return down ? ("arrow.down", "Scroll down") : ("arrow.up", "Scroll up")
+    }
+
+    private static let signs = [
+        "cmd": "⌘", "command": "⌘", "super": "⌘", "meta": "⌘", "win": "⌘",
+        "shift": "⇧", "alt": "⌥", "option": "⌥", "ctrl": "⌃", "control": "⌃",
+        "return": "Return", "enter": "Return", "esc": "Esc", "escape": "Esc", "space": "Space", "tab": "Tab",
+        "backspace": "⌫", "delete": "⌦", "left": "←", "right": "→", "up": "↑", "down": "↓",
+    ]
+
+    static func keys(_ names: [String]) -> String {
+        names.map { signs[$0.lowercased()] ?? ($0.count == 1 ? $0.uppercased() : $0.capitalized) }.joined(separator: " ")
+    }
+
+    static func short(_ text: String) -> String {
+        let line = text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        return line.count > 22 ? line.prefix(21) + "…" : line
+    }
+}

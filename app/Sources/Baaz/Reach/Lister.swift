@@ -1,0 +1,103 @@
+// Reads the controls again whenever the screen has come to rest after something changed, and keeps the
+// last few lists, since the model answers about the one that came with its screenshot.
+// Everything here happens on the session's queue; only the reading itself does not.
+
+import AppKit
+
+final class Lister: @unchecked Sendable {
+    private static let keeps = 6
+    /// What a step does shows only a moment after it.
+    private static let pause = 150.0
+    /// A video never comes to rest; after this long it is no reason to read again.
+    private static let restless = 900.0
+
+    private struct Look { let listing: Listing?, acted: Int, began: Double }
+
+    private let queue: DispatchQueue, onList: (Listing) -> Void
+    private var looks: [Look] = []
+    private var isBusy = false, number = 0
+    private var acted = 0, actedAt = 0.0, turn = 0
+
+    init(queue: DispatchQueue, onList: @escaping (Listing) -> Void) {
+        self.queue = queue
+        self.onList = onList
+    }
+
+    /// The list that belongs to a screenshot taken now, and whether a newer one is still to come.
+    func current(acted: Int, _ screen: Stillness) -> (id: Int?, isReading: Bool) {
+        let now = Clock.ms()
+        if acted != self.acted { (self.acted, actedAt) = (acted, now) }
+        let last = looks.last
+        let isOld = last == nil || last!.acted != acted || (last!.began < screen.movedAt && now - screen.restlessSince < Self.restless)
+        if !isBusy, now - actedAt >= Self.pause || last == nil {
+            let isStale = isOld || last!.began < screen.movedAt || last!.began < screen.changedAt
+            if isOld ? !screen.isMoving || now - screen.restlessSince > Self.restless : isStale && now - last!.began > 700 { read() }
+        }
+        return (isOld ? nil : last?.listing?.id, isOld)
+    }
+
+    func listing(_ id: Int) -> Listing? { looks.last { $0.listing?.id == id }?.listing }
+
+    /// What an older request still reads is thrown away.
+    func forget() {
+        turn += 1
+        looks = []
+        isBusy = false
+    }
+
+    private func read() {
+        isBusy = true
+        number += 1
+        let mine = turn, id = number, acted = acted, began = Clock.ms()
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let listing = await Reach.shared.listing(id: id)
+            self?.queue.async {
+                guard let self, mine == self.turn else { return }
+                self.isBusy = false
+                self.looks = self.looks.suffix(Self.keeps - 1) + [Look(listing: listing, acted: acted, began: began)]
+                Diary.note("   \(listing?.numbered.count ?? 0) controls in \(listing?.app ?? "?") after \(Int(Clock.ms() - began)) ms")
+                if let listing {
+                    if Arguments.has("log-controls") { Diary.note("   " + listing.numbered.enumerated().map { "#\($0 + 1) \($1.kind) “\($1.label)” \($1.layer)" }.joined(separator: " | ")) }
+                    self.onList(listing)
+                }
+            }
+        }
+    }
+}
+
+extension Reach {
+    /// The app that has the keyboard, which Spotlight takes without coming to the front.
+    func listing(id: Int, of chosen: NSRunningApplication? = nil) async -> Listing? {
+        guard Permission.control.isGranted else { return nil }
+        let inUse = await ask { Self.inUse() }
+        guard let app = chosen ?? inUse, let scene = await look(at: app, detailed: true) else { return nil }
+        return Listing(scene, id: id, pid: app.processIdentifier, app: app.localizedName ?? "")
+    }
+
+    private static func inUse() -> NSRunningApplication? {
+        if let spotlight = PlaceReader.openSpotlight() { return spotlight }
+        let front = NSWorkspace.shared.frontmostApplication
+        let focused = AXRead.element(AXRead.value(AXUIElementCreateSystemWide(), "AXFocusedUIElement")).map(AXRead.pid)
+        if let focused, focused != getpid(), focused != front?.processIdentifier, let app = NSRunningApplication(processIdentifier: focused) { return app }
+        return front?.processIdentifier == getpid() ? nil : front
+    }
+
+    /// Where a control is by now; nil when it is gone, has another name or cannot be seen.
+    func whereabouts(of control: Control, in pid: pid_t) async -> CGPoint? {
+        await ask { (Presser.still(control) ?? Presser.again(control, pid: pid))?.visibleCenter }
+    }
+
+    func direct(menu item: AXUIElement) -> Gate.Direct {
+        Gate.Direct(place: { [self] in await ask { PlaceReader.of(item) } }, press: { [self] in
+            await ask { [.success, .cannotComplete].contains(AXUIElementPerformAction(item, "AXPress" as CFString)) }
+        })
+    }
+
+    /// For a control that another app's window lies over; nil when a click will do.
+    func direct(_ control: Control, in pid: pid_t, at point: CGPoint) async -> Gate.Direct? {
+        guard await ask({ PlaceReader.isCovered(point, for: pid) }) else { return nil }
+        return Gate.Direct(place: { [self] in await ask { PlaceReader.of(control.element) } }, press: { [self] in
+            if case .pressed = await press(control, in: pid, unless: { false }) { true } else { false }
+        })
+    }
+}

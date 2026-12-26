@@ -1,6 +1,7 @@
 # The app's live connection: screenshots in, actions out.
-# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer}, JPEG) or say, did, error, stop.
-# Brain -> app: hello {protocol, units}, action {n, frame, final, text}, turn, stopped, error.
+# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer,changed,moving,controls,reading}, JPEG) or controls,
+# say, did, error, told (what came of a step, in words), hold, resume, stop. A list of controls comes before the first frame that names it. Between hold and resume the app checks an action, or asks the user about it.
+# Brain -> app: hello {protocol, units}, action {n, frame, list, final, text}, checking, checked, turn, stopped, error.
 
 import asyncio
 import json
@@ -10,6 +11,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
+from ..agent.checker import Checker
+from ..agent.controls import ControlList
 from ..agent.live import Frame, LiveSession
 from ..agent.live_prompt import UNITS
 from .deps import ProvidersDep
@@ -26,17 +29,27 @@ class FrameHeader(BaseModel):
     t: float
     acted: int = Field(ge=0)
     pointer: tuple[int, int] | None = None
+    changed: bool | None = None  # since the last action; None when the app does not say
+    moving: bool = False
+    controls: int | None = Field(default=None, ge=0)
+    reading: bool = False
+
+
+class Controls(ControlList):
+    type: Literal["controls"]
 
 
 class Say(BaseModel):
     type: Literal["say"]
     text: str = Field(min_length=1, max_length=2000)
+    tongue: str = Field(default="", max_length=60)
 
 
 class Did(BaseModel):
     type: Literal["did"]
     act: int = Field(ge=0)
     done: float
+    field: bool = False  # it was a click into a text field
 
 
 class ActError(BaseModel):
@@ -45,11 +58,30 @@ class ActError(BaseModel):
     error: str = Field(max_length=500)
 
 
+class Told(BaseModel):
+    type: Literal["told"]
+    act: int = Field(ge=1)
+    text: str = Field(max_length=3000)
+
+
+class Hold(BaseModel):
+    type: Literal["hold"]
+    act: int = Field(ge=1)
+
+
+class Resume(BaseModel):
+    type: Literal["resume"]
+    act: int = Field(ge=1)
+    let_go: bool = False
+
+
 class Stop(BaseModel):
     type: Literal["stop"]
 
 
-Incoming = TypeAdapter(Annotated[Say | Did | ActError | Stop, Field(discriminator="type")])
+Incoming = TypeAdapter(
+    Annotated[Controls | Say | Did | ActError | Told | Hold | Resume | Stop, Field(discriminator="type")]
+)
 
 
 def read_frame(data: bytes) -> Frame:
@@ -65,7 +97,7 @@ def read_frame(data: bytes) -> Frame:
     jpeg = data[4 + size :]
     if len(jpeg) > MAX_JPEG or jpeg[:3] != b"\xff\xd8\xff":
         raise ValueError("not a JPEG of a usable size")
-    return Frame(n=header.n, t=header.t, acted=header.acted, jpeg=jpeg, pointer=header.pointer)
+    return Frame(jpeg=jpeg, **header.model_dump())
 
 
 @router.websocket("/live")
@@ -80,7 +112,7 @@ async def live(socket: WebSocket, providers: ProvidersDep):
     async def complain(text: str) -> None:
         await send({"type": "error", "code": "bad_message", "message": text, "retryable": False})
 
-    session = LiveSession(providers.live_chat, send)
+    session = LiveSession(providers.live_chat, send, checker=Checker(providers.check_chat))
     await send({"type": "hello", "protocol": PROTOCOL_VERSION, "units": list(UNITS)})
     loop = asyncio.create_task(session.run())
     try:
@@ -105,12 +137,20 @@ async def live(socket: WebSocket, providers: ProvidersDep):
                 )
                 continue
             match incoming:
-                case Say(text=text):
-                    session.say(text)
-                case Did(act=act, done=done):
-                    session.did(act, done)
+                case Controls():
+                    session.lists.add(incoming)
+                case Say(text=text, tongue=tongue):
+                    session.say(text, tongue)
+                case Did(act=act, done=done, field=field):
+                    session.did(act, done, field=field)
                 case ActError(act=act, error=error):
                     session.error(act, error)
+                case Told(act=act, text=text):
+                    session.tell(act, text)
+                case Hold(act=act):
+                    session.wait(act)
+                case Resume(act=act, let_go=let_go):
+                    session.go_on(act, let_go=let_go)
                 case Stop():
                     session.stop()
                     await send({"type": "stopped", "n": session.n})

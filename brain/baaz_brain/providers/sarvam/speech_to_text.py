@@ -1,5 +1,7 @@
 # Sarvam speech recognition: batch /speech-to-text and realtime /speech-to-text-realtime/ws.
 # Realtime uses stream_type "fast", linear16 at 16 kHz, and Odia spelled "or-IN" (not "od-IN").
+# With turns "auto" Sarvam hears where speech ends; with "manual" start_turn and end_turn say so,
+# which is what a held key does, and the final text comes about half a second sooner.
 # Sarvam rejects frames over 16,000 bytes; without "session.end" a disconnect is an error.
 
 import base64
@@ -42,18 +44,19 @@ class SarvamSpeechToText:
 
     @asynccontextmanager
     async def listen(
-        self, *, language: str, mode: str, silence_ms: int, keyterms: list[str]
+        self, *, language: str, mode: str, turns: str, silence_ms: int, keyterms: list[str]
     ) -> AsyncIterator["SarvamSpeechSession"]:
         params = {
             "model": self._model,
             "language_code": "or-IN" if language == "od-IN" else language,
             "mode": mode,
             "stream_type": "fast",
-            "endpointing": "vad",
+            "endpointing": "manual" if turns == "manual" else "vad",
             "encoding": "linear16",
             "sample_rate": SAMPLE_RATE,
-            "silence_duration_ms": silence_ms,
         }
+        if turns != "manual":
+            params["silence_duration_ms"] = silence_ms
         if keyterms:
             params["keyterms"] = json.dumps(keyterms, ensure_ascii=False)
         try:
@@ -89,6 +92,12 @@ class SarvamSpeechSession:
         for start in range(0, len(pcm), MAX_FRAME_BYTES):
             frame = base64.b64encode(pcm[start : start + MAX_FRAME_BYTES]).decode()
             await self._send({"event": "audio_input", "audio": frame})
+
+    async def start_turn(self) -> None:
+        await self._send({"event": "speech_start"})
+
+    async def end_turn(self) -> None:
+        await self._send({"event": "speech_end"})
 
     async def finish(self) -> None:
         await self._send({"event": "end"})

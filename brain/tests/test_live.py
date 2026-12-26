@@ -9,6 +9,7 @@ import struct
 import pytest
 
 from baaz_brain.agent import ril
+from baaz_brain.agent.checker import Checker
 from baaz_brain.agent.live import Frame, LiveOptions, LiveSession
 from baaz_brain.api.live import read_frame
 
@@ -32,9 +33,9 @@ class ScriptedChat:
 
 
 class App:
-    def __init__(self, chat: ScriptedChat, **options):
+    def __init__(self, chat: ScriptedChat, checker: Checker | None = None, **options):
         self.sent: list[dict] = []
-        self.session = LiveSession(chat, self.receive, LiveOptions(noop_ms=0, **options))
+        self.session = LiveSession(chat, self.receive, LiveOptions(**{"noop_ms": 0, "quiet_ms": 0, "typed_ms": 0} | options), checker)
         self.frames = 0
         self.clock = 1000.0
 
@@ -178,3 +179,50 @@ def test_read_frame():
         read_frame(struct.pack("<I", len(header)) + header + b"not a picture")
     with pytest.raises(ValueError):
         read_frame(b"\x00")
+
+
+async def test_a_turn_waits_until_the_screen_has_come_to_rest():
+    chat = ScriptedChat(["«click!5,5»", "«done!»"])
+    app = App(chat)
+    session = app.session
+    app.look()
+    app.look = lambda acted=0: None  # from here on the screenshots are the test's own
+    session.say("open it")
+    task = asyncio.create_task(session.run())
+
+    def look(changed: bool, moving: bool) -> None:
+        app.clock += 100
+        session.frame(Frame(app.frames, app.clock, 1, JPEG, changed=changed, moving=moving))
+        app.frames += 1
+
+    while not session.need:
+        await asyncio.sleep(0.002)
+    look(changed=False, moving=False)
+    await asyncio.sleep(0.03)
+    look(changed=True, moving=True)
+    await asyncio.sleep(0.03)
+    assert len(chat.requests) == 1
+    look(changed=True, moving=False)
+    await asyncio.sleep(0.03)
+    assert len(chat.requests) == 2
+    assert "The screen has changed since." in text_of(chat.requests[1][-1])
+    session.close()
+    await task
+
+
+async def test_a_screen_that_never_changes_is_not_waited_for_long():
+    chat = ScriptedChat(["«click!5,5»", "«done!»"])
+    app = App(chat, effect_ms=40)
+    app.look()
+    app.look = lambda acted=0: None  # from here on the screenshots are the test's own
+    app.session.say("open it")
+    task = asyncio.create_task(app.session.run())
+    while not app.session.need:
+        await asyncio.sleep(0.002)
+    for _ in range(12):
+        app.session.frame(Frame(app.frames, app.clock, 1, JPEG, changed=False))
+        app.frames += 1
+        await asyncio.sleep(0.01)
+    assert "Nothing has changed since." in text_of(chat.requests[1][-1])
+    app.session.close()
+    await task

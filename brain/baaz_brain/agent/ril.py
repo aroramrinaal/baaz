@@ -124,7 +124,7 @@ def problem(step):
     if n == "keyup": return no_key()
     if n in ("mousedown", "mouseup"): return None if not a else numbers(2, 2, "X,Y")
     if n == "note": return None if len(a) == 3 and num(a[0]) is not None and num(a[1]) is not None else 'note takes X,Y,"text"'
-    if n in ("type", "answer", "pause", "noop", "done", "fail", "clear"): return None
+    if n in ("type", "answer", "open", "fill", "remind", "event", "agenda", "change", "remove", "menu", "pause", "noop", "done", "fail", "clear"): return None
     return f"there is no event {n}"
 
 
@@ -132,7 +132,7 @@ import re
 
 NOTHING = " Your last answer had no program in « », so nothing was carried out. If you have finished: «done!\"what you did or found\"»."
 OPEN, CLOSE = "「『《〈", "」』》〉"
-EVENTS = ("click", "right", "middle", "double", "triple", "move", "drag", "scroll", "key", "keydown", "keyup", "mousedown", "mouseup", "type", "answer", "pause", "noop", "done", "fail", "point", "note", "mark", "arrow", "clear")
+EVENTS = ("click", "right", "middle", "double", "triple", "move", "drag", "scroll", "key", "keydown", "keyup", "mousedown", "mouseup", "type", "answer", "open", "fill", "remind", "event", "agenda", "change", "remove", "menu", "pause", "noop", "done", "fail", "point", "note", "mark", "arrow", "clear")
 DRAW = ("point", "note", "mark", "arrow", "clear")
 
 
@@ -202,3 +202,15 @@ def program(answer, over, one=False):
         elif inside in ("-", "<") and ch == "\n" or inside == "<" and ch in "<]}`›": out.append("»"); return "".join(out), True
         out.append(ch); k += 1
     return "".join(out) + (('"' if quoted else "") + "»" if over and inside and not first else ""), False
+
+
+def quoted_end(act):
+    """An ending whose words came without quotes would be cut off at the first comma."""
+    m = re.search(r"«\s*(done|fail|answer)!\s*([^\"\s»][^»]*)»\s*$", act)
+    return act[:m.start()] + ending(m[1], re.sub(r"\\u00ab|\\u00bb|[«»]", "", m[2])) if m else act
+
+
+def ending(name, text):
+    import json
+    words = json.dumps(" ".join(text.split()), ensure_ascii=False).replace("«", "\\u00ab").replace("»", "\\u00bb")
+    return f"«{name}!{words}»"

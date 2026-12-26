@@ -8,7 +8,9 @@ from fastapi import Depends, HTTPException, WebSocketException, status
 from fastapi.requests import HTTPConnection
 
 from ..agent.locator import Locator
+from ..agent.picker import ControlPicker
 from ..agent.planner import Planner
+from ..agent.risk import RiskChecker
 from ..config import Settings
 from ..providers.registry import Providers
 
@@ -44,6 +46,16 @@ def _locator(connection: HTTPConnection) -> Locator:
     return connection.app.state.locator
 
 
+def _picker(connection: HTTPConnection) -> ControlPicker:
+    return connection.app.state.picker
+
+
+def _risk(connection: HTTPConnection) -> RiskChecker:
+    return connection.app.state.risk
+
+
 ProvidersDep = Annotated[Providers, Depends(_providers)]
 PlannerDep = Annotated[Planner, Depends(_planner)]
 LocatorDep = Annotated[Locator, Depends(_locator)]
+PickerDep = Annotated[ControlPicker, Depends(_picker)]
+RiskDep = Annotated[RiskChecker, Depends(_risk)]
