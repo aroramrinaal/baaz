@@ -20,6 +20,7 @@ import SwiftUI
     private let cursor = OverlayCursor()
     private let marks = OverlayMarks()
     private let notes = OverlayNotes()
+    private let label = OverlayLabel()
 
     func cover(_ r: CGRect) {
         guard r.width > 1 else { return }
@@ -38,7 +39,7 @@ import SwiftUI
         p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.ignoresMouseEvents = true; p.level = .screenSaver; p.hidesOnDeactivate = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         let v = NSView(); v.layer = host; v.wantsLayer = true; host.addSublayer(root); p.contentView = v; panel = p
-        root.addSublayer(marks.layer); root.addSublayer(cursor.layer)
+        root.addSublayer(marks.layer); root.addSublayer(label.layer); root.addSublayer(cursor.layer)
     }
     private func local(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - area.minX, y: area.maxY - p.y) }
 
@@ -59,10 +60,21 @@ import SwiftUI
         }
     }
 
+    /// Glide to where a local step is about to press, and say so. The cursor sets out from the user's own.
+    func lead(to point: CGPoint, saying text: String) {
+        guard panel != nil, area.contains(point) else { return }
+        if !cursor.isShown, let from = CGEvent(source: nil)?.location, area.contains(from) {
+            go(from)
+            CATransaction.flush()  // or the two moves would become one
+        }
+        cursor.go(local(point), slow: true)
+        label.show(text, beside: local(point), in: root.bounds, scale: scale)
+    }
+
     private func go(_ g: CGPoint, slow: Bool = false) {
         cursor.go(local(g), slow: slow)
     }
 
     func clear() { notes.clear(); marks.fade() }
-    func reset() { cursor.busy = false; clear(); cursor.reset() }
+    func reset() { cursor.busy = false; clear(); label.hide(); cursor.reset() }
 }

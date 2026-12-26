@@ -8,28 +8,38 @@ import SwiftUI
 @MainActor final class Model: ObservableObject {
     enum State: String { case connecting, ready, working, off = "paused", lost = "no brain" }
 
-    @Published var state = State.off { didSet { Overlay.shared.working(state == .working) } }
+    @Published var state = State.off { didSet { Overlay.shared.working(state == .working || local != nil) } }
     @Published var run: Run? { didSet { if run?.outcome != oldValue?.outcome { keepRun() } } }
     @Published var typed = ""
     @Published var timing = ""
     @Published var trouble: Trouble?
     @Published var composing = false
     @Published var hoveringCard = false
+    @Published private(set) var question: Question?
+    /// A request the rules are carrying out; see Model+Local.
+    @Published var local: Task<Void, Never>? { didSet { Overlay.shared.working(state == .working || local != nil) } }
+    var localTurn = 0
 
-    var busy: Bool { state == .working || (state == .connecting && pending != nil) }
+    var busy: Bool { local != nil || isLive }
+    /// The model is at work on a request, or will be as soon as it is connected.
+    private var isLive: Bool { state == .working || (state == .connecting && pending != nil) }
     var expanded: Bool { composing || !typed.isEmpty || run != nil || trouble != nil }
-    private(set) var pending: String?
+    var pending: String?
 
     private let sight = Sight()
-    private var hands: Hands!
+    let asking = Asking()
+    private(set) var hands: Hands!
     private var session: Session?
     private var stopKey: StopKey?
     private var epoch = 0
     private var dismissing: DispatchWorkItem?
 
+    init() { asking.onChange = { [weak self] in self?.question = $0 } }
+
     func start() {
         let eyes = sight.eyes
-        hands = Hands(area: { [eyes] in eyes.area })
+        // Local steps need no capture, so there may be no captured area yet.
+        hands = Hands(area: { [eyes] in eyes.area.width > 1 ? eyes.area : CGDisplayBounds(CGMainDisplayID()) })
         hands.keepPointer = true
         Overlay.shared.glide = 0.12
         let hands = hands!
@@ -38,6 +48,8 @@ import SwiftUI
         hands.show = { name, points, text in MainActor.assumeIsolated { Overlay.shared.act(name, points, text) } }
 
         listenForStop()
+        AppShelf.shared.refresh()
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in Reach.shared.restNow() }
         sight.onBlind = { [weak self] in self?.seeAgain() }
         sight.start()
     }
@@ -51,19 +63,51 @@ import SwiftUI
     func send() {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        let reading = RuleReader(apps: AppShelf.shared.index).read(text)
+        if reading?.isStop == true {
+            typed = ""
+            Panel.giveBackKeys()
+            stop()
+            return
+        }
+        if question != nil, Question.read(text) != .none {
+            typed = ""
+            Panel.giveBackKeys()
+            asking.answer(Question.read(text))
+            return
+        }
         guard Permission.control.isGranted else { trouble = .permission(.control); return }
         listenForStop()
         typed = ""
         trouble = nil
         Panel.giveBackKeys()
+        if let reading, !isLive { begin(reading) } else {
+            endLocal()
+            goLive(text)
+        }
+    }
+
+    /// The model looks at the screen and works on `text`.
+    func goLive(_ text: String) {
         if session != nil, state == .ready || state == .working { say(text) } else {
             pending = text
-            run = Run(text)
+            if run?.isLive != true || run?.sent != text { run = Run(text) }
             if state == .off { toggle() }
         }
     }
 
+    func answer(_ answer: Question.Answer) {
+        Panel.giveBackKeys()
+        asking.answer(answer)
+    }
+
     func stop() {
+        if local != nil {
+            endLocal()
+            run?.end(.stopped)
+            Overlay.shared.reset()
+            return
+        }
         guard state != .off else { return }
         pending = nil
         if let session { session.stop(); state = .ready }
@@ -77,7 +121,11 @@ import SwiftUI
         trouble = nil
     }
 
-    func pause() { if state != .off { toggle() } }
+    func pause() {
+        if local != nil { stop() }
+        Reach.shared.rest()
+        if state != .off { toggle() }
+    }
 
     func toggle() {
         epoch += 1
@@ -119,7 +167,7 @@ import SwiftUI
         state = .off
         if let text = pending, typed.isEmpty { typed = text }
         pending = nil
-        run = nil
+        if local == nil { run = nil }
         trouble = why
     }
 
@@ -158,21 +206,21 @@ import SwiftUI
             guard let s, self.session === s else { return }
             self.session = nil
             self.state = .lost
-            self.run?.end(.failed, "Lost the connection to the brain. Ask again in a moment.")
+            if self.local == nil { self.run?.end(.failed, "Lost the connection to the brain. Ask again in a moment.") }
             self.retry()
         } }
         s.onAction = { [weak s] number, text, final in Task { @MainActor in
-            guard let s, self.session === s, self.state != .off, self.run?.isLive == true else { return }
+            guard let s, self.session === s, self.state != .off, self.local == nil, self.run?.isLive == true else { return }
             if let move = Narrator.move(text, number: number, in: FrontApp.shared.name) { self.run?.add(move) }
             guard final else { return }
             if let end = Model.ending(text) { self.finish(end.failed ? .failed : .done, end.text) } else { self.state = .working }
         } }
         s.onTurn = { [weak s] turn in Task { @MainActor in
-            guard let s, self.session === s, let ms = turn["model_ms"] as? Int else { return }
+            guard let s, self.session === s, self.local == nil, let ms = turn["model_ms"] as? Int else { return }
             self.timing = "\(ms) ms"
         } }
         s.onError = { [weak s] message in Task { @MainActor in
-            guard let s, self.session === s else { return }
+            guard let s, self.session === s, self.local == nil else { return }
             self.finish(.failed, message)
         } }
         s.start()
@@ -195,7 +243,7 @@ import SwiftUI
     }
 
     private func say(_ text: String) {
-        if run?.isLive != true || run?.request != text { run = Run(text) }
+        if run?.isLive != true || run?.sent != text { run = Run(text) }
         session?.say(text)
         if session != nil { state = .working }
     }

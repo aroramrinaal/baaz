@@ -7,6 +7,8 @@ struct Run: Equatable {
     enum Outcome { case done, failed, stopped }
 
     let request: String
+    /// What the model was asked. Less than the request, when the rules did the first part of it.
+    var sent: String
     let began: Date
     private(set) var ended: Date?
     private(set) var moves: [Move] = []
@@ -15,6 +17,7 @@ struct Run: Equatable {
 
     init(_ request: String, at date: Date = .now) {
         self.request = request
+        sent = request
         began = date
     }
 

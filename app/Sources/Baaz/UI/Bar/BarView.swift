@@ -65,7 +65,9 @@ struct BarView: View {
     }
 
     private var status: String {
-        if model.state == .connecting { return "Waking up…" }
+        if let question = model.question { return question.text }
+        if model.local != nil, model.run?.moves.isEmpty != false { return "On it…" }
+        if model.local == nil, model.state == .connecting { return "Waking up…" }
         guard let last = model.run?.moves.last else { return "Looking at the screen…" }
         return last.place.isEmpty ? last.label : "\(last.label) in \(last.place)"
     }

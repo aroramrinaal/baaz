@@ -1,0 +1,44 @@
+// Requests the rules can carry out themselves, and their end. A turn number tells a request from the
+// ones before it, so that whatever an older one still reports is thrown away.
+
+import AppKit
+
+extension Model {
+    func begin(_ reading: Reading) {
+        endLocal()
+        localTurn += 1
+        let mine = localTurn
+        timing = ""
+        pending = nil  // a request that still waits for the brain gives way to this one
+        run = Run(reading.request)
+        // The cursor is drawn on this; nothing is captured.
+        Overlay.shared.cover(hands.area())
+        let work = LocalRun(reading, hands: hands, ask: { [asking] in await asking.ask($0) }, show: { [weak self] move in
+            guard let self, mine == self.localTurn else { return }
+            self.run?.add(move)
+        })
+        local = Task { [weak self] in
+            let end = await work.carryOut()
+            guard let self, mine == self.localTurn, !Task.isCancelled else { return }
+            self.local = nil
+            switch end {
+            case .done(let reply): self.run?.end(.done, reply)
+            case .failed(let reply): self.run?.end(.failed, reply)
+            case .declined(let reply): self.run?.end(.stopped, reply)
+            case .handOver(let rest):
+                self.run?.sent = rest
+                self.goLive(rest)
+            }
+        }
+    }
+
+    /// Drops the local request, a question it may have open, and the keys it may still hold.
+    func endLocal() {
+        guard local != nil else { return }
+        localTurn += 1
+        local?.cancel()
+        local = nil
+        asking.answer(.no)
+        hands.drop()
+    }
+}

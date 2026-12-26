@@ -5,7 +5,16 @@
 import Foundation
 
 final class Brain {
-    struct Endpoint { let url: URL; let token: String }
+    struct Endpoint {
+        let url: URL; let token: String
+
+        /// The plain HTTP address of another part of the brain, next to the live one.
+        func address(of name: String) -> URL? {
+            var parts = URLComponents(url: url.deletingLastPathComponent().appending(path: name), resolvingAgainstBaseURL: false)
+            parts?.scheme = url.scheme == "wss" ? "https" : "http"
+            return parts?.url
+        }
+    }
 
     struct Problem: Error, CustomStringConvertible { let description: String }
 
@@ -13,6 +22,8 @@ final class Brain {
     private var process: Process?
     private var endpoint: Endpoint?
     private var input: Pipe?
+    private let lock = NSLock()
+    private var launching: Task<Endpoint, Error>?
 
     func find() async throws -> Endpoint {
         if let given = Arguments.value("brain") {
@@ -21,8 +32,26 @@ final class Brain {
             }
             return Endpoint(url: base.appending(path: "v1/live"), token: token)
         }
-        if let endpoint, process?.isRunning == true { return endpoint }
-        return try await launch()
+        return try await started().value
+    }
+
+    /// Whoever asks while the brain is starting waits for that same start.
+    private func started() -> Task<Endpoint, Error> {
+        lock.lock(); defer { lock.unlock() }
+        if let launching { return launching }
+        let running = process?.isRunning == true ? endpoint : nil
+        let task = Task {
+            defer { hasStarted() }
+            if let running { return running }
+            return try await launch()
+        }
+        launching = task
+        return task
+    }
+
+    private func hasStarted() {
+        lock.lock(); defer { lock.unlock() }
+        launching = nil
     }
 
     func stop() {

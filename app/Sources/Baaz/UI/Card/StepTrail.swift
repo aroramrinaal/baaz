@@ -5,6 +5,7 @@ import SwiftUI
 
 struct StepTrail: View {
     let run: Run
+    var asking = false
     private static let most = 4
 
     var body: some View {
@@ -14,7 +15,7 @@ struct StepTrail: View {
                 StepNode(kind: .move(move), first: place == 0, last: false)
                     .transition(.opacity.combined(with: .scale(scale: 0.8)))
             }
-            StepNode(kind: .head(run.outcome), first: moves.isEmpty, last: true)
+            StepNode(kind: asking ? .ask : .head(run.outcome), first: moves.isEmpty, last: true)
         }
         .animation(.settle, value: run.moves)
         .animation(.settle, value: run.outcome)

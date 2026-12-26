@@ -3,7 +3,7 @@
 import SwiftUI
 
 struct StepNode: View {
-    enum Kind { case move(Move), head(Run.Outcome?) }
+    enum Kind { case move(Move), head(Run.Outcome?), ask }
     let kind: Kind
     let first: Bool, last: Bool
     private let size: CGFloat = 24
@@ -34,6 +34,7 @@ struct StepNode: View {
         switch kind {
         case .move(let move): disc(move.symbol)
         case .head(nil): TurningPetal()
+        case .ask: disc("questionmark")
         case .head(.done): disc("checkmark", filled: Palette.ink)
         case .head(.stopped): disc("stop.fill")
         case .head(.failed): disc("exclamationmark", filled: Palette.alarm)
@@ -63,6 +64,7 @@ struct StepNode: View {
         switch kind {
         case .move(let move): move.count > 1 ? "\(move.label) ×\(move.count)" : move.label
         case .head(nil): "Looking"
+        case .ask: "Asking"
         case .head(.done): "Done"
         case .head(.stopped): "Stopped"
         case .head(.failed): "Not done"

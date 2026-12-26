@@ -18,6 +18,7 @@ struct RootView: View {
         .animation(.unfold, value: model.expanded)
         .animation(.rise, value: model.run?.began)
         .animation(.unfold, value: model.run?.outcome)
+        .animation(.unfold, value: model.question)
         .animation(.rise, value: model.trouble)
         .animation(.settle, value: model.busy)
         .animation(.settle, value: model.composing)

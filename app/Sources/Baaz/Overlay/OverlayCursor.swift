@@ -9,6 +9,7 @@ import QuartzCore
     var glide = 0.15
     var busy = false
     private var shown = false
+    var isShown: Bool { shown }
     private var idle: DispatchWorkItem?
 
     init() {

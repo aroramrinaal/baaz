@@ -51,11 +51,11 @@ enum Narrator {
         "backspace": "⌫", "delete": "⌦", "left": "←", "right": "→", "up": "↑", "down": "↓",
     ]
 
-    private static func keys(_ names: [String]) -> String {
+    static func keys(_ names: [String]) -> String {
         names.map { signs[$0.lowercased()] ?? ($0.count == 1 ? $0.uppercased() : $0.capitalized) }.joined(separator: " ")
     }
 
-    private static func short(_ text: String) -> String {
+    static func short(_ text: String) -> String {
         let line = text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
         return line.count > 22 ? line.prefix(21) + "…" : line
     }

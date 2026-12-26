@@ -9,7 +9,8 @@ struct TaskCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             header
-            StepTrail(run: run)
+            StepTrail(run: run, asking: model.question != nil)
+            if run.isLive, let question = model.question { QuestionView(question: question) { model.answer($0) } }
             if !run.reply.isEmpty { ReplyView(text: run.reply, failed: run.outcome == .failed) }
             TaskFooter(model: model, run: run)
         }

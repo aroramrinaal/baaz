@@ -1,0 +1,291 @@
+# What the rules make of a sentence: app/.build/release/Baaz rules --check app/Checks/sentences.txt
+# "model" means they leave it to the model. The apps are those in Commands/SampleApps.swift.
+
+# Open and switch
+open Safari => open Safari
+Open Safari, please. => open Safari
+Can you open Safari? => open Safari
+Safari kholo => open Safari
+Safari khol do => open Safari
+safari khol dijiye => open Safari
+Safari zara kholo => open Safari
+Safari kholo na => open Safari
+kya tum Safari khol sakte ho? => open Safari
+Safari khol doge? => open Safari
+Chrome open karo => open Google Chrome
+open karo Chrome => open Google Chrome
+kholo Safari => open Safari
+launch VS Code => open Visual Studio Code
+Notes app kholo => open Notes
+switch to Chrome => open Google Chrome
+Chrome par jao => open Google Chrome
+Safari pe switch karo => open Safari
+Safari chalu karo => open Safari
+सफ़ारी खोलो => open Safari
+सफारी खोलो => open Safari
+क्रोम खोल दो => open Google Chrome
+व्हाट्सऐप खोलिए => open WhatsApp
+नोट्स खोलें => open Notes
+ज़रा सफ़ारी खोलो => open Safari
+Safari खोलो => open Safari
+word kholo => open Microsoft Word
+photoshop open karo => open Adobe Photoshop 2026
+system settings kholo => open System Settings
+open App Store => open App Store
+open Safari.app => open Safari
+Safari aur Notes kholo => open Safari; open Notes
+open "Safari" => open Safari
+
+# Quit
+quit Safari => quit Safari
+Safari band karo => quit Safari
+Safari band kar do => quit Safari
+सफ़ारी बंद करो => quit Safari
+close Notes => quit Notes
+quit => quit the app in front
+yeh app band karo => quit the app in front
+press cmd+q => quit the app in front
+
+# Scroll
+scroll down => scroll down some
+scroll => scroll down some
+neeche scroll karo => scroll down some
+niche jao => scroll down some
+thoda neeche karo => scroll down little
+thoda aur neeche => scroll down little
+scroll down a little bit => scroll down little
+zara neeche scroll karo => scroll down some
+scroll up a lot => scroll up lot
+bahut upar jao => scroll up lot
+ऊपर करो => scroll up some
+थोड़ा नीचे स्क्रॉल करो => scroll down little
+ज़्यादा नीचे जाओ => scroll down lot
+aur neeche => scroll down some
+scroll to the top => scroll to top
+sabse upar jao => scroll to top
+page ke end tak jao => scroll to bottom
+सबसे नीचे जाओ => scroll to bottom
+
+# Browser and window
+go back => back
+back jao => back
+peeche jao => back
+wapas jao => back
+पीछे जाओ => back
+go forward => forward
+aage jao => forward
+reload => reload
+page refresh karo => reload
+पेज रीलोड करो => reload
+new tab => newTab
+new tab kholo => newTab
+naya tab khol do => newTab
+ek naya tab kholo => newTab
+नया टैब खोलो => newTab
+close this tab => closeTab
+tab band karo => closeTab
+टैब बंद कर दो => closeTab
+next tab => nextTab
+agla tab => nextTab
+agle tab par jao => nextTab
+pichla tab => previousTab
+पिछले टैब पर जाओ => previousTab
+open a new window => newWindow
+nayi window kholo => newWindow
+close the window => closeWindow
+window band karo => closeWindow
+विंडो बंद करो => closeWindow
+minimise => minimise
+window minimize kar do => minimise
+
+# Editing
+undo => undo
+undo karo => undo
+redo => redo
+copy this => copy
+isko copy karo => copy
+copy kar lo => copy
+पेस्ट करो => paste
+paste here => paste
+cut karo => cut
+select all => selectAll
+sab select karo => selectAll
+sab kuch select kar do => selectAll
+सब सेलेक्ट करो => selectAll
+save karo => save
+सेव करो => save
+find => find
+find price on this page => find “price”
+page mein "total due" dhoondho => find “total due”
+zoom in => zoomIn
+zoom out karo => zoomOut
+ज़ूम इन करो => zoomIn
+
+# Keys
+press enter => key return
+enter dabao => key return
+एंटर दबाओ => key return
+press cmd+shift+t => key cmd+shift+t
+control C dabao => key ctrl+c
+⌘S dabao => key cmd+s
+press the down arrow => key down
+press the delete key => key backspace
+esc dabao => key escape
+press f5 => key f5
+
+# Typing
+type hello => type “hello”
+type Hello there, how are you? => type “Hello there, how are you?”
+please type hello => type “hello”
+type salt and pepper => type “salt and pepper”
+hello type karo => type “hello”
+namak aur mirch type karo => type “namak aur mirch”
+नमस्ते दुनिया टाइप करो => type “नमस्ते दुनिया”
+"kal milte hain" likho => type “kal milte hain”
+type "open Safari and quit" => type “open Safari and quit”
+type "a and b" and press enter => type “a and b”; key return
+
+# Web
+open youtube.com => visit https://youtube.com
+youtube.com kholo => visit https://youtube.com
+go to https://example.com/a?b=c => visit https://example.com/a?b=c
+example.com in Chrome kholo => visit https://example.com in Google Chrome
+Chrome mein example.com kholo => visit https://example.com in Google Chrome
+youtube dot com kholo => visit https://youtube.com
+
+# Buttons
+Send button dabao => press “Send” (button)
+Send dabao => press “Send”
+Click Sign in => press “Sign in”
+click on "Sign in" => press “Sign in”
+Send par click karo => press “Send”
+Send wala button dabao => press “Send” (button)
+डाउनलोड पर क्लिक करो => press “डाउनलोड”
+सेंड बटन दबाओ => press “सेंड” (button)
+press Save => press “Save”
+press delete => press “delete”
+click the Downloads tab => press “Downloads” (tab)
+OK dabao => press “OK”
+click Terms and Conditions => press “Terms and Conditions” only if named exactly so
+Send mat dabao => press “Send mat” only if named exactly so
+sab checkbox par click karo => press “sab” (checkbox) only if named exactly so
+
+# Stop
+stop => stop
+Stop! => stop
+ruko => stop
+ruk jao => stop
+bas karo => stop
+रुको => stop
+रुक जाओ => stop
+
+# Several commands
+Safari kholo aur naya tab kholo => open Safari; newTab
+open Safari and scroll down => open Safari; scroll down some
+Safari kholo, naya tab kholo phir neeche jao => open Safari; newTab; scroll down some
+सफ़ारी खोलो और नया टैब खोलो => open Safari; newTab
+Notes kholo aur hello type karo => open Notes; type “hello”
+hello type karo aur enter dabao => type “hello”; key return
+open Notes and type salt and pepper => open Notes; type “salt and pepper”
+select all and then copy => selectAll; copy
+copy karo uske baad Notes kholo => copy; open Notes
+
+# Not for the rules
+Safari kholo aur Delhi ka mausam batao => model
+don't open Safari => model
+Safari mat kholo => model
+Safari ko mat kholna => model
+सफ़ारी मत खोलो => model
+सफ़ारी नहीं खोलना => model
+Safari na kholo => model
+how do I close a tab => model
+tab kaise band karu => model
+tab kaise band karte hain? => model
+is Safari open? => model
+Safari khula hai kya => model
+kya Safari kholo => model
+new tab? => model
+do tab kholo => model
+close all tabs => model
+sab tab band karo => model
+tab mat band karo => model
+scroll mat karo => model
+scroll down 5 times => model
+paint kholo => model
+settings kholo => model
+go to settings => model
+go to messages => model
+music chalao => model
+Spotify kholo => model
+mausam batao => model
+open the report => model
+open report.pdf => model
+write a poem => model
+kavita likho => model
+Ravi ko email likho => model
+type my address => model
+type hello in the search box => model
+search box mein hello type karo => model
+mat type karo => model
+kuch mat type karo => model
+type hello and press enter => model
+type yes and undo => model
+undo aur redo type karo => model
+Safari kholo aur stop => model
+find a hotel in Goa => model
+click => model
+yahan click karo => model
+Send par right click karo => model
+forward karo => model
+wapas karo => model
+last tab => model
+what is on my screen? => model
+baaz => model
+
+# Harder ones
+click Save and close the tab => press “Save”; closeTab
+click Send and tell me the time => press “Send and tell me the time” only if named exactly so
+Safari kholo Send dabao => press “Safari kholo Send” only if named exactly so
+don't click Send => model
+Send par click mat karo => model
+never open Safari => model
+agar tab khula hai to band karo => model
+if Safari is open close it => model
+open Safari in a new window => model
+type password => model
+password type karo => model
+mummy ko hello type karo => model
+मम्मी को नमस्ते टाइप करो => model
+"hello" ko type karo => type “hello”
+paste karo aur enter dabao => paste; key return
+Safari kholo और नीचे स्क्रॉल करो => open Safari; scroll down some
+"Safari kholo" type karo => type “Safari kholo”
+Notes kholo aur "hello aur bye" type karo => open Notes; type “hello aur bye”
+open https://user:pw@example.com => model
+open exаmple.com => model
+delete button dabao => press “delete” (button)
+delete everything => model
+send an email to Ravi => model
+band karo => model
+close => model
+karo => model
+do => model
+click the first link => press “first” (link)
+press a => key a
+press 7 => key 7
+press option => model
+tab dabao => key tab
+Safari se Chrome par switch karo => model
+Safari kholo ya Chrome kholo => model
+go down => scroll down some
+go up a little => scroll up little
+scroll up and down => scroll up some; scroll down some
+upar neeche karo => model
+copy paste karo => model
+undo it please => undo
+could you please reload the page => reload
+Please Click "Don't Save" => press “Don't Save”
+Baaz, Safari kholo! => open Safari
+SAFARI KHOLO => open Safari
+safari   kholo => open Safari
+chalo Safari kholo => model
