@@ -78,7 +78,7 @@ extension Reach {
         if let spotlight = PlaceReader.openSpotlight() { return spotlight }
         let front = NSWorkspace.shared.frontmostApplication
         let focused = AXRead.element(AXRead.value(AXUIElementCreateSystemWide(), "AXFocusedUIElement")).map(AXRead.pid)
-        if let focused, focused != getpid(), focused != front?.processIdentifier, let app = NSRunningApplication(processIdentifier: focused) { return app }
+        if let focused, focused != getpid(), focused != front?.processIdentifier, let app = NSRunningApplication(processIdentifier: focused), !SystemQuestions.owns(app) { return app }
         return front?.processIdentifier == getpid() ? nil : front
     }
 

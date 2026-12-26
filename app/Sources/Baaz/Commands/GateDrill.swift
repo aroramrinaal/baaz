@@ -10,6 +10,7 @@ enum GateDrill {
     private static let chat = Place(pid: 1, app: "com.google.Chrome", appName: "Chrome", window: "WhatsApp", sites: ["web.whatsapp.com"], spot: Spot(sort: .control, role: "AXTextArea", label: "Type a message", inPage: true, identity: 3))
     private static let note = Place(pid: 1, app: "com.apple.Notes", appName: "Notes", window: "Note", spot: Spot(sort: .control, role: "AXTextArea", identity: 4))
     private static let shell = Place(pid: 1, app: "com.apple.Terminal", appName: "Terminal", window: "zsh", spot: Spot(sort: .control, role: "AXTextArea", identity: 9))
+    private static let permission = Place(pid: 9, app: "com.apple.UserNotificationCenter", appName: "UserNotificationCenter", spot: Spot(sort: .control, role: "AXButton", label: "Allow", identity: 9))
     private static let trash = Place(pid: 2, app: "com.apple.dock", appName: "Dock", spot: Spot(sort: .control, role: "AXDockItem", label: "Trash", identity: 5))
     private static let file = Place(pid: 1, app: "com.apple.finder", appName: "Finder", spot: Spot(sort: .control, role: "AXRow", label: "report.pdf", identity: 6))
     private static let item = Place(pid: 1, app: "com.apple.finder", appName: "Finder", window: "Downloads", spot: Spot(sort: .control, role: "AXMenuItem", label: "Move to Trash", identity: 7))
@@ -43,6 +44,7 @@ enum GateDrill {
                    ["hold", "ask", "resume free", "skipped", "hold", "click 5,5", "resume", "hold", "ask", "click 5,5", "resume free"])
         await tell("moving, scrolling, waiting and drawing go straight through", .init(at: send), ["«move!5,5»", "«scroll!-3»", "«noop!»", "«mark!1,1,2,2»", "«right!5,5»"], ["move 5,5", "scroll -3", "noop ", "mark 1,1,2,2", "right 5,5"])
 
+        await tell("a permission of macOS is never given, nor is the user asked", .init(at: permission, risky: false), ["«click!5,5»"], ["hold", "resume", "skipped"])
         await tell("double click", .init(at: send, answer: .no), ["«double!5,5»"], ["hold", "ask", "refused no"])
         await tell("mouse down on Send asks", .init(at: send, answer: .no), ["«mousedown!5,5»"], ["hold", "ask", "refused no"])
         await tell("down and up on one spot is one question", .init(at: send), ["«mousedown!5,5»", "«mouseup!»"], ["hold", "ask", "mousedown 5,5", "resume free", "hold", "mouseup ", "resume"])

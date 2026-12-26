@@ -132,6 +132,10 @@ final class Gate: @unchecked Sendable {
 
     /// Whether a deed may be done at a place. `look` reads the place again after a yes.
     func clear(_ deed: Deed, at place: Place, point: CGPoint? = nil, sendsLines: Bool = false, look: () async -> Place) async -> Way {
+        if SystemQuestions.owns(place) {
+            Diary.note("   gate never: a question of macOS")
+            return .blocked(.skipped(SystemQuestions.words))
+        }
         let verdict = GateRules.judge(deed, at: place)
         Diary.note("   gate \(verdict): \(place.appName) \(place.spot.sort) \(place.spot.role) “\(Secrets.masked(place.spot.label))” \(place.sites.first ?? "")")
         if verdict != .pass, !(isShared && deed.isReturn), !GateRules.isGrave(deed, at: place), ordered.covers(deed, at: place, typed: written) {

@@ -57,7 +57,7 @@ extension Session {
     private func rename(_ given: [String], act: Int, on list: Listing?, through gate: Gate, ticket: Int, _ end: (Gate.Outcome, String?) -> Void) async {
         guard let number = Numbers.read(given[0]), let list, let file = list.control(number), Renaming.isFile(file, in: list.pid) else { return end(.skipped("rename takes the number of a file in Finder or on the desktop"), nil) }
         guard file.value != DesktopReader.covered else { return end(.skipped("a window lies over that file; hide! the app it belongs to first"), nil) }
-        let old = file.label, (text, isWhole) = Renaming.typed(given[1], for: old)
+        let old = file.title, (text, isWhole) = Renaming.typed(given[1], for: old)
         guard let click = await placed(.event("click", [given[0]], []), on: list) else { return end(.skipped("that file is not there any more"), nil) }
         // Escape first: a name that is still open would take the click for itself.
         for step in [.event("key", ["escape"], []), click] as [Step] {

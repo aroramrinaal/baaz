@@ -10,6 +10,7 @@ extension Gate {
         let chords = Chord.all(in: names, held: held.union(holding.compactMap(Chord.modifier)))
         // What one key does may change where the next one lands, so only harmless ones may come together.
         if chords.count > 1, chords.contains(where: { GateRules.alone($0) != .pass }) { return .skipped("press one key at a time, with its modifiers") }
+        if SystemQuestions.isShowing, SystemQuestions.owns(await senses.focus()) { return .skipped(SystemQuestions.words) }
         var wasAsked = false
         if let chord = chords.first, GateRules.alone(chord) != .pass {
             let place = await senses.focus()

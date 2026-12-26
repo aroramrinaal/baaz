@@ -39,7 +39,7 @@ enum Renaming {
             let names = await Reach.shared.ask { () -> [String] in
                 if place == DesktopReader.layer { return DesktopReader.read().map(\.label) }
                 guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else { return [] }
-                return ControlWalk.scene(of: finder.processIdentifier, detailed: true)?.controls.flatMap { [$0.label, $0.value] } ?? []
+                return ControlWalk.scene(of: finder.processIdentifier, detailed: true)?.controls.map(\.title) ?? []
             }
             if names.contains(where: { Spelling.key($0) == key || Spelling.key(($0 as NSString).deletingPathExtension) == key }) { return true }
             try? await Task.sleep(for: .milliseconds(100))

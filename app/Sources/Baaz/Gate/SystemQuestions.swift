@@ -1,0 +1,23 @@
+// Windows of macOS that ask the user for a permission or a password. They are about what apps may do on this
+// Mac, Baaz among them, so nobody but the user answers them, whatever the model wants or the user has said.
+
+import AppKit
+
+enum SystemQuestions {
+    static let words = "that is a question of macOS about permissions or a password, and only the user may answer it; go on without it, or end with fail! and say that it is waiting"
+
+    static func owns(_ place: Place) -> Bool { apps.contains(place.app.lowercased()) }
+
+    static func owns(_ app: NSRunningApplication) -> Bool { apps.contains(app.bundleIdentifier?.lowercased() ?? "") }
+
+    /// Whether one is on the screen, so that also a key as harmless as Esc has to look where it would go.
+    static var isShowing: Bool {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return Set(all.compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }).contains { NSRunningApplication(processIdentifier: $0).map(owns) ?? false }
+    }
+
+    private static let apps: Set<String> = [
+        "com.apple.usernotificationcenter", "com.apple.securityagent", "com.apple.universalaccessauthwarn", "com.apple.coreservices.uiagent",
+        "com.apple.localauthentication.uiagent", "com.apple.authkituiservice", "com.apple.accessibility.universalaccessauthwarn", "com.apple.screencaptureui.tcc",
+    ]
+}

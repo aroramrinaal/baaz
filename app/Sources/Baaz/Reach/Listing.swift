@@ -35,7 +35,7 @@ struct Listing: Sendable {
         let all = around.dock.menu + top + body + bar
         // The Dock may be hidden, and then its icons lie below the screen.
         numbered = all.prefix(Self.most) + around.dock.items.filter { screen.contains($0.center) } + around.desktop.filter { screen.contains($0.center) }.prefix(Self.mostFiles)
-        self.away = Array(away.filter { !$0.label.isEmpty || !$0.hint.isEmpty }.prefix(Self.mostAway))
+        self.away = Array(away.filter { !$0.title.isEmpty }.prefix(Self.mostAway))
         isCut = scene.isCut || all.count > Self.most
     }
 
@@ -45,8 +45,7 @@ struct Listing: Sendable {
 
     func name(_ number: Int) -> String? {
         guard let control = control(number) else { return nil }
-        let name = control.label.isEmpty ? control.hint : control.label
-        return name.isEmpty ? nil : name
+        return control.title.isEmpty ? nil : control.title
     }
 
     /// `place` turns a point on the screen into the units of the model.
@@ -62,7 +61,7 @@ struct Listing: Sendable {
     }
 
     private static func item(_ control: Control, _ number: Int) -> [String: Any] {
-        var item: [String: Any] = ["n": number, "kind": control.kind, "name": control.label.isEmpty ? control.hint : control.label]
+        var item: [String: Any] = ["n": number, "kind": control.kind, "name": control.title]
         if !control.value.isEmpty, control.value != control.label { item["value"] = control.value }
         if !control.state.isEmpty { item["on"] = control.state != "0" }
         if !control.layer.isEmpty { item["layer"] = control.layer }

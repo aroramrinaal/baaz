@@ -17,6 +17,10 @@ struct Control {
     var value = "", layer = "", away = "", clip = CGRect.infinite
     /// What else it could be called, when it has no name.
     var hint = ""
+    /// What it is for, when its own name does not say so, and that it is a file rather than a button.
+    var called = "", isFile = false
+    /// How the model and the user hear of it.
+    var title: String { [called, label, hint].first { !$0.isEmpty } ?? "" }
     /// The app it belongs to, when that is not the one in front.
     var owner: pid_t?
 
@@ -32,7 +36,7 @@ struct Control {
     static let toggles: Set<String> = ["AXCheckBox", "AXRadioButton", "AXSwitch"]
 
     /// The role in a word, for matching "… link" and for the brain.
-    var kind: String { Self.kind(role: role, isSecure: isSecure) }
+    var kind: String { isFile ? "file" : Self.kind(role: role, isSecure: isSecure) }
 
     static func kind(role: String, isSecure: Bool) -> String {
         switch role {

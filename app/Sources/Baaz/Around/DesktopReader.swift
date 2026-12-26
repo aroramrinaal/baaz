@@ -18,7 +18,7 @@ enum DesktopReader {
                     let values = AXRead.values(item, ["AXRole", "AXTitle", "AXDescription", "AXPosition", "AXSize"])
                     guard let role = AXRead.text(values["AXRole"]), role == "AXImage", let frame = AXRead.frame(values), let label = AXRead.text(values["AXTitle"]) else { continue }
                     var control = Control(element: item, role: role, label: ControlWalk.short(label), frame: frame)
-                    (control.layer, control.owner) = (layer, pid)
+                    (control.layer, control.owner, control.isFile) = (layer, pid, true)
                     if windows.contains(where: { $0.contains(control.center) }) { control.value = covered }
                     all.append(control)
                 }

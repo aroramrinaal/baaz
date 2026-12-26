@@ -129,13 +129,22 @@ struct ControlWalk {
         // Without a name the model still has the picture, and the place.
         guard let label = named ?? (detailed && !Self.maybe.contains(role) && !["AXRow", "AXCell"].contains(role) ? "" : nil) else { return }
         // Asking what can be done costs another trip, so only for what has a name of its own.
-        if !secure, Self.maybe.contains(role), !AXRead.actions(element).contains("AXPress") { return }
+        var isFile = false
+        if !secure, Self.maybe.contains(role) {
+            let actions = AXRead.actions(element)
+            isFile = detailed && actions.contains("AXOpen")
+            if !isFile, !actions.contains("AXPress") { return }
+        }
         var control = Control(element: element, role: secure ? "AXSecureTextField" : subrole == "AXTabButton" ? "AXTabButton" : role, label: label, frame: frame, isSecure: secure)
         if Control.toggles.contains(role), let on = AXRead.value(element, "AXValue") as? NSNumber { control.state = on.stringValue }
+        control.isFile = isFile
         if detailed {
+            control.called = subrole.flatMap { Self.windowButtons[$0] } ?? ""
             (control.layer, control.away, control.clip) = (layer, away, clip)
             if label.isEmpty { control.hint = AXRead.text(AXRead.value(element, "AXIdentifier")).map(Self.short) ?? "" }
             if !secure, Self.holding.contains(role) { control.value = Self.held(AXRead.value(element, "AXValue")) }
+            // Finder's lists hold each file's name in a field of its own.
+            if role == "AXTextField", !control.value.isEmpty, AXRead.actions(element).contains("AXOpen") { (control.called, control.value, control.isFile) = (control.value, "", true) }
         }
         scene.controls.append(control)
     }
@@ -159,6 +168,8 @@ struct ControlWalk {
         scene.controls.append(Control(element: item, role: "AXMenuBarItem", label: Self.short(title), frame: frame))
     }
 
+    /// They have no names, and a model that does not know what they are clicks windows away.
+    private static let windowButtons = ["AXCloseButton": "close this window", "AXMinimizeButton": "minimize this window", "AXFullScreenButton": "full screen", "AXZoomButton": "zoom this window"]
     private static let holding = Control.fields.union(["AXPopUpButton", "AXSlider", "AXIncrementor", "AXDateTimeArea", "AXTimeField", "AXDateField"])
 
     private static func held(_ value: CFTypeRef?) -> String {
