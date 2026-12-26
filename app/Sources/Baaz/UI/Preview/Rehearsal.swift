@@ -1,6 +1,7 @@
 // `Baaz preview`: the real interface with a made-up task. No capture, no clicks, no brain.
-// --state orb|menu|field|working|asking|done|failed|trouble|welcome holds one, and so do the voice states in
-// RehearsedVoice; without it the whole task plays. --picture FILE saves Baaz's own window and quits.
+// --state orb|menu|field|working|asking|done|failed|trouble|welcome|tour holds one, and so do the voice states in
+// RehearsedVoice; without it the whole task plays. --picture FILE saves Baaz's own window and quits, --after SECONDS
+// says when. The tour starts on --page N, and --beat N holds its scene on one moment.
 
 import AppKit
 
@@ -31,9 +32,10 @@ import AppKit
         case "failed": begin(moves: 3); finish(.failed, "Safari did not open. Is it still installed?")
         case "trouble": model.trouble = .permission(.control)
         case "welcome": WelcomeWindow.show()
+        case "tour": WelcomeWindow.show(touring: true)
         default:
             guard !RehearsedVoice.hold(state, model) else { return }
-            fail("--state orb | menu | field | working | asking | done | failed | trouble | welcome | " + RehearsedVoice.states.joined(separator: " | "))
+            fail("--state orb | menu | field | working | asking | done | failed | trouble | welcome | tour | " + RehearsedVoice.states.joined(separator: " | "))
         }
     }
 

@@ -34,6 +34,11 @@ enum Permission: String, CaseIterable, Identifiable {
 
     static var allNeededGranted: Bool { allCases.allSatisfy { $0.isGranted || $0.isOptional } }
 
+    /// The same, leaving one out: the key is known only after it has been looked for.
+    static func allNeededGranted(besides other: Permission) -> Bool {
+        allCases.allSatisfy { $0 == other || $0.isGranted || $0.isOptional }
+    }
+
     /// True once: Baaz was set up before it could listen, or the microphone was never asked for.
     static func shouldOfferMicrophone() -> Bool {
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined, !UserDefaults.standard.bool(forKey: "offeredMicrophone") else { return false }

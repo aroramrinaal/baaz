@@ -4,6 +4,8 @@ import AppKit
 import SwiftUI
 
 struct WelcomeView: View {
+    /// Not while the tour is still over it.
+    var isUp = true
     var start: () -> Void
     @State private var granted = Self.allowed
     @State private var curious = true
@@ -22,7 +24,6 @@ struct WelcomeView: View {
             footer
         }
         .frame(width: 480)
-        .background { Palette.film.background(.white.opacity(0.5)).background { Frost() }.ignoresSafeArea() }
         .task {
             repeat {
                 granted = Self.allowed
@@ -38,6 +39,7 @@ struct WelcomeView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             greetingRun += 1
         }
+        .onChange(of: isUp) { greetingRun += 1 }
     }
 
     private var hello: some View {
