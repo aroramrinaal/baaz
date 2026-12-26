@@ -1,7 +1,8 @@
 # The app's live connection: screenshots in, actions out.
 # App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer,changed,moving,controls,reading}, JPEG) or controls,
-# say, did, error, told (what came of a step, in words), hold, resume, stop. A list of controls comes before the first frame that names it. Between hold and resume the app checks an action, or asks the user about it.
-# Brain -> app: hello {protocol, units}, action {n, frame, list, final, text}, checking, checked, turn, stopped, error.
+# say, did, error, told (what came of a step, in words), hold, resume, pause, carry_on, stop. A list of controls comes before the first frame that names it. Between hold and resume the app checks an action, or asks the user about it.
+# Between pause and carry_on the user has the Mac: a turn under way is dropped, and the next one starts from a new screenshot.
+# Brain -> app: hello {protocol, units}, action {n, frame, list, final, text}, checking, checked, turn, paused, stopped, error.
 
 import asyncio
 import json
@@ -75,12 +76,24 @@ class Resume(BaseModel):
     let_go: bool = False
 
 
+class Pause(BaseModel):
+    type: Literal["pause"]
+
+
+class CarryOn(BaseModel):
+    type: Literal["carry_on"]
+    used: bool = False
+
+
 class Stop(BaseModel):
     type: Literal["stop"]
 
 
 Incoming = TypeAdapter(
-    Annotated[Controls | Say | Did | ActError | Told | Hold | Resume | Stop, Field(discriminator="type")]
+    Annotated[
+        Controls | Say | Did | ActError | Told | Hold | Resume | Pause | CarryOn | Stop,
+        Field(discriminator="type"),
+    ]
 )
 
 
@@ -151,6 +164,11 @@ async def live(socket: WebSocket, providers: ProvidersDep):
                     session.wait(act)
                 case Resume(act=act, let_go=let_go):
                     session.go_on(act, let_go=let_go)
+                case Pause():
+                    session.pause()
+                    await send({"type": "paused", "n": session.n})
+                case CarryOn(used=used):
+                    session.carry_on(used=used)
                 case Stop():
                     session.stop()
                     await send({"type": "stopped", "n": session.n})

@@ -42,6 +42,8 @@ final class Gate: @unchecked Sendable {
     /// Whether the last step was a click into a text field, which hardly shows in a screenshot.
     private(set) var isInField = false
     private var spoilt: Int?, ticket = 0
+    /// The user has been typing too, so what stands in the line is not only what was written here.
+    var isShared = false
     private(set) var hasAsked = false
     private var menuYes: (deed: Deed, place: Place, until: Double)?
 
@@ -123,7 +125,7 @@ final class Gate: @unchecked Sendable {
     func clear(_ deed: Deed, at place: Place, point: CGPoint? = nil, sendsLines: Bool = false, look: () async -> Place) async -> Way {
         let verdict = GateRules.judge(deed, at: place)
         Diary.note("   gate \(verdict): \(place.appName) \(place.spot.sort) \(place.spot.role) “\(Secrets.masked(place.spot.label))” \(place.sites.first ?? "")")
-        if verdict != .pass, !GateRules.isGrave(deed, at: place), ordered.covers(deed, at: place, typed: written) {
+        if verdict != .pass, !(isShared && deed.isReturn), !GateRules.isGrave(deed, at: place), ordered.covers(deed, at: place, typed: written) {
             Diary.note("   the user asked for it")
             return .free
         }
@@ -169,6 +171,17 @@ final class Gate: @unchecked Sendable {
         guard yes.deed == deed, place.spot.isMenuItem, old.pid == place.pid, old.window == place.window, old.sites == place.sites, old.dialog == place.dialog, old.spot.label == place.spot.label else { return false }
         menuYes = nil
         return true
+    }
+
+    /// The hands have let go of everything, and nothing is as it was left.
+    func wasTakenOver() {
+        held = []
+        holdsKeys = false
+        pressed = nil
+        typing = nil
+        sending = nil
+        menuYes = nil
+        isShared = true
     }
 
     func landed(in place: Place) { isInField = place.spot.isField }

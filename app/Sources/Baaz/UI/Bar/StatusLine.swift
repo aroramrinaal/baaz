@@ -4,6 +4,7 @@ import SwiftUI
 
 struct StatusLine: View {
     let text: String
+    var isPaused = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -13,7 +14,7 @@ struct StatusLine: View {
                 .lineLimit(1)
                 .contentTransition(.opacity)
                 .animation(.easeOut(duration: 0.2), value: text)
-            LightLine()
+            LightLine().opacity(isPaused ? 0 : 1)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)

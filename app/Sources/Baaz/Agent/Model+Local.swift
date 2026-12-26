@@ -6,6 +6,7 @@ import AppKit
 extension Model {
     func begin(_ reading: Reading) {
         endLocal()
+        dropBrakes()
         localTurn += 1
         let mine = localTurn
         timing = ""
@@ -19,7 +20,7 @@ extension Model {
             guard let self, mine == self.localTurn else { return }
             Diary.note("rule: \(move.label) \(move.place)")
             self.run?.add(move)
-        })
+        }, held: { [weak self] in await self?.waitWhileHeld() ?? false })
         local = Task { [weak self] in
             let end = await work.carryOut()
             guard let self, mine == self.localTurn, !Task.isCancelled else { return }

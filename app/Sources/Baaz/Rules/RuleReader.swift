@@ -7,7 +7,7 @@ struct RuleReader {
     let apps: AppIndex
 
     func read(_ request: String) -> Reading? {
-        let words = Word.split(request)
+        let words = Politeness.withoutOpening(Word.split(request))
         guard !words.isEmpty, let parts = parts(words, of: request).flatMap(placed) else { return nil }
         if parts.count > 1, parts.contains(where: { $0.command == .stop }) { return nil }
         if case .type = parts.last?.command {} else if request.trimmingCharacters(in: .whitespaces).hasSuffix("?"), !Politeness.mayEndInQuestion(words) { return nil }
@@ -46,6 +46,7 @@ struct RuleReader {
         let phrase = Phrase(words)
         guard !phrase.words.isEmpty else { return nil }
         if let ideas = phrase.ideas, let command = ClosedRule.command(for: ideas, done: phrase.done) { return [command] }
+        if let command = adjusting(words) ?? repeating(words) { return [command] }
         if let command = visiting(phrase, of: text) ?? searching(phrase, of: text) ?? finding(phrase, of: text) ?? quitting(phrase) { return [command] }
         if let apps = opening(phrase) { return apps }
         return pressing(phrase, from: words, of: text).map { [$0] }

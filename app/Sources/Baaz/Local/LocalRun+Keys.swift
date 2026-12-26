@@ -39,6 +39,8 @@ extension LocalRun {
         // In pieces, so that Stop also stops a long text.
         var rest = Substring(text)
         while !rest.isEmpty {
+            // The rest would go wherever the user is by now.
+            if await held() { return .failed(say.typedPartly) }
             guard await hands.carry(.text(String(rest.prefix(40)))) else { return .failed(say.typedNothing) }
             rest = rest.dropFirst(40)
         }

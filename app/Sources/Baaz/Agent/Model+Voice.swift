@@ -9,6 +9,8 @@ extension Model {
             guard let self else { return }
             self.voicePhase = phase
             if phase == .opening { self.dropEarly() }
+            // "No, wait" has to stop the next click, before anybody knows that these are the words.
+            if phase.isHeld { self.hold(.talking) } else if phase != .finishing { self.later { $0.letGo(.talking) } }
             // Final words, if there are any, come right after this and take what was begun with them.
             if !phase.isHeld, phase != .finishing { DispatchQueue.main.async { MainActor.assumeIsolated { self.leaveEarly() } } }
             if phase == .opening, self.trouble?.isAboutVoice == true { self.trouble = nil }

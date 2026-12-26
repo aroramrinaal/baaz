@@ -313,3 +313,93 @@ search for lofi on YouTube and play the first one => model
 Chrome kholo aur Delhi weather search karke batao => model
 YouTube par lofi search kar do => visit https://www.youtube.com/results?search_query=lofi
 Google par Delhi weather search mat karo => model
+
+# As it is said out loud
+Okay, okay, can you open notes app? => open Notes
+Okay, you can close the notes app => quit Notes
+okay open Safari => open Safari
+theek hai Safari kholo => open Safari
+Theek hai, ab Safari kholo => open Safari
+accha, naya tab kholo => newTab
+arre ruko => stop
+no no stop => stop
+Okay stop => stop
+please can you open Safari => open Safari
+OK button dabao => press “OK” (button)
+ok click karo => press “ok”
+okay => model
+Okay, Delhi ka mausam batao => model
+nahi scroll karo => model
+Okay, okay, can you open Notes app and then open Safari? => open Notes; open Safari
+
+# Volume, with numbers as words because that is how they come
+volume up => volume up some
+volume kam karo => volume down some
+Awaaz thodi kam karo => volume down little
+awaaz bahut kam kar do => volume down lot
+turn the volume down a little bit => volume down little
+turn up the volume => volume up some
+awaaz badhao => volume up some
+आवाज़ बढ़ाओ => volume up some
+louder => volume up some
+Volume pachaas kar do => volume 50
+Set the volume to fifty percent => volume 50
+volume 30% => volume 30
+volume ko tees par rakho => volume 30
+set volume to sixty five => volume 65
+volume up to 80 => volume 80
+volume full karo => volume 100
+वॉल्यूम पचास कर दो => volume 50
+volume 10 badhao => model
+volume 300 => model
+volume kam mat karo => model
+awaaz bahut zyada hai => model
+sound settings kholo => model
+awaaz band karo => mute
+mute the sound => mute
+mute => mute, unless in a call
+mute karo => mute, unless in a call
+unmute => unmute, unless in a call
+volume kam karo aur Safari kholo => volume down some; open Safari
+brightness badhao => brightness up some
+brightness thodi kam karo => brightness down little
+
+# What is playing
+Gaana roko => media pause
+pause => media pause
+pause the music => media pause
+stop the music => media pause
+video pause karo => media pause
+gaana band karo => media pause
+गाना रोको => media pause
+resume => media play
+next song => media next
+agla gaana => media next
+agla gaana chalao => media next
+skip this song => media next
+pichla gaana => media previous
+play music => model
+gaana chalao => model
+play lofi songs => model
+close Music => quit Music
+ruko => stop
+
+# The screen
+take a screenshot => screenshot
+screenshot lo => screenshot
+स्क्रीनशॉट लो => screenshot
+screenshot kholo => model
+make this window full screen => full screen
+full screen karo => full screen
+exit full screen => leave full screen
+full screen se bahar jao => leave full screen
+
+# Once more
+again => again
+thoda aur => again
+phir se => again
+keep scrolling => keep scrolling
+Keep on scrolling => keep scrolling
+scroll karte raho => keep scrolling
+Scroll down in the left list => model
+type again => type “again”

@@ -4,13 +4,12 @@
 from dataclasses import dataclass
 
 from ..config import Settings
-from .base import ChatProvider, Decider, SpeechToText, TextTools, TextToSpeech
+from .base import ChatProvider, Decider, SpeechToText, TextTools
 from .http import HttpClient
 from .sarvam import (
     SarvamDecider,
     SarvamSpeechToText,
     SarvamTextTools,
-    SarvamTextToSpeech,
     sarvam_chat,
     sarvam_http,
 )
@@ -22,7 +21,6 @@ class Providers:
     live_chat: ChatProvider
     check_chat: ChatProvider
     speech_to_text: SpeechToText
-    text_to_speech: TextToSpeech
     decider: Decider
     text: TextTools
     clients: tuple[HttpClient, ...]
@@ -43,9 +41,6 @@ def build_providers(settings: Settings) -> Providers:
             base_url=settings.sarvam_base_url,
             api_key=settings.sarvam_api_key,
             model=settings.stt_model,
-        ),
-        text_to_speech=SarvamTextToSpeech(
-            http, model=settings.tts_model, speaker=settings.tts_speaker
         ),
         decider=SarvamDecider(http, settings.decision_model),
         text=SarvamTextTools(http),

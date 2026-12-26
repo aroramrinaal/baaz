@@ -2,9 +2,8 @@
 # Realtime uses stream_type "fast", linear16 at 16 kHz, and Odia spelled "or-IN" (not "od-IN").
 # With turns "auto" Sarvam hears where speech ends; with "manual" start_turn and end_turn say so,
 # which is what a held key does, and the final text comes about half a second sooner.
-# Sarvam rejects frames over 16,000 bytes; without "session.end" a disconnect is an error.
+# Sound goes up as raw bytes. Sarvam rejects frames over 16,000 bytes; without "session.end" a disconnect is an error.
 
-import base64
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -90,17 +89,16 @@ class SarvamSpeechSession:
 
     async def send_audio(self, pcm: bytes) -> None:
         for start in range(0, len(pcm), MAX_FRAME_BYTES):
-            frame = base64.b64encode(pcm[start : start + MAX_FRAME_BYTES]).decode()
-            await self._send({"event": "audio_input", "audio": frame})
+            await self._send(pcm[start : start + MAX_FRAME_BYTES])
 
     async def start_turn(self) -> None:
-        await self._send({"event": "speech_start"})
+        await self._tell("speech_start")
 
     async def end_turn(self) -> None:
-        await self._send({"event": "speech_end"})
+        await self._tell("speech_end")
 
     async def finish(self) -> None:
-        await self._send({"event": "end"})
+        await self._tell("end")
 
     async def events(self) -> AsyncIterator[SpeechEvent]:
         try:
@@ -115,9 +113,12 @@ class SarvamSpeechSession:
             type="error", code="disconnected", message="Speech recognition disconnected", fatal=True
         )
 
-    async def _send(self, message: dict) -> None:
+    async def _tell(self, event: str) -> None:
+        await self._send(json.dumps({"event": event}))
+
+    async def _send(self, message: str | bytes) -> None:
         try:
-            await self._socket.send(json.dumps(message))
+            await self._socket.send(message)
         except ConnectionClosed:
             pass
 
@@ -150,6 +151,7 @@ def _parse(message: dict) -> SpeechEvent | None:
                 type="error",
                 code=message.get("code"),
                 message=message.get("message"),
+                upstream_status=message.get("status_code"),
                 fatal=bool(message.get("is_fatal")),
             )
         case "session.end":

@@ -16,8 +16,22 @@ enum Command: Equatable {
     /// Where is not said; RuleReader.placed turns it into a visit or gives the request up.
     case search(String)
     case press(Target)
+    case sound(Sound)
+    case brightness(up: Bool, Scroll.Amount)
+    case media(Media)
+    case screenshot
+    case fullScreen(Bool)
+    /// What was done last, once more; see Lately.
+    case again, keepScrolling
     case stop
 }
+
+/// How loud the Mac is. Not `sure`: "mute" alone may be about the microphone in a call.
+enum Sound: Equatable {
+    case up(Scroll.Amount), down(Scroll.Amount), level(Int), mute(sure: Bool), unmute(sure: Bool)
+}
+
+enum Media: String { case play, pause, next, previous }
 
 extension Command {
     /// For the model, when Baaz did this before asking it.

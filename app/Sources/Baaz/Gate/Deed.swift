@@ -12,6 +12,8 @@ enum Deed: Equatable {
     /// Letters without a Return among them.
     case write
 
+    var isReturn: Bool { if case .key(let chord) = self { chord.key == "return" } else { false } }
+
     func words(at place: Place) -> String {
         switch self {
         case .press(let name): (Self.presses[name] ?? "left click") + " on it"

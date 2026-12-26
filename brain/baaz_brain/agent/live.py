@@ -31,6 +31,10 @@ _ENDS = re.compile(r"(^|[>«])(done|fail|answer)!")
 _EVENTS = re.compile(r'(?:^|>)\s*([a-z]+)!((?:"[^"]*"|[^>»"])*)')
 _HELD = re.compile(r"(?:^|[>«])\s*(keydown|keyup|mousedown|mouseup|done|fail)!([^>»]*)")
 MOUSE = "the mouse button"
+MEANWHILE = (
+    "The user has just used the Mac themselves, so the screen may show something else than you expect. "
+    "Look at it anew, leave what they did as it is, and go on from there."
+)
 
 
 def now() -> float:
@@ -93,6 +97,9 @@ class LiveSession:
         self.closed = False
         self.resting = True
         self.stopped = False
+        self.paused = False
+        self.cut = False  # a turn was under way when the pause came, and does not count
+        self.meanwhile = ""
         self.checking = 0
         self.stopped_at = 0
         self.repeats = Repeats()
@@ -169,7 +176,31 @@ class LiveSession:
             self.pressed = [key for key in self.pressed if key in ril.MODIFIERS]
         self.wake.set()
 
+    def pause(self) -> None:
+        """The user has taken the Mac over, or begins to talk: nothing more until `carry_on`."""
+        self.paused = self.cut = True
+        self.checking = 0
+        self.pressed = []
+        self.latest = None
+        self.wake.set()
+
+    def carry_on(self, *, used: bool = False) -> None:
+        """From a new screenshot. `used`: the user did something on the Mac meanwhile."""
+        if not self.paused:
+            return
+        self.paused = False
+        self.latest = None
+        self.need_at = now()
+        self.repeats.forget()
+        self.rounds.forget()
+        if used and not self.resting:
+            self.meanwhile = MEANWHILE
+            self.steps.append("The user used the Mac themselves for a moment.")
+        self.wake.set()
+
     def stop(self) -> None:
+        self.paused = False
+        self.meanwhile = ""
         self.resting = True
         self.stopped = True
         self.stopped_at = self.n
@@ -216,6 +247,7 @@ class LiveSession:
             waiting = (
                 frame is None
                 or self.checking
+                or self.paused
                 or (self.resting and not self.said)
                 or not listed
                 or (not fresh and not self.said)
@@ -315,7 +347,7 @@ class LiveSession:
         say = " ".join(x for x in (self.unheard, *self.said) if x)
         self.said.clear()
         self.unheard = say
-        self.stopped = False
+        self.stopped = self.cut = False
         self.used = frame.n
         started = now()
         controls = self.lists.get(frame.controls)
@@ -324,7 +356,11 @@ class LiveSession:
 
         text, act, first = "", "", 0.0
         while True:
-            stamp = " ".join(x for x in (self._stamp(frame), news, self.repeats.advice, tongue) if x)
+            stamp = " ".join(
+                x
+                for x in (self._stamp(frame), self.meanwhile, news, self.repeats.advice, tongue)
+                if x
+            )
             stream = self.chat.stream(
                 self._messages(frame, say, stamp, controls),
                 max_tokens=self.options.max_tokens,
@@ -333,11 +369,11 @@ class LiveSession:
             text, act, ends, again = "", "", False, False
             try:
                 async for piece in stream:
-                    if self.stopped:
+                    if self.stopped or self.cut:
                         break
                     if not first:
                         if self.said:
-                            say = " ".join([say, *self.said]).strip()
+                            say = self.unheard = " ".join([say, *self.said]).strip()
                             self.said.clear()
                             again = True
                             break
@@ -349,14 +385,14 @@ class LiveSession:
                         act = grown
                         if not self.repeats.holds_back(act) and not self._to_check(act):
                             await self._action(frame, act, final=False)
-                    if self.stopped or ends:
+                    if self.stopped or self.cut or ends:
                         break
             finally:
                 if aclose := getattr(stream, "aclose", None):
                     await aclose()
             if not again:
                 break
-        if self.stopped:
+        if self.stopped or self.cut:
             return
         if not first:
             first = now()
@@ -390,7 +426,7 @@ class LiveSession:
             stuck = True
         if stuck or circles or self._to_check(act):
             act, stuck = await self._second_look(frame, act, controls, stuck, circles)
-            if self.stopped:
+            if self.stopped or self.cut:
                 return
         named = controls.named(act) if controls else act
         self.repeats.note(named, moved_on=moved_on)
@@ -411,7 +447,7 @@ class LiveSession:
             if not _ENDS.search("«" + body):
                 self.worked += 1
             self.steps.append(f"The agent: {_short(named.partition('«')[2].rstrip('»'))}")
-        self.unheard = ""
+        self.unheard = self.meanwhile = ""
         self.turns.append(Turn(say, stamp, act if "«" in act else text))
         self._shorten()
         self.since_said += 1
@@ -489,6 +525,9 @@ class LiveSession:
         await self.send({"type": "checking", "n": self.n})
         verdict = await self._look(frame, why, controls)
         await self.send({"type": "checked", "n": self.n, "verdict": verdict.kind if verdict else ""})
+        if self.cut:
+            self.checks -= 1
+            return act, False
         if self.said:  # the user has said something new, and that comes first
             return "«noop!»", False
         if verdict is None:
@@ -518,7 +557,7 @@ class LiveSession:
                 controls=controls,
             )
         )
-        while not (self.stopped or self.closed or self.said):
+        while not (self.stopped or self.cut or self.closed or self.said):
             done, _ = await asyncio.wait({looking}, timeout=0.1)
             if done:
                 return looking.result()

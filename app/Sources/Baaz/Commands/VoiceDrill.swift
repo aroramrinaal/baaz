@@ -1,6 +1,6 @@
 // Stories for hold-to-talk, played with a made-up microphone and ear, each with how it should end.
 
-import AVFoundation
+import AudioToolbox
 import Foundation
 
 @MainActor enum VoiceDrill {
@@ -13,7 +13,7 @@ import Foundation
     /// Returns how many went wrong. The stories do not depend on each other, so they are played side by side.
     static func play() async -> Int {
         await withTaskGroup(of: Void.self) { all in
-            for story in [plain, taps, silence, slips, longHold, troubles, denied, replaced, answers, lateAnswers, stops, drafts, headstarts] { all.addTask { await story() } }
+            for story in [plain, taps, silence, slips, longHold, troubles, denied, replaced, answers, lateAnswers, stops, drafts, headstarts, pauses] { all.addTask { await story() } }
         }
         pieces()
         whileTalking()
@@ -254,6 +254,8 @@ import Foundation
         expect("a question mark is kept", Voice.tidy("Kya time hua?") == "Kya time hua?" && Voice.tidy("सफ़ारी खोलो।") == "सफ़ारी खोलो" && Voice.tidy("wait...") == "wait...")
     }
 
+    private static func pauses() async { await PauseDrill.play { expect($0, $1) } }
+
     /// What is begun as the words come in; the last ones have settled when they end in "|".
     private static func whileTalking() {
         for (words, wanted) in [
@@ -302,13 +304,14 @@ import Foundation
 
     /// The shape the microphone hands sound over in.
     private static func pieces() {
-        let pcm = MadeUpMicrophone.piece(6000)
-        var layout = AudioStreamBasicDescription(mSampleRate: 16_000, mFormatID: kAudioFormatLinearPCM, mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked, mBytesPerPacket: 2, mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1, mBitsPerChannel: 16, mReserved: 0)
-        var format: CMAudioFormatDescription?, block: CMBlockBuffer?, sample: CMSampleBuffer?
-        CMAudioFormatDescriptionCreate(allocator: nil, asbd: &layout, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &format)
-        CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: pcm.count, blockAllocator: nil, customBlockSource: nil, offsetToData: 0, dataLength: pcm.count, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
-        pcm.withUnsafeBytes { _ = CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block!, offsetIntoDestination: 0, dataLength: pcm.count) }
-        CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block!, formatDescription: format!, sampleCount: 320, presentationTimeStamp: .zero, packetDescriptions: nil, sampleBufferOut: &sample)
-        expect("sound comes out of macOS’s buffers whole", sample.flatMap(Microphone.pcm(of:)) == pcm)
+        var pcm = MadeUpMicrophone.piece(6000)
+        let size = UInt32(pcm.count)
+        pcm.withUnsafeMutableBytes { bytes in
+            func buffer(_ used: UInt32) -> AudioQueueBuffer {
+                AudioQueueBuffer(mAudioDataBytesCapacity: size, mAudioData: bytes.baseAddress!, mAudioDataByteSize: used, mUserData: nil, mPacketDescriptionCapacity: 0, mPacketDescriptions: nil, mPacketDescriptionCount: 0)
+            }
+            expect("sound comes out of macOS’s buffers whole", Microphone.pcm(of: buffer(size)) == Data(bytes))
+            expect("and only as much as there is", Microphone.pcm(of: buffer(100))?.count == 100 && Microphone.pcm(of: buffer(0)) == nil)
+        }
     }
 }

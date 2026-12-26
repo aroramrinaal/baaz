@@ -1,7 +1,6 @@
 # Live speech with a made-up Sarvam on this Mac: a real WebSocket, but no microphone and no network.
 # It says a partial after each sound and one final per turn, which is how the real one behaves.
 
-import base64
 import json
 from contextlib import asynccontextmanager
 from urllib.parse import parse_qs, urlparse
@@ -34,13 +33,12 @@ class MadeUpSarvam:
             return
         turn = 0
         async for raw in socket:
-            message = json.loads(raw)
+            message = {"event": "audio"} if isinstance(raw, bytes) else json.loads(raw)
             self.events.append(message["event"])
             match message["event"]:
-                case "audio_input":
-                    sound = base64.b64decode(message["audio"])
-                    assert len(sound) <= MAX_FRAME_BYTES
-                    self.heard += sound
+                case "audio":
+                    assert len(raw) <= MAX_FRAME_BYTES
+                    self.heard += raw
                     if self.hang_up:
                         return
                     partial = {"event": "transcript.partial", "utterance_idx": turn, "text": "Safari"}
@@ -81,7 +79,7 @@ async def test_a_held_key_is_one_turn():
                 assert event.text == "Safari kholo."
                 break
     assert seen == ["ready", "partial", "final"]
-    assert sarvam.events == ["speech_start", "audio_input", "speech_end"]
+    assert sarvam.events == ["speech_start", "audio", "speech_end"]
     assert sarvam.asked["endpointing"] == "manual"
     assert "silence_duration_ms" not in sarvam.asked
 
@@ -124,6 +122,13 @@ async def test_a_dropped_connection_is_a_fatal_error():
         await session.send_audio(SOUND)
         last = [event async for event in session.events()][-1]
     assert (last.type, last.code, last.fatal) == ("error", "disconnected", True)
+
+
+async def test_an_account_without_credit_is_told_by_its_status():
+    trouble = {"code": "quota", "message": "no", "is_fatal": True, "status_code": 402}
+    async with MadeUpSarvam(error=trouble).open() as provider, listen(provider) as session:
+        last = [event async for event in session.events()][-1]
+    assert (last.type, last.upstream_status, last.fatal) == ("error", 402, True)
 
 
 class ScriptedSpeech:

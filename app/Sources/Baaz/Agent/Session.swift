@@ -49,6 +49,17 @@ final class Session: @unchecked Sendable {
         set { lock.lock(); isStopping = newValue; lock.unlock() }
     }
     private var isStopping = false
+    /// From the moment the user takes over until the brain has answered and they have let go again.
+    private var pausing: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return isPausing }
+        set { lock.lock(); isPausing = newValue; lock.unlock() }
+    }
+    private var isPausing = false
+    private var brainPaused = false, goesOn: Bool?
+    /// The act that is writing to the calendar; it cannot be broken off, and reports by itself.
+    private var writing: Int?
+    /// The last act of which anything was carried out.
+    private var begun = 0
     private let lock = NSLock()
 
     init(link: Link, eyes: Eyes, hands: Hands, ask: @escaping @MainActor (Question) async -> Question.Answer) {
@@ -89,9 +100,56 @@ final class Session: @unchecked Sendable {
             self.gate = self.makeGate()
             self.working = false
             self.checking = false
+            self.pausing = false
+            self.goesOn = nil
             self.acts = [:]
             self.link.send(["type": "stop"])
         }
+    }
+
+    /// Lets go at once. What was waiting is not carried out any more, and the brain is told.
+    func pause() {
+        // It may be about to go on; then it has to be held anew.
+        guard !pausing else { return queue.async { if self.pausing { self.goesOn = nil } else { self.pause() } } }
+        pausing = true
+        hands.drop()
+        queue.async {
+            self.brainPaused = false
+            self.goesOn = nil
+            let gate = self.gate
+            self.line.add { gate.wasTakenOver() }
+            self.link.send(["type": "pause"])
+        }
+    }
+
+    /// `used`: the user did something on the Mac, so things may stand differently.
+    func carryOn(used: Bool) {
+        queue.async {
+            guard self.pausing else { return }
+            self.goesOn = used
+            self.tryGoingOn()
+        }
+    }
+
+    private func tryGoingOn() {
+        guard brainPaused, let used = goesOn else { return }
+        goesOn = nil
+        pausing = false
+        checking = false
+        lister.forget()
+        link.send(["type": "carry_on", "used": used])
+        look(skipIfBusy: false)
+    }
+
+    /// The brain has stopped after act `last`; whatever of it was not done by now never will be. Of one that
+    /// was begun nothing is said: the screen shows it, and "not carried out" would have it done twice.
+    private func brainHasPaused(after last: Int) {
+        if last > max(acted, begun), last != writing { link.send(["type": "error", "act": last, "error": "the user took over before it was carried out"]) }
+        acts = [:]
+        order = max(order, last + 1)
+        acted = max(acted, last)
+        brainPaused = true
+        tryGoingOn()
     }
 
     private func drop() {
@@ -118,7 +176,7 @@ final class Session: @unchecked Sendable {
     }
 
     private func tick() {
-        if !closed, working, !checking { look(skipIfBusy: true) }
+        if !closed, working, !checking, !pausing { look(skipIfBusy: true) }
     }
 
     private func look(skipIfBusy: Bool) {
@@ -157,6 +215,7 @@ final class Session: @unchecked Sendable {
             if message["resting"] as? Bool == true { working = false }
             Diary.note("#\(message["n"] ?? "") model took \(message["model_ms"] ?? "") ms, the first word \(message["model_first_ms"] ?? "")")
             onTurn?(message)
+        case "paused": brainHasPaused(after: message["n"] as? Int ?? order - 1)
         case "stopped":
             stopping = false
             order = (message["n"] as? Int ?? order - 1) + 1
@@ -169,7 +228,7 @@ final class Session: @unchecked Sendable {
     }
 
     private func action(_ n: Int, _ text: String, final: Bool, on list: Listing?) {
-        guard !stopping, n >= order else { return }
+        guard !stopping, !pausing, n >= order else { return }
         var act = acts[n] ?? Act()
         let grew = text.count > act.used
         if grew {
@@ -209,6 +268,7 @@ final class Session: @unchecked Sendable {
 
     private func carryOut(_ written: Step, act: Int, on list: Listing?, through gate: Gate, ticket: Int) async {
         let start = Clock.ms()
+        guard ticket == hands.ticket else { return }  // the user has taken over since
         if case .event("open", let what, _) = written {
             let problem = await Opener.open(what.first ?? "")
             guard !Task.isCancelled else { return }
@@ -249,7 +309,8 @@ final class Session: @unchecked Sendable {
     private func agenda(_ name: String, _ given: [String], act: Int, saying say: Replies, _ gate: Gate) async {
         let start = Clock.ms()
         link.send(["type": "hold", "act": act])
-        queue.async { self.checking = true }
+        queue.async { self.checking = true; self.writing = act }
+        defer { queue.async { self.writing = nil } }
         do {
             if name == "remove" {
                 let title = try await Agenda.shared.title(of: given.first ?? "")
@@ -311,7 +372,9 @@ final class Session: @unchecked Sendable {
     private func report(_ outcome: Gate.Outcome, act: Int, since start: Double, _ gate: Gate, isWaiting: Bool = false) {
         if !isWaiting { Diary.note("#\(act) \(outcome.name) after \(Int(Clock.ms() - start)) ms") }
         switch outcome {
-        case .done(let time): link.send(["type": "did", "act": act, "done": time, "field": gate.isInField])
+        case .done(let time):
+            if !isWaiting { queue.async { self.begun = max(self.begun, act) } }
+            link.send(["type": "did", "act": act, "done": time, "field": gate.isInField])
         case .skipped(let why): link.send(["type": "error", "act": act, "error": why])
         case .dropped: break
         case .refused(let answer):

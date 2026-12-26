@@ -9,6 +9,7 @@ enum GateDrill {
     private static let icon = Place(pid: 1, app: "com.apple.Safari", appName: "Safari", window: "News")
     private static let chat = Place(pid: 1, app: "com.google.Chrome", appName: "Chrome", window: "WhatsApp", sites: ["web.whatsapp.com"], spot: Spot(sort: .control, role: "AXTextArea", label: "Type a message", inPage: true, identity: 3))
     private static let note = Place(pid: 1, app: "com.apple.Notes", appName: "Notes", window: "Note", spot: Spot(sort: .control, role: "AXTextArea", identity: 4))
+    private static let shell = Place(pid: 1, app: "com.apple.Terminal", appName: "Terminal", window: "zsh", spot: Spot(sort: .control, role: "AXTextArea", identity: 9))
     private static let trash = Place(pid: 2, app: "com.apple.dock", appName: "Dock", spot: Spot(sort: .control, role: "AXDockItem", label: "Trash", identity: 5))
     private static let file = Place(pid: 1, app: "com.apple.finder", appName: "Finder", spot: Spot(sort: .control, role: "AXRow", label: "report.pdf", identity: 6))
     private static let item = Place(pid: 1, app: "com.apple.finder", appName: "Finder", window: "Downloads", spot: Spot(sort: .control, role: "AXMenuItem", label: "Move to Trash", identity: 7))
@@ -71,6 +72,13 @@ enum GateDrill {
         let stopped = GateStage(.init(at: send, patience: 5000))
         await stopped.play(["«click!5,5»", "«scroll!-3»"], stopAfter: 60)
         await expect("stop while a question is open: nothing runs", stopped, ["hold", "ask", "closed"])
+
+        for isTouched in [false, true] {
+            let gate = GateStage(.init(focus: shell))
+            await gate.play(["«type!\"ls\"»", "«key!return»"], for: "terminal mein ls chalao", takenOverAfter: isTouched ? 1 : nil)
+            await expect(isTouched ? "Return asks once the user has typed too" : "a harmless command that was asked for just runs", gate,
+                         ["hold", "text ls", "resume", "hold"] + (isTouched ? ["ask", "key return", "resume free"] : ["key return", "resume"]))
+        }
 
         words()
         print("\(right) stories right, \(wrong) wrong")

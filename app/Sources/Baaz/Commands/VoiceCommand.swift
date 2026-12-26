@@ -2,6 +2,7 @@
 // each recording (16 kHz mono 16-bit) lasts and sends it through the real voice code, brain and Sarvam; it
 // prints what would begin while talking, the request that comes out and how the rules read it, and does none of it.
 // --words prints them as they come; --cut SECONDS lets go of the key early; --asking has a question open, for a yes or a no. No microphone is opened in either.
+// `Baaz voice --times` does open it, to measure how fast it is; see MicrophoneTimes.
 
 import AppKit
 import Combine
@@ -9,6 +10,10 @@ import Combine
 @MainActor enum VoiceCommand {
     static func run() {
         let files = Arguments.all.dropFirst().filter { $0.hasSuffix(".pcm") }
+        if Arguments.has("times") {
+            Task { await MicrophoneTimes.run(); exit(0) }
+            return NSApplication.shared.run()
+        }
         guard Arguments.has("drill") || !files.isEmpty else { fail("Baaz voice --drill | Baaz voice FILE.pcm …") }
         Task {
             var wrong = 0

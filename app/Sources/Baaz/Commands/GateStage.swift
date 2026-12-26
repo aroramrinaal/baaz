@@ -91,8 +91,10 @@ actor GateStage {
     }
 
     /// Each program is one action of the model; a refusal ends the play, as it ends a session.
-    func play(_ programs: [String], stopAfter: Int? = nil) async {
+    /// `takenOverAfter` is the number of programs after which the user takes the Mac for a moment.
+    func play(_ programs: [String], for request: String = "", takenOverAfter: Int? = nil, stopAfter: Int? = nil) async {
         let gate = Gate(senses: senses), over = Once<Bool>()
+        if !request.isEmpty { gate.hear(request, alsoBefore: false) }
         for (act, program) in programs.enumerated() {
             var reader = RilReader()
             for step in scene.slowly ? program.flatMap({ reader.feed(Substring(String($0))) }) : reader.feed(Substring(program)) {
@@ -107,6 +109,7 @@ actor GateStage {
                     }
                 }
             }
+            if takenOverAfter == act + 1 { line.add { gate.wasTakenOver() } }
         }
         line.add { over.give(true) }
         if let stopAfter {

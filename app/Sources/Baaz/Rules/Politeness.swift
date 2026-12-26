@@ -8,7 +8,8 @@ enum Politeness {
     static func strip(_ words: [Word]) -> [Word] {
         var rest = words[...]
         var asked = false
-        if rest.count > 2, matches(rest.first, ["can", "could", "would", "will"]), matches(rest.dropFirst().first, ["you", "u"]) {
+        if rest.count > 2, matches(rest.first, ["please"]), isAsking(rest.dropFirst()) { rest = rest.dropFirst() }
+        if rest.count > 2, isAsking(rest) || matches(rest.first, ["you"]) && matches(rest.dropFirst().first, ["can", "may"]) {
             rest = rest.dropFirst(2)
         } else if matches(rest.first, ["kya", "क्या"]) {
             rest = rest.dropFirst()
@@ -28,6 +29,29 @@ enum Politeness {
         return Array(rest)
     }
 
+    /// Speech begins with "okay, okay" and "theek hai". They go only where they cannot be what is meant, as
+    /// in "OK dabao": before a comma, another such word, "can you" or an English verb with more after it.
+    static func withoutOpening(_ words: [Word]) -> [Word] {
+        var rest = words[...]
+        while rest.count > 1, let first = rest.first, matches(first, openers) || matches(first, refusals), let next = rest.dropFirst().first {
+            // "Nahi scroll karo" may forbid it.
+            if matches(first, refusals), !first.pause, next.idea != .stop, !matches(next, refusals) { break }
+            if matches(first, ["theek", "thik", "ठीक"]), matches(next, ["hai", "है"]) {
+                guard rest.count > 2 else { break }
+                rest = rest.dropFirst(2)
+                continue
+            }
+            let isVerb = next.tongue == .english && (next.idea.map(Idea.verbs.contains) ?? false) && rest.count > 2 && !Lexicon.doing.contains(rest.dropFirst(2).first!.plain)
+            guard first.pause || matches(next, openers) || matches(next, refusals) || isAsking(rest.dropFirst()) || matches(next, front) || next.idea == .stop || isVerb else { break }
+            rest = rest.dropFirst()
+        }
+        return Array(rest)
+    }
+
+    private static func isAsking(_ words: ArraySlice<Word>) -> Bool {
+        words.count > 1 && matches(words.first, ["can", "could", "would", "will"]) && matches(words.dropFirst().first, ["you", "u"])
+    }
+
     /// A question is a request only when it is put as one.
     static func mayEndInQuestion(_ words: [Word]) -> Bool {
         if words.count > 2, matches(words.first, ["can", "could", "would", "will"]), matches(words.dropFirst().first, ["you", "u"]) { return true }
@@ -45,6 +69,8 @@ enum Politeness {
     private static func plain(_ words: String) -> Set<String> { Set(words.split(separator: " ").map { Spelling.plain(String($0)) }) }
     private static let able = plain("sakte sakti sakta सकते सकती सकता")
     private static let inserted = plain("please plz pls zara jara kripya kripaya jaldi ज़रा प्लीज़ कृपया जल्दी")
+    private static let openers = plain("ok okay alright achha acha accha theek thik sure yes yeah yep haan han so well um umm uh hmm arre are suno ओके ठीक अच्छा हाँ अरे सुनो")
+    private static let refusals = plain("no nope nahi nahin नहीं")
     private static let front = inserted.union(plain("kindly hey baaz bhai yaar bhaiya ab abhi now बाज़ भाई यार अब अभी"))
     private static let end = inserted.union(plain("thanks thank you shukriya dhanyavaad dhanyavad baaz bhai yaar ji शुक्रिया धन्यवाद बाज़ भाई यार जी"))
 }

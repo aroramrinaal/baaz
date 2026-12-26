@@ -18,6 +18,8 @@ struct BarView: View {
                 .transition(Self.arrive)
                 if model.voicePhase != .idle {
                     LivingWing(phase: model.voicePhase, meter: model.voice.meter).transition(Self.arrive)
+                } else if model.busy, model.brakes.waitsForUser {
+                    RoundButton(symbol: "play.fill", help: "Carry on") { model.carryOn() }
                 } else if model.busy {
                     RoundButton(symbol: "stop.fill", help: "Stop (Esc)") { model.stop() }
                 } else {
@@ -59,7 +61,7 @@ struct BarView: View {
         if model.voicePhase != .idle {
             VoiceLine(voice: model.voice).transition(Self.arrive)
         } else if model.busy, !model.composing, model.typed.isEmpty {
-            StatusLine(text: status)
+            StatusLine(text: status, isPaused: model.pauseText != nil)
                 .contentShape(Rectangle())
                 .onTapGesture { Panel.summon() }
                 .transition(Self.arrive)
@@ -70,6 +72,7 @@ struct BarView: View {
 
     private var status: String {
         if let question = model.question { return question.text }
+        if let pause = model.pauseText { return pause }
         if model.local != nil, model.run?.moves.isEmpty != false { return "On it…" }
         if model.local == nil, model.state == .connecting { return "Waking up…" }
         guard let last = model.run?.moves.last else { return "Looking at the screen…" }
@@ -83,7 +86,7 @@ struct BarView: View {
     private var mood: FalconCues.Mood {
         if model.trouble != nil || model.state == .lost { return .troubled }
         if model.voicePhase.isHeld { return .watching }
-        if model.busy { return .thinking }
+        if model.busy { return model.brakes.isOn ? .watching : .thinking }
         return model.state == .ready ? .watching : .resting
     }
 }

@@ -1,7 +1,7 @@
 # Protocols and dataclasses for what each kind of provider offers; nothing here knows a vendor.
 # SpeechEvent is the event the live socket emits; text is the transcript, fatal ends the stream.
 
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
@@ -23,6 +23,7 @@ class SpeechEvent:
     language: str | None = None
     code: str | None = None
     message: str | None = None
+    upstream_status: int | None = None
     fatal: bool = False
 
 
@@ -54,19 +55,6 @@ class SpeechToText(Protocol):
     def listen(
         self, *, language: str, mode: str, turns: str, silence_ms: int, keyterms: list[str]
     ) -> AbstractAsyncContextManager[SpeechSession]: ...
-
-
-class TextToSpeech(Protocol):
-    def speak(
-        self,
-        text: str,
-        *,
-        language: str,
-        speaker: str | None,
-        pace: float,
-        codec: str,
-        sample_rate: int,
-    ) -> AsyncGenerator[bytes]: ...
 
 
 class Decider(Protocol):

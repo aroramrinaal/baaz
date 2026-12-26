@@ -76,5 +76,7 @@ import SwiftUI
     }
 
     func clear() { notes.clear(); marks.fade() }
+    /// Quiet for now, with everything that was drawn for the user left where it is.
+    func rest() { cursor.busy = false; label.hide() }
     func reset() { cursor.busy = false; clear(); label.hide(); cursor.reset() }
 }

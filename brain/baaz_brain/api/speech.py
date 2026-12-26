@@ -1,4 +1,4 @@
-# Speech: speak (linear16 is raw mono PCM), transcribe one recording, and live speech.
+# Speech to text: transcribe one recording, and live speech.
 # The live socket takes 16 kHz mono 16-bit PCM frames and {"type": "end"}; JSON events come back.
 # With turns=manual (push-to-talk) a turn starts with its first sound and ends with {"type": "release"},
 # and every release is answered by one "final", with no text when nothing was said.
@@ -9,33 +9,13 @@ import json
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Form, Query, UploadFile, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, Field
 
 from ..errors import ProviderError
 from ..providers.base import SpeechSession, Transcript
-from .deps import Language, LanguageOrAuto, ProvidersDep, SpeechMode
-from .streaming import stream_response
+from .deps import LanguageOrAuto, ProvidersDep, SpeechMode
 from .uploads import read_upload
 
 router = APIRouter(tags=["speech"])
-
-Codec = Literal["linear16", "mp3", "wav"]
-MEDIA_TYPES: dict[Codec, str] = {"linear16": "audio/pcm", "mp3": "audio/mpeg", "wav": "audio/wav"}
-
-
-class SpeakRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=3500)
-    language: Language = "hi-IN"
-    speaker: str | None = None
-    pace: float = Field(default=1, ge=0.5, le=2)
-    codec: Codec = "linear16"
-    sample_rate: Literal[8000, 16000, 22050, 24000] = 24000
-
-
-@router.post("/speak")
-async def speak(request: SpeakRequest, providers: ProvidersDep):
-    audio = providers.text_to_speech.speak(**request.model_dump())
-    return await stream_response(audio, MEDIA_TYPES[request.codec])
 
 
 @router.post("/transcribe")

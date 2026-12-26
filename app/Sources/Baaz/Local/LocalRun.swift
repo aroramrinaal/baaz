@@ -10,16 +10,19 @@ import AppKit
     let request: String
     private let reading: Reading
     private let show: (Move) -> Void
+    /// Waits for as long as the user has the Mac, and says whether it had to.
+    let held: () async -> Bool
     private var moves = 0
     /// What was begun while the user was talking.
     private let begun: Task<[Command], Never>?
 
-    init(_ reading: Reading, after begun: Task<[Command], Never>? = nil, hands: Hands, ask: @escaping (Question) async -> Question.Answer, show: @escaping (Move) -> Void) {
+    init(_ reading: Reading, after begun: Task<[Command], Never>? = nil, hands: Hands, ask: @escaping (Question) async -> Question.Answer, show: @escaping (Move) -> Void, held: @escaping () async -> Bool = { false }) {
         self.reading = reading
         self.begun = begun
         self.hands = hands
         self.ask = ask
         self.show = show
+        self.held = held
         say = Replies(tongue: reading.tongue)
         request = reading.request
     }
@@ -31,10 +34,14 @@ import AppKit
         let done = await begun?.value ?? [], isBegun = zip(reading.parts, done).allSatisfy { $0.command == $1 }
         for (place, part) in reading.parts.enumerated() {
             if isBegun, place < done.count { replies.append(alreadyDone(part.command)); continue }
+            // What the user did meanwhile may have changed what the words are about, so the model looks.
+            if await held() { return .handOver(reading.rest(from: place)) }
             let end = await carryOut(part.command, last: place == reading.parts.count - 1)
             guard !Task.isCancelled else { return .declined("") }
             switch end {
-            case .done(let reply): replies.append(reply)
+            case .done(let reply):
+                replies.append(reply)
+                Lately.shared.did(part.command)
             case .failed(let reply): return .failed((replies + [reply]).joined(separator: " "))
             case .declined(let reply): return .declined((replies + [reply]).joined(separator: " "))
             case .unsure: return .handOver(reading.rest(from: place))
@@ -43,7 +50,7 @@ import AppKit
         return .done(replies.joined(separator: " "))
     }
 
-    private func carryOut(_ command: Command, last: Bool) async -> StepEnd {
+    func carryOut(_ command: Command, last: Bool) async -> StepEnd {
         switch command {
         case .open(let app): await open(app, ready: !last)
         case .quit(let app): await quit(app)
@@ -55,6 +62,13 @@ import AppKit
         case .type(let text): await type(text)
         case .visit(let url, let browser): await visit(url, in: browser)
         case .press(let target): await press(target)
+        case .sound(let sound): await change(sound)
+        case .brightness(let up, let amount): await brightness(up: up, amount)
+        case .media(let media): await play(media)
+        case .screenshot: await screenshot()
+        case .fullScreen(let on): await fullScreen(on)
+        case .again: await onceMore(onlyScrolling: false)
+        case .keepScrolling: await onceMore(onlyScrolling: true)
         case .stop, .search: .unsure
         }
     }

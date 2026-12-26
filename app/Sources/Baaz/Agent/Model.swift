@@ -8,18 +8,18 @@ import SwiftUI
 @MainActor final class Model: ObservableObject {
     enum State: String { case connecting, ready, working, off = "paused", lost = "no brain" }
 
-    @Published var state = State.off { didSet { Overlay.shared.working(state == .working || local != nil) } }
-    @Published var run: Run? { didSet { if run?.outcome != oldValue?.outcome { keepRun() } } }
+    @Published var state = State.off { didSet { Overlay.shared.working(state == .working || local != nil); watchWhileBusy() } }
+    @Published var run: Run? { didSet { if run?.outcome != oldValue?.outcome { if run?.isLive != true { dropBrakes() }; keepRun() } } }
     @Published var typed = ""
     @Published var timing = ""
     @Published var trouble: Trouble?
-    @Published var composing = false
+    @Published var composing = false { didSet { composing ? hold(.writing) : later { $0.letGo(.writing) } } }
     @Published var hoveringCard = false
     @Published private(set) var question: Question?
     /// A request the rules are carrying out; see Model+Local.
-    @Published var local: Task<Void, Never>? { didSet { Overlay.shared.working(state == .working || local != nil) } }
+    @Published var local: Task<Void, Never>? { didSet { Overlay.shared.working(state == .working || local != nil); watchWhileBusy() } }
     var localTurn = 0
-    @Published var voicePhase = Voice.Phase.idle
+    @Published var voicePhase = Voice.Phase.idle { didSet { watchWhileBusy() } }
     let voice: Voice
     /// Takes a request instead of carrying it out, for checks.
     var instead: ((String) -> Void)?
@@ -27,8 +27,10 @@ import SwiftUI
     /// What was begun while the user was still talking; see Model+Headstart.
     var early: Early?
     var earlyHold = 0, earlyTurn = 0
-    /// Told what Baaz says at the end of a request. Speaking it out loud belongs here.
-    var onReply: ((String) -> Void)?
+    /// Why it holds still for now; see Model+Pause.
+    @Published var brakes = Brakes()
+    var userWatch: UserWatch?
+    var stillTurn = 0, stillAt = 0.0
 
     var busy: Bool { local != nil || isLive }
     /// The model is at work on a request, or will be as soon as it is connected.
@@ -39,8 +41,7 @@ import SwiftUI
     private let sight = Sight()
     let asking = Asking()
     private(set) var hands: Hands!
-    private var session: Session?
-    private var stopKey: StopKey?
+    private(set) var session: Session?
     private var epoch = 0
     private var dismissing: DispatchWorkItem?
 
@@ -61,23 +62,21 @@ import SwiftUI
         hands.beforePointing = { points in DispatchQueue.main.sync { MainActor.assumeIsolated { Panel.stepAside(for: points) } } }
         hands.show = { name, points, text in MainActor.assumeIsolated { Overlay.shared.act(name, points, text) } }
 
-        listenForStop()
+        watchUser()
         AppShelf.shared.refresh()
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in Reach.shared.restNow() }
         sight.onBlind = { [weak self] in self?.seeAgain() }
         sight.start()
     }
 
-    /// Esc can only be heard once Accessibility is allowed, so this is tried again until it works.
-    private func listenForStop() {
-        guard stopKey?.works != true else { return }
-        stopKey = StopKey { [weak self] in self?.stop() }
-    }
-
     func send() {
         let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         Diary.note("ASK \(text)")
+        if busy, question == nil {
+            if brakes.isOn, PauseWords.isGoOn(text) { return heardPause { carryOn() } }
+            if PauseWords.isWait(text) { return heardPause { hold(.asked) } }
+        }
         let reading = RuleReader(apps: AppShelf.shared.index).read(text)
         if reading?.isStop == true {
             typed = ""
@@ -95,7 +94,6 @@ import SwiftUI
         guard Permission.control.isGranted else { trouble = .permission(.control); return }
         // Asking for something else is a no to what the model wanted to do.
         if question != nil, isLive { stop() }
-        listenForStop()
         typed = ""
         trouble = nil
         Panel.giveBackKeys()
@@ -103,6 +101,17 @@ import SwiftUI
             endLocal()
             goLive(text)
         }
+    }
+
+    private func heardPause(_ act: () -> Void) {
+        typed = ""
+        Panel.giveBackKeys()
+        act()
+    }
+
+    /// What was asked for just now is carried out before this.
+    func later(_ act: @escaping @MainActor (Model) -> Void) {
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if let self { act(self) } } }
     }
 
     /// The model looks at the screen and works on `text`.
@@ -136,6 +145,8 @@ import SwiftUI
     func stop() {
         voice.cancel()
         dropEarly()
+        brakes = Brakes()
+        stillAt = 0
         if local != nil {
             endLocal()
             run?.end(.stopped)
@@ -297,6 +308,7 @@ import SwiftUI
         if run?.isLive != true || run?.sent != text { run = Run(text) }
         session?.say(text, request: run?.request ?? text)
         if session != nil { state = .working }
+        carryOn()
     }
 
     /// A finished card stays for 20 s, and for as long as the mouse is on it.
@@ -304,7 +316,6 @@ import SwiftUI
         dismissing?.cancel()
         guard let run, !run.isLive else { return }
         Diary.note("END \(run.outcome.map { "\($0)" } ?? "") \(run.reply)")
-        if !run.reply.isEmpty { onReply?(run.reply) }
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated {
             guard let self else { return }
             if self.hoveringCard { self.keepRun() } else { self.run = nil }

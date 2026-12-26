@@ -8,12 +8,10 @@ from ..openai_compatible import OpenAICompatibleChat
 from .decisions import SarvamDecider
 from .speech_to_text import SarvamSpeechToText
 from .text import SarvamTextTools
-from .text_to_speech import SarvamTextToSpeech
 
 __all__ = [
     "SarvamDecider",
     "SarvamSpeechToText",
-    "SarvamTextToSpeech",
     "SarvamTextTools",
     "sarvam_chat",
     "sarvam_http",
