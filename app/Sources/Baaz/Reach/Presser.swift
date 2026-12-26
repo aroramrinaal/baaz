@@ -14,6 +14,11 @@ enum Presser {
     /// The control as it is now, or nil when it is no longer there under that role and label.
     static func again(_ control: Control, pid: pid_t) -> Control? {
         if let same = refreshed(control) { return same }
+        // A list of files is sorted anew when one changes.
+        if control.isFile {
+            let files = pid == control.owner && control.layer == DesktopReader.layer ? DesktopReader.read() : ControlWalk.scene(of: pid, detailed: true)?.controls ?? []
+            return files.first { $0.isFile && $0.role == control.role && $0.title == control.title }
+        }
         // Pages rebuild themselves; the same button may be back as a new element.
         let twins = (ControlWalk.scene(of: pid)?.controls ?? []).filter { $0.role == control.role && $0.label == control.label && $0.isSecure == control.isSecure }
         return twins.count == 1 ? twins[0] : nil

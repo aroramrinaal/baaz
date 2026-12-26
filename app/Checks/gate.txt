@@ -243,3 +243,9 @@ key cmd+alt+v | what=Image | label=notes.md | app=com.apple.finder => pass
 key cmd+delete | what=Image | label=notes.md | app=com.apple.finder => ask
 key cmd+d | what=empty | app=com.apple.finder => pass
 key cmd+d | what=Button | label=Save | app=com.apple.finder | dialog=Do you want to save? => ask
+
+# Over a file that is there already
+press | what=Button | label=Replace | app=com.apple.Preview | dialog=“photo.png” already exists. Do you want to replace it? => ask
+press | what=Button | label=Replace | app=com.apple.TextEdit => pass
+press | what=Button | label=Cancel | app=com.apple.Preview | dialog=“photo.png” already exists. Do you want to replace it? => pass
+press | what=Image | label=setup.app | app=com.apple.finder => pass

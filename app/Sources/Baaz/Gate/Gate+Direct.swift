@@ -6,6 +6,7 @@ import CoreGraphics
 extension Gate {
     struct Direct: Sendable {
         let place: @Sendable () async -> Place
+        var deed = "click"
         /// False when it cannot be pressed that way.
         let press: @Sendable () async -> Bool
     }
@@ -23,7 +24,7 @@ extension Gate {
     private func press(_ direct: Direct, at point: CGPoint) async -> Outcome {
         if pressed != nil { await letGo() }
         let place = await direct.place()
-        if case .blocked(let outcome) = await clear(.press("click"), at: place, point: point, look: direct.place) { return outcome }
+        if case .blocked(let outcome) = await clear(.press(direct.deed), at: place, point: point, look: direct.place) { return outcome }
         guard !Task.isCancelled else { return .dropped }
         guard await direct.press() else { return .skipped("another window lies over it; move that away or use the keyboard") }
         written = ""

@@ -489,8 +489,9 @@ class LiveSession:
                 self.worked += 1
             self.steps.append(f"The agent: {_short(named.partition('«')[2].rstrip('»'))}")
         self.unheard = self.meanwhile = ""
-        if self.turns:  # its old thoughts only make it think the same again
-            self.turns[-1].reply = "«" + self.turns[-1].reply.partition("«")[2] if "«" in self.turns[-1].reply else self.turns[-1].reply
+        if self.turns and _thought(self.turns[-1].reply)[:40] == _thought(act)[:40]:
+            # The same thought twice makes it think that for ever.
+            self.turns[-1].reply = self.turns[-1].reply.removeprefix(_thought(self.turns[-1].reply))
         self.turns.append(Turn(say, stamp, act if "«" in act else text))
         self._shorten()
         self.since_said += 1
@@ -669,6 +670,11 @@ class LiveSession:
                 k += 1
             else:
                 del self.turns[k]
+
+
+def _thought(reply: str) -> str:
+    """What stands before the action."""
+    return reply.partition("«")[0] if "«" in reply else ""
 
 
 def _short(text: str) -> str:

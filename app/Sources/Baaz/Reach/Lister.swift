@@ -95,7 +95,7 @@ extension Reach {
 
     /// Chooses a file without a click, since a second click on its name begins a new name.
     func choosing(_ file: Control) -> Gate.Direct {
-        Gate.Direct(place: { [self] in await ask { PlaceReader.of(file.element) } }, press: { [self] in await ask { Self.choose(file.element) } })
+        Gate.Direct(place: { [self] in await ask { Self.place(of: file) } }, press: { [self] in await ask { Self.choose(file.element) } })
     }
 
     /// What a click on a file does. In a list it is the row that is chosen, a few steps up.
@@ -110,10 +110,25 @@ extension Reach {
     }
 
     /// A file opens without a double click, also when something lies over it.
-    func opening(_ file: Control) -> Gate.Direct {
-        Gate.Direct(place: { [self] in await ask { PlaceReader.of(file.element) } }, press: { [self] in
-            await ask { [.success, .cannotComplete].contains(AXUIElementPerformAction(file.element, "AXOpen" as CFString)) }
+    func opening(_ file: Control, in pid: pid_t) -> Gate.Direct {
+        Gate.Direct(place: { [self] in await ask { Self.place(of: file) } }, deed: "double", press: { [self] in
+            await ask {
+                // Finder may have drawn its list anew since.
+                for file in [file, Presser.again(file, pid: file.owner ?? pid)].compactMap({ $0 }) {
+                    let answer = AXUIElementPerformAction(file.element, "AXOpen" as CFString)
+                    if answer != .success { Diary.note("   opening it says \(answer.rawValue)") }
+                    if ![.invalidUIElement, .actionUnsupported, .notImplemented].contains(answer) { return true }
+                }
+                return false
+            }
         })
+    }
+
+    /// In a list the name of a file is what a field holds, so the field itself has none.
+    private static func place(of file: Control) -> Place {
+        var place = PlaceReader.of(file.element)
+        if place.spot.label.isEmpty { place.spot.label = file.title }
+        return place
     }
 
     /// For a control that another app's window lies over; nil when a click will do.

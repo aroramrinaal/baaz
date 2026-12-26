@@ -1,10 +1,14 @@
 // What in Finder changes nothing, or nothing that ⌘Z does not bring back: choosing a file, making a folder, a
-// copy or a zip. Opening is left to the brain's check, since a file may be a program, and the bin always asks.
+// copy or a zip. Opening
+// anything but a document is left to the brain's check, since it may be a program, and the bin always asks.
 
 import Foundation
 
 enum FinderHabits {
     private static let files: Set<String> = ["AXImage", "AXStaticText", "AXTextField", "AXCell", "AXRow"]
+    private static let documents: Set<String> = [
+        "txt", "md", "rtf", "pdf", "csv", "json", "log", "png", "jpg", "jpeg", "heic", "gif", "tiff", "webp", "svg", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "pages", "numbers", "key", "mp3", "m4a", "wav", "mp4", "mov",
+    ]
     private static let harmless: Set<String> = [
         "duplicate", "new folder", "new finder window", "new tab", "get info", "rename", "make alias", "quick look", "show original", "copy", "paste", "move item here", "select all", "undo", "clean up",
         "as icons", "as list", "as columns", "as gallery",
@@ -17,6 +21,10 @@ enum FinderHabits {
             if files.contains(place.spot.role) { return true }
             let words = place.spot.label.lowercased().replacingOccurrences(of: "…", with: "")
             return place.spot.isMenuItem && (harmless.contains(words) || words.hasPrefix("compress") || words.hasPrefix("new folder with"))
+        // A document or a folder only shows itself. What has another ending, or an app's, may run something.
+        case .press("double") where place.spot.sort == .control && files.contains(place.spot.role):
+            let ending = (place.spot.label as NSString).pathExtension.lowercased()
+            return documents.contains(ending)
         // ⌘D makes a copy, and ⌥⌘V moves what was copied.
         case .key(let chord): return chord.key == "d" && chord.held == ["cmd"] || chord.key == "v" && chord.held == ["cmd", "alt"]
         default: return false

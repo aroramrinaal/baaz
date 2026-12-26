@@ -58,7 +58,7 @@ class Checker:
     chat: ChatProvider
     quick: ChatProvider | None = None  # asked as well when the first one takes too long or fails
     seconds: float = 10
-    patience: float = 3  # it mostly answers in 1.5 s, but now and then not for ten
+    patience: float = 2.2  # it mostly answers in 1.5 s, but now and then not for ten
 
     async def look(
         self,
