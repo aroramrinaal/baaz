@@ -4,9 +4,6 @@ struct FalconCues: Equatable {
     enum Mood { case resting, watching, thinking, troubled }
     var mood = Mood.resting
     var open = false
-    /// Whether it follows the pointer and glances about. Only the welcome screen's greeting
-    /// asks for this; in the bar the falcon always faces right.
-    var curious = false
     var outcome: Run.Outcome?
 
     func gestures(since old: FalconCues) -> [Gesture] {

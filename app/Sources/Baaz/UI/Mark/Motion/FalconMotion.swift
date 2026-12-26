@@ -1,6 +1,6 @@
 // Runs the falcon: on each frame it takes in what there is to see, lets the mind decide and the
 // body move, and puts out a pose. Once everything is at rest the clock stops, and it is set
-// going again by the next blink or glance, by the bar, or by the pointer if it is curious.
+// going again by the next blink, or by the bar.
 
 import AppKit
 import Observation
@@ -12,7 +12,6 @@ import Observation
     @ObservationIgnored private var cues = FalconCues()
     @ObservationIgnored private var body = FalconBody()
     @ObservationIgnored private var mind = FalconMind()
-    @ObservationIgnored private let lookout = Lookout()
     @ObservationIgnored private weak var perch: PerchView?
     @ObservationIgnored private var last: Double?
     @ObservationIgnored private var lastPlace: CGPoint?
@@ -20,9 +19,6 @@ import Observation
 
     func landed(on perch: PerchView) {
         self.perch = perch
-        lookout.place = { [weak perch] in perch?.place }
-        lookout.onSight = { [weak self] in self?.stir() }
-        watch()
         mind.stir(at: CACurrentMediaTime())
         stir()
     }
@@ -30,7 +26,6 @@ import Observation
     func left(_ perch: PerchView) {
         guard self.perch === perch else { return }
         alarm?.cancel()
-        lookout.stop()
         self.perch = nil
     }
 
@@ -39,13 +34,7 @@ import Observation
         let now = CACurrentMediaTime()
         for gesture in new.gestures(since: cues) { mind.perform(gesture, at: now) }
         cues = new
-        watch()
         stir()
-    }
-
-    /// Keep an eye on the pointer only while it is curious.
-    private func watch() {
-        if cues.curious, perch != nil { lookout.start() } else { lookout.stop() }
     }
 
     /// Start the clock, if it is not going already.
@@ -61,8 +50,7 @@ import Observation
         last = now
         feelThePerchMove()
 
-        let quarry = isStill || !cues.curious ? nil : lookout.quarry(at: now)
-        let senses = Senses(mood: cues.mood, quarry: quarry, curious: cues.curious, attending: cues.open)
+        let senses = Senses(mood: cues.mood, attending: cues.open)
         mind.think(senses, at: now, moving: &body)
         if isStill { holdStill() } else { body.step(time) }
         if pose != body.pose { pose = body.pose }
@@ -87,7 +75,7 @@ import Observation
 
     private func rest(from now: Double) {
         perch?.isTicking = false
-        guard !isStill, let next = [mind.next(after: now), lookout.losesInterest.flatMap { $0 > now ? $0 : nil }].compactMap({ $0 }).min() else { return }
+        guard !isStill, let next = mind.next(after: now) else { return }
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.stir() } }
         alarm = work
         DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, next - now), execute: work)

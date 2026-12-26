@@ -5,7 +5,7 @@ import AppKit
 
 @MainActor enum Portrait {
     static func take(to file: String) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Arguments.number("after", 1.6)) {
             MainActor.assumeIsolated {
                 let window = NSApp.windows.filter { $0.isVisible && $0.contentView != nil && $0.frame.width > 60 }.max { $0.frame.height * $0.frame.width < $1.frame.height * $1.frame.width }
                 guard let view = window?.contentView, let picture = draw(view) else { fail("There is no window to draw") }

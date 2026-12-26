@@ -6,6 +6,8 @@ import AppKit
     static let shared = MenuBar()
     private var item: NSStatusItem?
     private weak var model: Model?
+    /// Out of the menu bar while the welcome window is up.
+    var isHidden = false { didSet { item?.isVisible = !isHidden } }
 
     func install(_ model: Model) {
         self.model = model
@@ -14,6 +16,7 @@ import AppKit
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
+        item.isVisible = !isHidden  // said each time: macOS remembers the last one
         self.item = item
     }
 

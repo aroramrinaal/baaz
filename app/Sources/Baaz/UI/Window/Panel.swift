@@ -16,14 +16,18 @@ import SwiftUI
     static func run() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        // The tour needs nothing, so it is up at once. What else is missing is known for sure only once the
+        // key has been looked for; if something is missing already, Baaz stays away until then, so that
+        // the falcon does not show up only to step aside.
+        let tour = TourMemory.isDue(), offer = Permission.shouldOfferMicrophone()
+        if tour { WelcomeWindow.show(touring: true) } else if offer || !Permission.allNeededGranted(besides: .key) { withdraw() }
         open()
         MenuBar.shared.install(model)
         EditMenu.install()
         model.start()
         Task {
             _ = await SarvamKey.find()
-            let offer = Permission.shouldOfferMicrophone()
-            if !Permission.allNeededGranted || offer { WelcomeWindow.show() }
+            if !tour, !Permission.allNeededGranted || offer { WelcomeWindow.show() }
             // Started now, so that the first words do not wait for it.
             if Permission.key.isGranted, Permission.microphone.isGranted { Task.detached { _ = try? await Brain.shared.find() } }
             // For trying things out: `--ask "Safari kholo"` asks as if it had been typed.
@@ -44,14 +48,20 @@ import SwiftUI
         watch(panel)
         window = panel
         home()
-        panel.orderFrontRegardless()
+        if !isAway { panel.orderFrontRegardless() }
         // Held, ⌥Space listens, and the keyboard stays with the app in front. Tapped, it opens the bar.
         model.voice.onTap = { window?.isKeyWindow == true ? fold() : summon() }
-        hotKey = HotKey(pressed: { FalconMenu.shared.close(); model.voice.press() }, released: { model.voice.release() })
+        hotKey = HotKey(pressed: { isAway ? WelcomeWindow.show() : listen() }, released: { model.voice.release() })
+    }
+
+    private static func listen() {
+        FalconMenu.shared.close()
+        model.voice.press()
     }
 
     /// Open the bar and put the cursor in it.
     static func summon() {
+        guard !isAway else { return WelcomeWindow.show() }
         FalconMenu.shared.close()
         window?.orderFrontRegardless()
         window?.makeKey()
