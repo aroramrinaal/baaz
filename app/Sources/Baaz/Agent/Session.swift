@@ -64,6 +64,12 @@ final class Session: @unchecked Sendable {
     private var clipboard = Clipboard.count
     /// The last act of which anything was carried out.
     private var begun = 0
+    /// A step of several parts is under way.
+    private(set) var isInWhole: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return inWhole }
+        set { lock.lock(); inWhole = newValue; lock.unlock() }
+    }
+    private var inWhole = false
     private let lock = NSLock()
 
     init(link: Link, eyes: Eyes, hands: Hands, ask: @escaping @MainActor (Question) async -> Question.Answer) {
@@ -99,6 +105,7 @@ final class Session: @unchecked Sendable {
 
     func stop() {
         stopping = true
+        isInWhole = false
         drop()
         queue.async {
             self.drop()  // for what came in meanwhile
@@ -167,7 +174,7 @@ final class Session: @unchecked Sendable {
         let mine = gates  // what an older gate still reports is thrown away
         return Gate(senses: .live(link: link, hands: hands, onHold: { [weak self] checking in
             self?.queue.async { if let self, self.gates == mine { self.checking = checking } }
-        }, ask: ask))
+        }, isInside: { [weak self] in self?.isInWhole ?? false }, ask: ask))
     }
 
     func close() {
@@ -276,6 +283,8 @@ final class Session: @unchecked Sendable {
         let start = Clock.ms()
         guard ticket == hands.ticket else { return }  // the user has taken over since
         if case .event("open", let what, _) = written, let path = what.first, path.hasPrefix("~/") || path.hasPrefix("/") {
+            hold(act)
+            defer { letGo(act) }
             await open(path: path, act: act, through: gate, ticket: ticket) { [self] outcome in
                 if ticket == hands.ticket, !Task.isCancelled { report(outcome, act: act, since: start, gate) }
             }
@@ -292,7 +301,9 @@ final class Session: @unchecked Sendable {
             return
         }
         if case .event(let name, let given, _) = written, Self.wholeSteps.contains(name) {
+            hold(act)
             await whole(name, given, act: act, on: list, through: gate, ticket: ticket)
+            letGo(act)
             return
         }
         if case .event("menu", let path, _) = written {
@@ -354,10 +365,12 @@ final class Session: @unchecked Sendable {
     func hold(_ act: Int) {
         link.send(["type": "hold", "act": act])
         queue.async { self.checking = true }
+        isInWhole = true
     }
 
     func letGo(_ act: Int) {
-        link.send(["type": "resume", "act": act, "let_go": false])
+        isInWhole = false
+        link.send(["type": "resume", "act": act, "let_go": true])
         queue.async { self.checking = false }
     }
 

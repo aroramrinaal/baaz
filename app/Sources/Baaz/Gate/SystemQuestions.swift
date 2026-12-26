@@ -16,6 +16,12 @@ enum SystemQuestions {
         return Set(all.compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }).contains { NSRunningApplication(processIdentifier: $0).map(owns) ?? false }
     }
 
+    /// The app in front, as if macOS were not asking anything.
+    static var front: NSRunningApplication? {
+        let front = NSWorkspace.shared.frontmostApplication
+        return front.map(owns) == true ? appBelow() : front
+    }
+
     /// The app the user was in before macOS put its question in front.
     static func appBelow() -> NSRunningApplication? {
         let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []

@@ -44,7 +44,6 @@ extension Session {
         case "save", "pick": await file(name, given, act: act, through: gate, ticket: ticket, end)
         case "rename": await rename(given, act: act, on: list, through: gate, ticket: ticket, end)
         default:
-            hold(act)
             var answer = Question.Answer.yes
             let result = await AppStep.carryOut(name, given) { [ask] app in
                 if gate.hasOrderToClose { return true }
@@ -56,7 +55,6 @@ extension Session {
             case .trouble(let why): end(.skipped(why))
             case .refused: end(.refused(answer))
             }
-            letGo(act)
         }
     }
 

@@ -12,7 +12,7 @@ enum FilePanel {
 
     /// The dialog that is open in the app in front. Only on Reach's queue.
     static func open() -> Found? {
-        guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() else { return nil }
+        guard let front = SystemQuestions.front, front.processIdentifier != getpid() else { return nil }
         let app = AXRead.app(front.processIdentifier)
         for window in AXRead.elements(AXRead.value(app, "AXWindows")) {
             for panel in [window] + AXRead.elements(AXRead.value(window, "AXChildren")).filter({ AXRead.text(AXRead.value($0, "AXRole")) == "AXSheet" }) {
@@ -46,7 +46,7 @@ enum FilePanel {
 
     /// Whether the keyboard is in the field with that name. Only on Reach's queue.
     static func hasKeyboard(_ id: String) -> Bool {
-        guard let front = NSWorkspace.shared.frontmostApplication, let focused = AXRead.element(AXRead.value(AXRead.app(front.processIdentifier), "AXFocusedUIElement")) else { return false }
+        guard let front = SystemQuestions.front, let focused = AXRead.element(AXRead.value(AXRead.app(front.processIdentifier), "AXFocusedUIElement")) else { return false }
         return AXRead.text(AXRead.value(focused, "AXIdentifier")) == id
     }
 

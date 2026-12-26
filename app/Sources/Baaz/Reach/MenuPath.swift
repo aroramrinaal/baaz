@@ -8,7 +8,7 @@ enum MenuPath {
     enum Found { case item(AXUIElement, pid_t, CGPoint), trouble(String) }
 
     static func find(_ path: String) -> Found {
-        guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != getpid(), let bar = AXRead.element(AXRead.value(AXRead.app(app.processIdentifier), "AXMenuBar")) else { return .trouble("the app in front has no menus") }
+        guard let app = SystemQuestions.front, app.processIdentifier != getpid(), let bar = AXRead.element(AXRead.value(AXRead.app(app.processIdentifier), "AXMenuBar")) else { return .trouble("the app in front has no menus") }
         let steps = path.split(whereSeparator: { ">›→".contains($0) }).map(plain).filter { !$0.isEmpty }
         guard steps.count > 1 else { return .trouble("menu takes a path, such as \"File > New\"") }
         var here = bar, point = CGPoint.zero

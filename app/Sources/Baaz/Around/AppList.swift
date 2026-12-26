@@ -15,7 +15,7 @@ final class AppList: @unchecked Sendable {
     private var numbers: [pid_t: Int] = [:], last = 0
 
     func now() -> [Entry] {
-        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let front = SystemQuestions.front?.processIdentifier
         let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated && $0.processIdentifier != getpid() }
         lock.lock(); defer { lock.unlock() }
         let alive = Set(apps.map(\.processIdentifier))

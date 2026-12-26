@@ -76,10 +76,9 @@ extension Reach {
 
     private static func inUse() -> NSRunningApplication? {
         if let spotlight = PlaceReader.openSpotlight() { return spotlight }
-        let front = NSWorkspace.shared.frontmostApplication
+        let front = SystemQuestions.front
         let focused = AXRead.element(AXRead.value(AXUIElementCreateSystemWide(), "AXFocusedUIElement")).map(AXRead.pid)
         if let focused, focused != getpid(), focused != front?.processIdentifier, let app = NSRunningApplication(processIdentifier: focused), !SystemQuestions.owns(app) { return app }
-        if let front, SystemQuestions.owns(front) { return SystemQuestions.appBelow() }
         return front?.processIdentifier == getpid() ? nil : front
     }
 
@@ -115,7 +114,12 @@ extension Reach {
     /// A file opens without a double click, also when something lies over it.
     func opening(_ file: Control, in pid: pid_t) -> Gate.Direct {
         Gate.Direct(place: { [self] in await ask { Self.place(of: file) } }, deed: "double", press: { [self] in
-            await ask {
+            // Finder lets it pass without a word while another app is in front.
+            if let finder = NSRunningApplication(processIdentifier: file.owner ?? pid), !finder.isActive {
+                finder.activate()
+                for _ in 0..<12 where !finder.isActive { try? await Task.sleep(for: .milliseconds(40)) }
+            }
+            return await ask {
                 // Finder may have drawn its list anew since.
                 for file in [file, Presser.again(file, pid: file.owner ?? pid)].compactMap({ $0 }) {
                     let answer = AXUIElementPerformAction(file.element, "AXOpen" as CFString)

@@ -39,7 +39,7 @@ enum AppStep {
             case .unknown(let why): return .trouble(why)
             }
         } else {
-            guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid() else { return .trouble("name the app") }
+            guard let front = SystemQuestions.front, front.processIdentifier != getpid() else { return .trouble("name the app") }
             (app, called) = (front, front.localizedName ?? "the app")
         }
         switch name {
