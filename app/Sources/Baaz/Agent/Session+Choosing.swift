@@ -14,11 +14,16 @@ extension Session {
             return await gate.pass(click, act: act, ticket: ticket)
         }
         if let trouble = await Opener.open("Finder") { return .skipped(trouble) }
-        let typed = await gate.pass(.text(file.title), act: act, ticket: ticket)
+        // Up to the first blank, which would open a preview; from there Tab goes on by name.
+        let start = String(file.title.prefix { !$0.isWhitespace })
+        let typed = await gate.pass(.text(start), act: act, ticket: ticket)
         guard case .done = typed else { return typed }
-        for _ in 0..<10 {
+        try? await Task.sleep(for: .milliseconds(250))
+        for _ in 0..<30 where !Task.isCancelled {
             if await Reach.shared.ask({ Reach.isChosen(file) }) { return typed }
-            try? await Task.sleep(for: .milliseconds(60))
+            let moved = await gate.pass(.event("key", ["tab"], []), act: act, ticket: ticket)  // the next one by name
+            guard case .done = moved else { return moved }
+            try? await Task.sleep(for: .milliseconds(40))
         }
         return .skipped("“\(file.title)” lies under another window and could not be chosen")
     }

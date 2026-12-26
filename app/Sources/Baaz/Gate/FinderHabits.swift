@@ -26,6 +26,8 @@ enum FinderHabits {
         // A document or a folder only shows itself. What has another ending, or an app's, may run something.
         case .press("double") where place.spot.sort == .control && files.contains(place.spot.role):
             return isDocument(place.spot.label)
+        // Onto a folder, never onto the bin.
+        case .drop(let from): return AppHabits.isFinder(from.app) && files.contains(from.spot.role) && ["AXImage", "AXTextField"].contains(place.spot.role) && !Risky.namesBin(place.spot.label)
         // Letters outside a field choose the file that begins with them.
         case .write: return !place.spot.isField && !place.spot.isSecure
         // ⌘D makes a copy, and ⌥⌘V moves what was copied.

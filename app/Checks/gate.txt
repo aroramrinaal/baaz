@@ -257,3 +257,5 @@ write | what=SecureTextField | app=com.apple.finder => ask
 # A dialog that only tells something
 press | what=Button | label=OK | app=com.apple.finder | dialog=You can’t paste “a” into itself. | buttons=1 => pass
 press | what=Button | label=OK | app=com.apple.finder | dialog=You can’t paste “a” into itself. => unclear
+drop | from what=Image | from label=a.txt | what=Image | label=archive | app=com.apple.finder => pass
+drop | from what=Image | from label=a.txt | what=Image | label=Trash | app=com.apple.finder => ask
