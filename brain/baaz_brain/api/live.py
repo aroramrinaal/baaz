@@ -58,7 +58,7 @@ class Did(BaseModel):
 class ActError(BaseModel):
     type: Literal["error"]
     act: int = Field(ge=0)
-    error: str = Field(max_length=500)
+    error: str = Field(max_length=20_000)
 
 
 class Told(BaseModel):

@@ -8,7 +8,7 @@ import Foundation
 enum GateRules {
     enum Verdict: Equatable { case pass, ask, unclear }
 
-    static func judge(_ deed: Deed, at place: Place) -> Verdict { CalmApps.settles(strict(deed, at: place), deed, at: place) }
+    static func judge(_ deed: Deed, at place: Place) -> Verdict { FinderHabits.isHarmless(deed, at: place) ? .pass : CalmApps.settles(strict(deed, at: place), deed, at: place) }
 
     private static func strict(_ deed: Deed, at place: Place) -> Verdict {
         switch deed {

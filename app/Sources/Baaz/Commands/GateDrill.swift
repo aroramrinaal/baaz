@@ -15,6 +15,12 @@ enum GateDrill {
     private static let file = Place(pid: 1, app: "com.apple.finder", appName: "Finder", spot: Spot(sort: .control, role: "AXRow", label: "report.pdf", identity: 6))
     private static let item = Place(pid: 1, app: "com.apple.finder", appName: "Finder", window: "Downloads", spot: Spot(sort: .control, role: "AXMenuItem", label: "Move to Trash", identity: 7))
 
+    private static func dockItem(_ about: String) -> Place {
+        var place = Place(pid: 2, app: "com.apple.dock.helper", appName: "DockHelper", spot: Spot(sort: .control, role: "AXMenuItem", label: "Remove from Dock", identity: 8))
+        place.about = about
+        return place
+    }
+
     /// Returns how many went wrong.
     static func play() async -> Int {
         var right = 0, wrong = 0
@@ -22,9 +28,9 @@ enum GateDrill {
             let got = await stage.log
             if got == wanted { right += 1; if Arguments.has("all") { print("ok     \(story)") } } else { wrong += 1; print("WRONG  \(story)\n         wanted \(wanted)\n         got    \(got)") }
         }
-        func tell(_ story: String, _ scene: GateStage.Scene, _ programs: [String], _ wanted: [String]) async {
+        func tell(_ story: String, _ scene: GateStage.Scene, _ programs: [String], _ wanted: [String], _ request: String = "") async {
             let stage = GateStage(scene)
-            await stage.play(programs)
+            await stage.play(programs, for: request)
             await expect(story, stage, wanted)
         }
 
@@ -45,6 +51,8 @@ enum GateDrill {
         await tell("moving, scrolling, waiting and drawing go straight through", .init(at: send), ["«move!5,5»", "«scroll!-3»", "«noop!»", "«mark!1,1,2,2»", "«right!5,5»"], ["move 5,5", "scroll -3", "noop ", "mark 1,1,2,2", "right 5,5"])
 
         await tell("a permission of macOS is never given, nor is the user asked", .init(at: permission, risky: false), ["«click!5,5»"], ["hold", "resume", "skipped"])
+        await tell("the Dock icon the user named goes without a question", .init(at: dockItem("Preview"), risky: true), ["«click!5,5»"], ["hold", "click 5,5", "resume"], "take Preview out of the Dock")
+        await tell("the one beside it does not", .init(at: dockItem("Warp"), answer: .no), ["«click!5,5»"], ["hold", "ask", "refused no"], "take Preview out of the Dock")
         await tell("double click", .init(at: send, answer: .no), ["«double!5,5»"], ["hold", "ask", "refused no"])
         await tell("mouse down on Send asks", .init(at: send, answer: .no), ["«mousedown!5,5»"], ["hold", "ask", "refused no"])
         await tell("down and up on one spot is one question", .init(at: send), ["«mousedown!5,5»", "«mouseup!»"], ["hold", "ask", "mousedown 5,5", "resume free", "hold", "mouseup ", "resume"])

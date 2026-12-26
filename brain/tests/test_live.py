@@ -234,6 +234,7 @@ async def test_a_screen_that_never_changes_is_not_waited_for_long():
         ('«answer!"It is called "my note.txt"."»', 'It is called "my note.txt".'),
         ('«done!"Renamed to \\"a\\" and "b""»', 'Renamed to "a" and "b"'),
         ('«done!"Plain."»', "Plain."),
+        ('«done!"Ho gaya.""»', "Ho gaya."),
     ],
 )
 async def test_quotes_inside_an_ending_do_not_cut_it_off(answer, words):
@@ -243,3 +244,11 @@ async def test_quotes_inside_an_ending_do_not_cut_it_off(answer, words):
     await app.run(lambda: app.finals())
     reader = ril.Reader()
     assert reader.feed(app.finals()[0])[-1][2] == [words]
+
+
+async def test_quotes_in_a_menu_path_do_not_break_it():
+    app = App(ScriptedChat(['«menu!"File > Compress "plan.txt""»']))
+    app.look()
+    app.session.say("zip it")
+    await app.run(lambda: app.finals())
+    assert ril.Reader().feed(app.finals()[0])[-1][2] == ['File > Compress "plan.txt"']

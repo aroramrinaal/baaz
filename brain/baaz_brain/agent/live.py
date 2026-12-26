@@ -144,6 +144,7 @@ class LiveSession:
         self.hits: dict[int, str] = {}  # what a click without a number landed on
         self.warned = False
         self.surely = False
+        self.heard = ""  # what the Mac said last about what was done
         self.turned_at = 0.0  # when the last turn ended, also one of waiting
         self.missed = 0  # how many of the last actions could not be carried out
         self.asked = ""  # the user's latest words
@@ -166,6 +167,7 @@ class LiveSession:
             self.hold = 0
             self.since_said = self.worked = self.checks = 0
             self.warned = False
+            self.heard = ""
             self.said_at = now()
             self.wake.set()
 
@@ -180,7 +182,7 @@ class LiveSession:
         self.wake.set()
 
     def error(self, act: int, message: str) -> None:
-        self.errors.setdefault(act, []).append(message)
+        self.errors.setdefault(act, []).append(message if len(message) <= 900 else message[:899] + "…")
 
     def tell(self, act: int, text: str) -> None:
         """What came of an action that does not show on the screen."""
@@ -430,7 +432,9 @@ class LiveSession:
         if kind == "done" or self.prose == 2:
             act = act.rstrip() + "\n«done!»"
             self.prose = 0
-        act = ril.whole_ending(text, ril.quoted_end(act))
+        act = ril.whole_menu(text, ril.whole_ending(text, ril.quoted_end(act)))
+        if self.heard and (parse(act) or ("", ""))[0] == "done" and not (parse(act) or ("", ""))[1].strip('" '):
+            act = ril.ending("done", self.heard)
         named = controls.named(act) if controls else act
         moved_on = frame.changed is True and (controls is None or "Different now" in news or "The Mac says" in news)
         stuck = False
@@ -523,6 +527,7 @@ class LiveSession:
     def _news(self, frame: Frame, controls: ControlList | None) -> str:
         """What the last action changed, for the model now and for a second look later."""
         if told := self.told.pop(self.need, ""):
+            self.heard = told if self.surely else ""
             if self.surely:  # what the Mac itself says about an app needs no second look
                 self.worked, self.surely = self.worked - 1, False
             if self.steps:

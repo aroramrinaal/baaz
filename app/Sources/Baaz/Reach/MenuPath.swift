@@ -13,7 +13,9 @@ enum MenuPath {
         guard steps.count > 1 else { return .trouble("menu takes a path, such as \"File > New\"") }
         var here = bar, point = CGPoint.zero
         for (depth, step) in steps.enumerated() {
-            let items = entries(of: here), fitting = items.filter { $0.name == step }
+            let items = entries(of: here), same = items.filter { $0.name == step }
+            // "Compress" is enough for Compress “plan.txt”, as long as only one begins like that.
+            let fitting = same.isEmpty ? items.filter { $0.name.hasPrefix(step) } : same
             guard let next = fitting.first, fitting.count == 1 else {
                 let names = items.map(\.title).filter { !$0.isEmpty }.prefix(40).joined(separator: ", ")
                 return .trouble(fitting.isEmpty ? "there is no \(steps[depth]) there, only: \(names)" : "there are several \(steps[depth]) there")
@@ -38,7 +40,7 @@ enum MenuPath {
         }
     }
 
-    private static func plain(_ title: some StringProtocol) -> String {
-        title.lowercased().replacingOccurrences(of: "…", with: "").replacingOccurrences(of: "...", with: "").trimmingCharacters(in: .whitespaces)
+    static func plain(_ title: some StringProtocol) -> String {
+        title.lowercased().filter { !"“”\"‘’'".contains($0) }.replacingOccurrences(of: "…", with: "").replacingOccurrences(of: "...", with: "").trimmingCharacters(in: .whitespaces)
     }
 }

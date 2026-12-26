@@ -139,7 +139,7 @@ class ControlList(BaseModel):
 
         head, mark, body = act.partition("«")
         event = body.partition("!")[0].strip()
-        if event in ("fill", "rename", "select", "replace"):  # what is typed stays as it is
+        if event in ("fill", "rename", "select", "replace", "choose"):  # what is typed stays as it is
             return head + mark + NUMBER.sub(name, body, count=1)
         return act if event in ("type", "open", "done", "fail", "answer", "note", "menu", "copy", "save", "pick", *AGENDA) else head + mark + NUMBER.sub(name, body)
 

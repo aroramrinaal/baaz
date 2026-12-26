@@ -5,7 +5,7 @@ import CoreGraphics
 import Foundation
 
 extension Session {
-    static let wholeSteps = AppStep.names.union(["copy", "rename", "jump", "select", "replace", "save", "pick"])
+    static let wholeSteps = AppStep.names.union(["copy", "rename", "jump", "select", "replace", "save", "pick", "choose"])
 
     static func problem(_ name: String, _ given: [String]) -> String? {
         switch name {
@@ -13,6 +13,7 @@ extension Session {
         case "rename": given.count == 2 && Numbers.read(given[0]) != nil && !given[1].isEmpty ? nil : "rename takes the number of a file and its new name: rename!#12,\"new name\""
         case "select": given.count == 2 && Numbers.read(given[0]) != nil ? nil : "select takes the number of a text and words in it: select!#3,\"these words\""
         case "replace": given.count == 3 && Numbers.read(given[0]) != nil ? nil : "replace takes the number of a text, words that are in it, and what goes there instead: replace!#3,\"old words\",\"new words\""
+        case "choose": given.count == 2 && Numbers.read(given[0]) != nil ? nil : "choose takes the number of a menu button and the entry in it: choose!#5,\"JPEG\""
         case "save", "pick": fileProblem(name, given)
         case "jump":
             ["top", "bottom"].contains(given.first ?? "") && (given.count == 1 || given.count == 2 && Numbers.read(given[1]) != nil || given.count == 3 && Double(given[1]) != nil && Double(given[2]) != nil)
@@ -36,6 +37,7 @@ extension Session {
             let problem = await Reach.shared.ask { ScrollState.jump(toEnd: given[0] == "bottom", at: point) }
             end(problem.map { .skipped($0) } ?? .done(Clock.ms()))
         case "select", "replace": await select(given, act: act, on: list, through: gate, ticket: ticket, end)
+        case "choose": await choose(given, act: act, on: list, through: gate, ticket: ticket, end)
         case "save", "pick": await file(name, given, act: act, through: gate, ticket: ticket, end)
         case "rename": await rename(given, act: act, on: list, through: gate, ticket: ticket, end)
         default:
@@ -52,6 +54,16 @@ extension Session {
             case .refused: end(.refused(answer))
             }
             letGo(act)
+        }
+    }
+
+    /// What is chosen is judged like a click on it; opening the menu does nothing yet.
+    private func choose(_ given: [String], act: Int, on list: Listing?, through gate: Gate, ticket: Int, _ end: (Gate.Outcome, String?) -> Void) async {
+        guard let number = Numbers.read(given[0]), let button = list?.control(number), Dropdown.roles.contains(button.role) else { return end(.skipped("that is not a menu button; for anything else use click!"), nil) }
+        guard await Reach.shared.ask({ Dropdown.open(button.element) }) else { return end(.skipped("its menu did not open; click it and look"), nil) }
+        switch await Reach.shared.ask({ Dropdown.find(given[1], in: button.element) }) {
+        case .trouble(let why): end(.skipped(why), nil)
+        case .entry(let entry): end(await gate.pass(Reach.shared.direct(menu: entry), at: button.center, act: act, ticket: ticket), nil)
         }
     }
 

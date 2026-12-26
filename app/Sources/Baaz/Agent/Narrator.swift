@@ -49,6 +49,7 @@ enum Narrator {
         case "select": ("text.cursor", "Select “\(short(arguments.last ?? ""))”")
         case "save": ("square.and.arrow.down", "Save as “\(short(arguments.first ?? ""))”")
         case "pick": ("folder", "Choose “\(short(arguments.first?.split(separator: "/").last.map(String.init) ?? ""))”")
+        case "choose": ("filemenu.and.selection", "Choose “\(short(arguments.last ?? ""))”")
         case "jump": arguments.first == "top" ? ("arrow.up.to.line", "Go to the top") : ("arrow.down.to.line", "Go to the end")
         case "menu": ("filemenu.and.selection", "Choose “\(short(arguments.first?.split(separator: ">").last.map(String.init) ?? ""))”")
         case "remind": ("checklist", "Add reminder “\(short(arguments.first ?? ""))”")

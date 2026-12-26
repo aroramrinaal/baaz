@@ -81,6 +81,9 @@ final class Gate: @unchecked Sendable {
         return outcome
     }
 
+    /// The same action may go on another way after a step of it that did not work.
+    func forgive() { spoilt = nil }
+
     func begin(_ ticket: Int) {
         self.ticket = ticket
         hasAsked = false
@@ -136,7 +139,7 @@ final class Gate: @unchecked Sendable {
             Diary.note("   gate never: a question of macOS")
             return .blocked(.skipped(SystemQuestions.words))
         }
-        let verdict = GateRules.judge(deed, at: place)
+        let verdict = DockHabits.isFree(deed, at: place, request: wanted) ? .pass : GateRules.judge(deed, at: place)
         Diary.note("   gate \(verdict): \(place.appName) \(place.spot.sort) \(place.spot.role) “\(Secrets.masked(place.spot.label))” \(place.sites.first ?? "")")
         if verdict != .pass, !(isShared && deed.isReturn), !GateRules.isGrave(deed, at: place), ordered.covers(deed, at: place, typed: written) {
             Diary.note("   the user asked for it")

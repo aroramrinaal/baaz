@@ -98,6 +98,10 @@ struct ControlWalk {
                 keep(element, role: role, subrole: subrole, values: values, frame: frame, clip: clip, away: Self.way(to: frame, from: clip))
             }
         }
+        // The menu of a drop-down hangs from its button and has a size once it is open.
+        if detailed, Dropdown.roles.contains(role) {
+            for child in children where AXRead.text(AXRead.value(child, "AXRole")) == "AXMenu" { visit(child, clip: .infinite, depth: depth + 1) }
+        }
         guard !Self.whole.contains(role) else { return }
         for child in rows(of: element, role: role) ?? (role == "AXWindow" ? toolbarFirst(children) : children) { visit(child, clip: clip, depth: depth + 1) }
     }

@@ -8,7 +8,7 @@ from .ril import EVENTS
 
 # Whole or nothing: they are carried out only once they are complete, so holding them back until then costs no time.
 AGENDA = ("remind", "event", "agenda", "change", "remove")
-WHOLE = ("quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick")
+WHOLE = ("quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick", "choose")
 PRESSES = ("click", "right", "middle", "double", "triple", "drag", "key", "open", "fill", "menu", *WHOLE, *AGENDA)
 # Their words may hold quotes, and only the whole answer shows where they end.
 ENDINGS = ("done", "fail", "answer")

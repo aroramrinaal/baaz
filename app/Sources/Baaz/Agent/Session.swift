@@ -305,10 +305,14 @@ final class Session: @unchecked Sendable {
             report(.skipped("that place is the icon of \(icon) in the Dock. If you mean something in the Dock, use its number from the list; for an app use open! or quit!"), act: act, since: start, gate)
             return
         }
-        if case .event("double", _, let holding) = written, holding.isEmpty, let list, let file = Numbers.numbers(in: written).first.flatMap(list.control), file.isFile,
+        if case .event(let name, _, let holding) = written, name == "double" || name == "click", holding.isEmpty, let list, let file = Numbers.numbers(in: written).first.flatMap(list.control), file.isFile,
            let point = await Reach.shared.whereabouts(of: file, in: list.pid) {
-            report(await gate.pass(Reach.shared.opening(file), at: point, act: act, ticket: ticket), act: act, since: start, gate)
-            return
+            let outcome = await gate.pass(name == "double" ? Reach.shared.opening(file) : Reach.shared.choosing(file), at: point, act: act, ticket: ticket)
+            // Where that does not work and nothing lies over it, a real click will do.
+            if case .skipped = outcome, !(await Reach.shared.ask { PlaceReader.isCovered(point, for: file.owner ?? list.pid) }) {} else {
+                return report(outcome, act: act, since: start, gate)
+            }
+            gate.forgive()
         }
         guard let step = await placed(written, on: list) else {
             Diary.note("#\(act) NOT done (its control is gone)")

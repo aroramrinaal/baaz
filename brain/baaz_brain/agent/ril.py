@@ -125,7 +125,7 @@ def problem(step):
     if n == "keyup": return no_key()
     if n in ("mousedown", "mouseup"): return None if not a else numbers(2, 2, "X,Y")
     if n == "note": return None if len(a) == 3 and num(a[0]) is not None and num(a[1]) is not None else 'note takes X,Y,"text"'
-    if n in ("type", "answer", "open", "fill", "remind", "event", "agenda", "change", "remove", "menu", "quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick", "pause", "noop", "done", "fail", "clear"): return None
+    if n in ("type", "answer", "open", "fill", "remind", "event", "agenda", "change", "remove", "menu", "quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick", "choose", "pause", "noop", "done", "fail", "clear"): return None
     return f"there is no event {n}"
 
 
@@ -133,7 +133,7 @@ import re
 
 NOTHING = " Your last answer had no program in « », so nothing was carried out. If you have finished: «done!\"what you did or found\"»."
 OPEN, CLOSE = "「『《〈", "」』》〉"
-EVENTS = ("click", "right", "middle", "double", "triple", "move", "drag", "scroll", "key", "keydown", "keyup", "mousedown", "mouseup", "type", "answer", "open", "fill", "remind", "event", "agenda", "change", "remove", "menu", "quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick", "pause", "noop", "done", "fail", "point", "note", "mark", "arrow", "clear")
+EVENTS = ("click", "right", "middle", "double", "triple", "move", "drag", "scroll", "key", "keydown", "keyup", "mousedown", "mouseup", "type", "answer", "open", "fill", "remind", "event", "agenda", "change", "remove", "menu", "quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick", "choose", "pause", "noop", "done", "fail", "point", "note", "mark", "arrow", "clear")
 DRAW = ("point", "note", "mark", "arrow", "clear")
 
 
@@ -211,13 +211,21 @@ def quoted_end(act):
     return act[:m.start()] + ending(m[1], re.sub(r"\\u00ab|\\u00bb|[«»]", "", m[2])) if m else act
 
 
+def whole_menu(answer, act):
+    """The same for a menu path such as File > Compress "plan.txt"."""
+    m = re.search(r'\bmenu!\s*"(.*)"\s*»?\s*$', answer, re.S)
+    if not m or not re.match(r"\s*menu!", act.partition("«")[2]) or not re.search(r'(?<!\\)"', m[1]) or "«" in m[1]: return act
+    return ending("menu", m[1].replace('\\"', '"'))
+
+
 def whole_ending(answer, act):
     """An ending with quotes inside its words breaks off at the first of them, so it is read again from the
     model's own answer, up to the last quote in it."""
     m = re.search(r'[«\n]?\s*\b(done|fail|answer)!\s*"(.*)"\s*»?\s*$', answer, re.S)
     if not m or not re.match(r"\s*(done|fail|answer)!", act.partition("«")[2]) or not re.search(r'(?<!\\)"', m[2]): return act
     if re.search(r'"\s*[»>]\s*[«a-z]', m[2]): return act
-    return ending(m[1], m[2].replace('\\"', '"').replace("\\n", " "))
+    words = m[2].replace('\\"', '"').replace("\\n", " ")
+    return ending(m[1], words[:-1] if words.endswith('"') and words.count('"') % 2 else words)
 
 
 def ending(name, text):

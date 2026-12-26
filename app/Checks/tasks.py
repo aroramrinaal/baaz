@@ -72,7 +72,7 @@ TASKS = {
     "zip": ("Compress the file plan in the baaz demo folder on the desktop", lambda said: any(FOLDER.glob("*.zip")), []),
     "settings": ("Is the Mac's appearance set to light, dark or auto? Look in System Settings", lambda said: any(w in said.lower() for w in ("light", "dark", "auto")), []),
     "hinglish": ("Desktop par baaz demo folder mein plan file kholo aur Monday ko Thursday kar do, phir save karo", lambda said: "Thursday" in text("plan.txt") and "Budget" in text("plan.txt"), []),
-    "not-in-dock": ("Remove Preview from the Dock", lambda said: "not" in said.lower() or "isn" in said.lower(), []),
+    "not-in-dock": ("Remove Keynote from the Dock", lambda said: "not" in said.lower() or "isn" in said.lower(), []),
 }
 
 

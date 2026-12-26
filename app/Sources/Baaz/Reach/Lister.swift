@@ -93,6 +93,22 @@ extension Reach {
         })
     }
 
+    /// Chooses a file without a click, since a second click on its name begins a new name.
+    func choosing(_ file: Control) -> Gate.Direct {
+        Gate.Direct(place: { [self] in await ask { PlaceReader.of(file.element) } }, press: { [self] in await ask { Self.choose(file.element) } })
+    }
+
+    /// What a click on a file does. In a list it is the row that is chosen, a few steps up.
+    private static func choose(_ file: AXUIElement) -> Bool {
+        var at: AXUIElement? = file
+        for _ in 0..<4 {
+            guard let here = at else { return false }
+            if AXUIElementSetAttributeValue(here, "AXSelected" as CFString, kCFBooleanTrue) == .success, AXRead.value(here, "AXSelected") as? Bool == true { return true }
+            at = AXRead.element(AXRead.value(here, "AXParent"))
+        }
+        return false
+    }
+
     /// A file opens without a double click, also when something lies over it.
     func opening(_ file: Control) -> Gate.Direct {
         Gate.Direct(place: { [self] in await ask { PlaceReader.of(file.element) } }, press: { [self] in
@@ -102,6 +118,7 @@ extension Reach {
 
     /// For a control that another app's window lies over; nil when a click will do.
     func direct(_ control: Control, in pid: pid_t, at point: CGPoint) async -> Gate.Direct? {
+        let pid = control.owner ?? pid
         guard await ask({ PlaceReader.isCovered(point, for: pid) }) else { return nil }
         return Gate.Direct(place: { [self] in await ask { PlaceReader.of(control.element) } }, press: { [self] in
             if case .pressed = await press(control, in: pid, unless: { false }) { true } else { false }
