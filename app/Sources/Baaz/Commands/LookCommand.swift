@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // `Baaz look`: start capture, then time a few looks.
 // Capture starts off the main actor, because the main thread is blocked until it has.
 // --ticks sets how many looks to take, --out writes the last frame to a JPEG file.

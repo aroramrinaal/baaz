@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // The marks the agent leaves on the screen: faint click rings, points, circles and arrows.
 // They fade after 5 s; clear! fades everything right away.
 

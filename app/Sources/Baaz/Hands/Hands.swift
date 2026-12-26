@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // Carries out RIL steps, in order, on its own queue.
 // A step with a problem is not carried out; events carry Hands.mark so that UserWatch passes over them.
 

@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // What is wrong with a step, in words the user can act on; nil when the hands can carry it out.
 // The words name what was written and what the event takes, so the brain can put it right.
 

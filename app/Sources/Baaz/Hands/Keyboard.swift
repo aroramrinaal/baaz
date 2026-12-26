@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // The keys the hands press: what is held down, the flags that go with it, and the autorepeat while held.
 // Modifiers go down and up as events, or macOS keeps them held; the autorepeat runs on the hands' queue.
 

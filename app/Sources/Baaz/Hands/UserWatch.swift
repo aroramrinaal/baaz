@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // Notices the user's own hands while Baaz is at work: Esc, a click, a scroll, a key, or the pointer moving
 // on purpose. Baaz's events carry Hands.mark and are passed over. It only listens, on a thread of its own,
 // and only while there is something to stop. Which key it was is not looked at, apart from Baaz's own two.

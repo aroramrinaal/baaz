@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // The display to capture and the settings to capture it with: the main one, without Baaz's own windows.
 // It is stretched to a square, because the models point much more accurately on one; places on it are
 // parts of the width and the height, so nothing has to be turned back.

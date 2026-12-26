@@ -1,3 +1,4 @@
+# Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 # pyright: basic, reportOptionalSubscript=false, reportOptionalMemberAccess=false, reportArgumentType=false
 # RIL, read while the model writes it (the Mac's Ril.swift in Python): events as they complete.
 # A step is (event, name, args, keys), (text, typed) or (bad, what); a bad step is not carried out.

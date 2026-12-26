@@ -1,3 +1,4 @@
+# Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 # A live session: screenshots in, one action out, again and again, in RIL.
 # It acts only on a screenshot taken after the last action was done; only the newest one is sent.
 # With a screenshot may come the numbered controls on it. Before the task ends, and when it goes round

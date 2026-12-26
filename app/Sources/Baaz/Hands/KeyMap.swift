@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // The names a RIL event may use for keys: modifiers, key codes, typed characters, and the user's layout.
 // Modifiers go down and up as events, or macOS keeps them held; layout is main-thread only.
 

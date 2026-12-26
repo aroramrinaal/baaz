@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // Where the pointer is, whether a button is held, and every mouse event the hands send.
 // Drags, and moves with the button held, go in ten small steps so apps see them as drags.
 

@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // One connection to the brain: a screenshot every 100 ms while working, actions down to the hands.
 // Actions are carried out in order; one counts as done once the hands have got through all of it.
 // The action's text is sent whole as it grows; each piece goes to the gate as soon as it is complete,

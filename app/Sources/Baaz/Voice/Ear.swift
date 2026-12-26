@@ -10,7 +10,7 @@ final class Ear: Hearing, @unchecked Sendable {
     private var kept = Data()
     private var released = false, over = false
 
-    /// Measured on 26 Dec 2026: "translit" with "auto" gave clean words in the letters people type Hinglish
+    /// Measured: "translit" with "auto" gave clean words in the letters people type Hinglish
     /// in, live and final alike. App names as key terms changed nothing, except that silence came back as
     /// the whole list, so there are none.
     private static let manner = [URLQueryItem(name: "turns", value: "manual"), URLQueryItem(name: "language", value: "auto"), URLQueryItem(name: "mode", value: "translit")]

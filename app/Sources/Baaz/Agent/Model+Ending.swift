@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // Whether an action ends the request (done, fail or answer), and what it says to the user.
 // Any other action gives nil, and the work goes on.
 

@@ -1,3 +1,4 @@
+# Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 # What the model is told in a live session. Today's date goes with it: without it "5 January" is a guess.
 # UNITS is the largest X and Y the model may write; the app maps them onto the screen.
 

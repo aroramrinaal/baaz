@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // The newest picture of the main display, without Baaz's own windows, as a JPEG.
 // Only the current start may publish a frame or geometry; a pause or display change can race.
 

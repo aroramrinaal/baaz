@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // Capturing the screen, and recovering when it goes blind: the eyes, capture flag and retry turn.
 // Model owns the session epoch and trouble; Sight calls back so open and seeAgain stay in order.
 

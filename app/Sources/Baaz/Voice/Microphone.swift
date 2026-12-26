@@ -1,5 +1,5 @@
 // The microphone, on only between start and stop. What it hears is handed on and never kept.
-// An audio queue and not a capture session: measured on 27 Dec 2026 with an iPhone as the microphone, the
+// An audio queue and not a capture session: measured with an iPhone as the microphone, the
 // first sound came after 0.14 to 0.28 s, against 2.2 s, and whatever is said before that is lost.
 // Nothing here is done on the main thread. The audio queue is kept between holds, stopped.
 

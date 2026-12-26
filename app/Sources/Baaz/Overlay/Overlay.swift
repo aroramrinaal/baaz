@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // On top of the screen, for the user only: capture leaves out its windows; clicks go through.
 // The agent's cursor (a small amber arrowhead) glides to its action with a faint ring on click;
 // point!, mark! and arrow! fade after 5 s; note! stays until the user closes it or clear!.

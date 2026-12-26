@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // Notes the agent leaves on the screen: glass panels placed near the action, closed by the user or clear!.
 // A note stays until it is closed; closing fades it out before taking it off the screen.
 

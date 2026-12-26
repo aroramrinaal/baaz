@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // The agent's cursor: a small amber arrowhead that glides to its action and fades when idle.
 // Busy sessions keep it visible longer; reset cancels the idle fade.
 

@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // Sends our events to the app Baaz is working on, stamped with Hands.mark so that UserWatch passes over them.
 // The waits between events go through here too, so every pause is timed the same way.
 

@@ -1,6 +1,6 @@
 # Python project for the brain. Run with "python -m baaz_brain" from this folder.
 # An editable install is unreliable: macOS can hide files in .venv, and Python skips hidden .pth.
-# agent/ril.py is copied code, so ruff leaves its formatting alone.
+# agent/ril.py is adapted from FlashCUA (see licenses/CREDITS.md), so ruff leaves its formatting alone.
 
 [project]
 name = "baaz-brain"

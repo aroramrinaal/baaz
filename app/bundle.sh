@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build Baaz.app from the release binary. Set BAAZ_SIGN_IDENTITY=- for an ad hoc build.
 # macOS ties Accessibility and Screen Recording to the signature. An ad hoc one changes with every build, so
-# without a certificate Baaz is to be known by its identifier. That is for development only: any app could
-# claim the same identifier. A build for others needs a real certificate.
+# without a certificate Baaz is known by its identifier alone. Any app could claim the same identifier, so
+# only a build signed with a real certificate should be passed on.
 
 set -euo pipefail
 cd "$(dirname "$0")"

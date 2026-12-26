@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // RIL, read while the model writes it: every event as soon as it is complete, at > or ».
 // Typed text is handed out as it arrives; a name that breaks off comes out as bad.
 

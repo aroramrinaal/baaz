@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // What the bar and card show, and the life of a session: paused, connecting, ready, working.
 // Paused means nothing is captured or clicked; every event from an old session is ignored.
 // A failed start is not retried: it says why, pauses and gives the request back to the field.

@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // `Baaz overlay`: play «...» programs from the arguments on the overlay with dry hands.
 // --every spaces the programs, --hold adds time after the last one before quitting.
 

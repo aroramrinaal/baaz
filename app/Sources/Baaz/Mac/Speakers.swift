@@ -29,7 +29,7 @@ enum Speakers {
         return answer == noErr && device != kAudioObjectUnknown ? device : nil
     }
 
-    private static func read<Value>(_ what: AudioObjectPropertySelector, _ start: Value, scope: AudioObjectPropertyScope = kAudioDevicePropertyScopeOutput, of device: AudioObjectID? = nil) -> Value? {
+    private static func read<Value: BitwiseCopyable>(_ what: AudioObjectPropertySelector, _ start: Value, scope: AudioObjectPropertyScope = kAudioDevicePropertyScopeOutput, of device: AudioObjectID? = nil) -> Value? {
         guard let device = device ?? usual(kAudioHardwarePropertyDefaultOutputDevice) else { return nil }
         var address = AudioObjectPropertyAddress(mSelector: what, mScope: scope, mElement: kAudioObjectPropertyElementMain)
         var value = start, size = UInt32(MemoryLayout<Value>.size)
@@ -37,7 +37,7 @@ enum Speakers {
         return AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr ? value : nil
     }
 
-    private static func write<Value>(_ what: AudioObjectPropertySelector, _ value: Value) -> Bool {
+    private static func write<Value: BitwiseCopyable>(_ what: AudioObjectPropertySelector, _ value: Value) -> Bool {
         guard let device = usual(kAudioHardwarePropertyDefaultOutputDevice) else { return false }
         var address = AudioObjectPropertyAddress(mSelector: what, mScope: kAudioDevicePropertyScopeOutput, mElement: kAudioObjectPropertyElementMain)
         var value = value, canSet = DarwinBoolean(false)

@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // The monotonic clock in milliseconds, for the pauses between events and the times sent up.
 // mach_absolute_time only ever rises, so a step's timing never goes backwards when the wall clock moves.
 
