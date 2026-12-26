@@ -16,6 +16,12 @@ final class AppShelf: @unchecked Sendable {
         return held
     }
 
+    /// Just after the start it may still be reading.
+    func ready() async -> AppIndex {
+        for _ in 0..<60 where index.isEmpty && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+        return index
+    }
+
     func refresh() {
         lock.lock(); defer { lock.unlock() }
         guard !reading, read.map({ Date.now.timeIntervalSince($0) > 60 }) ?? true else { return }

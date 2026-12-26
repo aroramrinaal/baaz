@@ -7,12 +7,13 @@ import re
 from .ril import EVENTS
 
 # Whole or nothing: they are carried out only once they are complete, so holding them back until then costs no time.
-PRESSES = ("click", "right", "middle", "double", "triple", "drag", "key")
+PRESSES = ("click", "right", "middle", "double", "triple", "drag", "key", "open", "fill")
 WATCHED = (*PRESSES, "type")
 NEAR = 12
 SOON_MS = 1000
 SOON_IN_FIELD_MS = 3000
 MOST = 5
+MOST_MOVING = 15  # when the screen changes each time, as with "+" or the next month
 STUCK = "Stopped: the same step did nothing several times"
 
 _EVENT = re.compile(r"\s*(" + "|".join(EVENTS) + r")!(.*)", re.S)
@@ -33,6 +34,7 @@ class Repeats:
     def forget(self) -> None:
         self.last: tuple[str, str] | None = None
         self.done = 0
+        self.idle = 0
         self.held = 0
         self.in_field = False  # the app says that the last click went into a text field
 
@@ -57,10 +59,10 @@ class Repeats:
         if self.last is None or self.last[0] != event[0]:
             return False
         name, about = event
-        if name == "key" and _steps(about):
+        if name == "key" and steps_along(about):
             return False
         old = self.last[1]
-        if name in ("key", "type"):
+        if name in ("key", "type") or "#" in about or "#" in old:
             return old == about if whole else old.startswith(about)
         here, there = _numbers(about), _numbers(old)
         return len(here) == len(there) and all(
@@ -70,12 +72,19 @@ class Repeats:
     def hold(self) -> None:
         self.held += 1
 
-    def note(self, act: str) -> None:
+    def is_enough(self, *, moved_on: bool) -> bool:
+        """Whether doing it once more is one time too many."""
+        idle = 0 if moved_on and not self.in_field else self.idle
+        return idle + 1 >= MOST or self.done + 1 >= MOST_MOVING
+
+    def note(self, act: str, *, moved_on: bool = False) -> None:
         """An action that was let through; looking and drawing do not count."""
         event = parse(act)
         if event is None or event[0] in ("noop", "pause", "point", "note", "mark", "arrow", "clear"):
             return
-        self.done = self.done + 1 if self.is_again(act) else 1
+        again = self.is_again(act)
+        self.done = self.done + 1 if again else 1
+        self.idle = self.idle + 1 if again and (self.in_field or not moved_on) else 1
         self.held = 0
         self.in_field = False
         self.last = event
@@ -90,7 +99,7 @@ class Repeats:
                 "Your click went into a text field, which has the keyboard now: go on with type!, "
                 "or with key!cmd,a first to replace what is in it. Do not click it again."
             )
-        if not self.held and self.done < 2:
+        if not self.held and self.idle < 2:
             return ""
         name, about = self.last
         done = f"You already did «{name}!{about}» and it was carried out; do not do it again."
@@ -105,7 +114,7 @@ class Repeats:
         return f"{done} Wait with «noop!», or try another way."
 
 
-def _steps(about: str) -> bool:
+def steps_along(about: str) -> bool:
     *held, key = [part.strip().strip('"').lower() for part in about.split(",")]
     return key in _STEPPING and not (held and key == "space")  # cmd+space opens Spotlight and closes it
 

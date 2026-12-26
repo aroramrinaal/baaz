@@ -243,11 +243,15 @@ import SwiftUI
             if self.local == nil { self.run?.end(.failed, "Lost the connection to the brain. Ask again in a moment.") }
             self.retry()
         } }
-        s.onAction = { [weak s] number, text, final in Task { @MainActor in
+        s.onAction = { [weak s] number, text, final, name in Task { @MainActor in
             guard let s, self.session === s, self.state != .off, self.local == nil, self.run?.isLive == true else { return }
-            if let move = Narrator.move(text, number: number, in: FrontApp.shared.name) { self.run?.add(move) }
+            if let move = Narrator.move(text, number: number, in: FrontApp.shared.name, calling: name) { self.run?.add(move) }
             guard final else { return }
             if let end = Model.ending(text) { self.finish(end.failed ? .failed : .done, end.text) } else { self.state = .working }
+        } }
+        s.onChecking = { [weak s] number in Task { @MainActor in
+            guard let s, self.session === s, self.local == nil else { return }
+            self.run?.add(Narrator.secondLook(number))
         } }
         s.onRefused = { [weak s] answer in Task { @MainActor in
             guard let s, self.session === s, self.local == nil else { return }

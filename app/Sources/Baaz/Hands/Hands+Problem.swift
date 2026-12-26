@@ -21,6 +21,8 @@ extension Hands {
         case "point": return numbers(2...2, "X,Y")
         case "note": return a.count == 3 && Double(a[0]) != nil && Double(a[1]) != nil ? nil : "note takes X,Y,\"text\""
         case "mark", "arrow": return numbers(4...4, "X1,Y1,X2,Y2")
+        case "open": return a.count == 1 ? nil : "open takes the name of an app or a web address, in quotes"
+        case "fill": return a.count == 2 ? nil : "fill takes #N,\"text\""
         case "type", "answer", "pause", "noop", "done", "fail", "clear": return nil
         default: return "there is no event \(n)"
         }

@@ -8,7 +8,7 @@ struct ControlWalk {
     private static let mostControls = 400, mostPlaces = 5000, deepest = 60
     private static let asked = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXEnabled", "AXPosition", "AXSize", "AXChildren"]
     static let usable: Set<String> = Control.fields.union(Control.toggles).union([
-        "AXButton", "AXLink", "AXMenuButton", "AXPopUpButton", "AXTab", "AXMenuItem", "AXMenuBarItem", "AXDisclosureTriangle", "AXRow", "AXCell", "AXIncrementor",
+        "AXButton", "AXLink", "AXMenuButton", "AXPopUpButton", "AXTab", "AXMenuItem", "AXMenuBarItem", "AXDisclosureTriangle", "AXRow", "AXCell", "AXIncrementor", "AXSlider", "AXDateTimeArea", "AXTimeField", "AXDateField", "AXColorWell",
     ])
     /// These are usually only there to look at, but some apps let you press them.
     private static let maybe: Set<String> = ["AXImage", "AXGroup", "AXStaticText", "AXHeading"]
@@ -19,14 +19,21 @@ struct ControlWalk {
     private let deadline: Double
     private var places = 0
     private var said: [String] = []
+    private var away = 0
+    private var texts: [Captions.Text] = []
     private var inDialog = false
+    /// Also what fields hold, what is out of view, and what is in an open menu or popover.
+    private let detailed: Bool
+    private var layer = ""
+    private static let mostAway = 24
 
-    private init(deadline: Double) { self.deadline = deadline }
+    private init(deadline: Double, detailed: Bool) { self.deadline = deadline; self.detailed = detailed }
 
-    static func scene(of pid: pid_t, within milliseconds: Double = 900) -> Scene? {
+    static func scene(of pid: pid_t, within milliseconds: Double = 900, detailed: Bool = false) -> Scene? {
         guard AXIsProcessTrusted(), pid != getpid() else { return nil }
         let app = AXRead.app(pid)
-        var walk = ControlWalk(deadline: Clock.ms() + milliseconds)
+        var walk = ControlWalk(deadline: Clock.ms() + milliseconds, detailed: detailed)
+        if detailed { walk.openMenus(app) }
         if let window = AXRead.window(of: app) {
             let about = AXRead.values(window, ["AXTitle", "AXPosition", "AXSize", "AXSubrole", "AXChildren"])
             walk.scene.title = AXRead.text(about["AXTitle"]) ?? ""
@@ -34,12 +41,17 @@ struct ControlWalk {
             // A sheet has to be answered before anything under it can be used.
             let sheet = AXRead.elements(about["AXChildren"]).first { AXRead.text(AXRead.value($0, "AXRole")) == "AXSheet" }
             walk.inDialog = sheet != nil || isDialog(AXRead.text(about["AXSubrole"]))
+            walk.layer = sheet != nil ? "sheet" : ""
             walk.visit(sheet ?? window, clip: walk.scene.window, depth: 0)
             walk.inDialog = false
+            walk.layer = ""
         }
         for item in AXRead.elements(AXRead.element(AXRead.value(app, "AXMenuBar")).flatMap { AXRead.value($0, "AXChildren") }) {
             walk.menuBar(item)
         }
+        if detailed { walk.scene.focused = AXRead.element(AXRead.value(app, "AXFocusedUIElement")) }
+        walk.scene.isCut = walk.isOver
+        if detailed { walk.nameNameless() }
         walk.scene.dialog = walk.said.joined(separator: " ")
         return walk.scene
     }
@@ -60,26 +72,65 @@ struct ControlWalk {
             guard let frame, frame.width > 1, frame.height > 1 else { return }  // closed
             clip = frame
         }
-        let wasInDialog = inDialog
-        defer { inDialog = wasInDialog }
+        let wasInDialog = inDialog, wasLayer = layer
+        defer { inDialog = wasInDialog; layer = wasLayer }
         if Self.isDialog(subrole) { inDialog = true }
+        if role == "AXPopover" { layer = "popover" } else if role == "AXMenu" { layer = "menu" } else if role == "AXSheet" { layer = "sheet" } else if inDialog, !wasInDialog { layer = "dialog" }
         if inDialog, said.count < 30, role == "AXStaticText" || role == "AXHeading", let text = Self.ownText(element, values) { said.append(String(text.prefix(300))) }
 
         let children = AXRead.elements(values["AXChildren"])
-        if let frame, frame.width > 1, frame.height > 1, clip.contains(CGPoint(x: frame.midX, y: frame.midY)), (values["AXEnabled"] as? Bool) != false {
-            keep(element, role: role, subrole: subrole, values: values, frame: frame)
+        if detailed, role == "AXStaticText" || role == "AXHeading", texts.count < 400, let frame, Self.shows(frame, in: clip), let words = Self.ownText(element, values), words.count <= 60 {
+            texts.append(Captions.Text(words: Self.short(words), frame: frame, layer: layer))
+        }
+        // A popover may reach beyond what it is in.
+        if role == "AXPopover", let frame { clip = frame }
+        if let frame, frame.width > 1, frame.height > 1, (values["AXEnabled"] as? Bool) != false {
+            if detailed ? Self.shows(frame, in: clip) : clip.contains(CGPoint(x: frame.midX, y: frame.midY)) {
+                keep(element, role: role, subrole: subrole, values: values, frame: frame, clip: clip)
+            } else if detailed, away < Self.mostAway, Control.fields.contains(role) || Control.toggles.contains(role) || ["AXButton", "AXPopUpButton"].contains(role) {
+                away += 1
+                keep(element, role: role, subrole: subrole, values: values, frame: frame, clip: clip, away: Self.way(to: frame, from: clip))
+            }
         }
         guard !Self.whole.contains(role) else { return }
         for child in rows(of: element, role: role) ?? (role == "AXWindow" ? toolbarFirst(children) : children) { visit(child, clip: clip, depth: depth + 1) }
     }
 
-    private mutating func keep(_ element: AXUIElement, role: String, subrole: String?, values: [String: CFTypeRef], frame: CGRect) {
+    private mutating func nameNameless() {
+        let captions = Captions(texts: texts)
+        for place in scene.controls.indices where scene.controls[place].label.isEmpty {
+            let words = captions.name(for: scene.controls[place])
+            if !words.isEmpty { scene.controls[place].hint = words }
+        }
+    }
+
+    /// Enough of it to be seen and clicked.
+    private static func shows(_ frame: CGRect, in clip: CGRect) -> Bool {
+        let shown = frame.intersection(clip)
+        return !shown.isNull && shown.width >= min(8, frame.width * 0.6) && shown.height >= min(8, frame.height * 0.6)
+    }
+
+    private static func way(to frame: CGRect, from clip: CGRect) -> String {
+        if frame.midY >= clip.maxY - 8 { return "down" }
+        if frame.midY <= clip.minY + 8 { return "up" }
+        return frame.midX > clip.midX ? "right" : "left"
+    }
+
+    private mutating func keep(_ element: AXUIElement, role: String, subrole: String?, values: [String: CFTypeRef], frame: CGRect, clip: CGRect, away: String = "") {
         let secure = AXRead.isSecure(role: role, subrole: subrole)
-        guard Self.usable.contains(role) || Self.maybe.contains(role) || secure, let label = Self.label(of: element, values, secure: secure) else { return }
+        guard Self.usable.contains(role) || Self.maybe.contains(role) || secure else { return }
+        let named = Self.label(of: element, values, secure: secure)
+        // Without a name the model still has the picture, and the place.
+        guard let label = named ?? (detailed && !Self.maybe.contains(role) && !["AXRow", "AXCell"].contains(role) ? "" : nil) else { return }
         // Asking what can be done costs another trip, so only for what has a name of its own.
         if !secure, Self.maybe.contains(role), !AXRead.actions(element).contains("AXPress") { return }
         var control = Control(element: element, role: secure ? "AXSecureTextField" : subrole == "AXTabButton" ? "AXTabButton" : role, label: label, frame: frame, isSecure: secure)
         if Control.toggles.contains(role), let on = AXRead.value(element, "AXValue") as? NSNumber { control.state = on.stringValue }
+        if detailed {
+            (control.layer, control.away, control.clip) = (layer, away, clip)
+            if label.isEmpty { control.hint = AXRead.text(AXRead.value(element, "AXIdentifier")).map(Self.short) ?? "" }
+            if !secure, Self.holding.contains(role) { control.value = Self.held(AXRead.value(element, "AXValue")) }
+        }
         scene.controls.append(control)
     }
 
@@ -100,6 +151,22 @@ struct ControlWalk {
         let values = AXRead.values(item, ["AXRole", "AXTitle", "AXPosition", "AXSize", "AXEnabled"])
         guard let title = AXRead.text(values["AXTitle"]), let frame = AXRead.frame(values), frame.width > 1, (values["AXEnabled"] as? Bool) != false else { return }
         scene.controls.append(Control(element: item, role: "AXMenuBarItem", label: Self.short(title), frame: frame))
+    }
+
+    private static let holding = Control.fields.union(["AXPopUpButton", "AXSlider", "AXIncrementor", "AXDateTimeArea", "AXTimeField", "AXDateField"])
+
+    private static func held(_ value: CFTypeRef?) -> String {
+        if let date = value as? Date { return date.formatted(date: .long, time: .shortened) }
+        if let number = value as? NSNumber { return number.stringValue }
+        return AXRead.text(value).map(short) ?? ""
+    }
+
+    /// A menu that is open belongs to the item it hangs from, or to nothing but the app.
+    private mutating func openMenus(_ app: AXUIElement) {
+        let bar = AXRead.element(AXRead.value(app, "AXMenuBar")).flatMap { AXRead.value($0, "AXSelectedChildren") }
+        var menus = AXRead.elements(bar).flatMap { AXRead.elements(AXRead.value($0, "AXChildren")) }
+        menus += AXRead.elements(AXRead.value(app, "AXChildren")).filter { AXRead.text(AXRead.value($0, "AXRole")) == "AXMenu" }
+        for menu in menus { visit(menu, clip: .infinite, depth: 1) }
     }
 
     /// A window's main buttons come before its content, which may use up the time.

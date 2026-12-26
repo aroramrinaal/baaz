@@ -58,9 +58,25 @@ struct PlaceReader {
         return (0..<40).contains(point.y - frame.minY)
     }
 
+    /// A control itself, whatever lies over it.
+    static func of(_ element: AXUIElement) -> Place { PlaceReader().read(element, takesKeys: false) }
+
+    /// Whether a click there would go to a window of another app.
+    static func isCovered(_ point: CGPoint, for pid: pid_t) -> Bool {
+        guard let top = owners(at: point).first(where: { $0 != dock }) else { return false }
+        return top != pid && !isHelper(top, of: pid)
+    }
+
+    private static var dock: pid_t? { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier }
+    /// Open panels and menus may be drawn by a process of the system on behalf of the app.
+    private static func isHelper(_ top: pid_t, of pid: pid_t) -> Bool {
+        guard let app = NSRunningApplication(processIdentifier: top) else { return true }
+        return app.bundleIdentifier?.hasPrefix("com.apple.") == true
+    }
+
     static func focus() -> Place {
         guard AXIsProcessTrusted() else { return front() }
-        if isSpotlightOpen() { return Place(app: AppHabits.spotlight, appName: "Spotlight", spot: Spot(sort: .control, role: "AXTextField", subrole: "AXSearchField")) }
+        if openSpotlight() != nil { return Place(app: AppHabits.spotlight, appName: "Spotlight", spot: Spot(sort: .control, role: "AXTextField", subrole: "AXSearchField")) }
         let everything = AXUIElementCreateSystemWide()
         _ = AXRead.app(getpid())  // sets the time limit for every question
         var focused = AXRead.element(AXRead.value(everything, "AXFocusedUIElement"))
@@ -103,11 +119,13 @@ struct PlaceReader {
     }
 
     /// Spotlight has the keyboard without being the app in front. Closed, it has no window.
-    private static func isSpotlightOpen() -> Bool {
-        windows().contains { window in
-            guard bounds(window).width >= 300, (window[kCGWindowAlpha as String] as? Double ?? 0) > 0, let pid = window[kCGWindowOwnerPID as String] as? pid_t else { return false }
-            return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier?.lowercased() == AppHabits.spotlight
+    static func openSpotlight() -> NSRunningApplication? {
+        for window in windows() {
+            guard bounds(window).width >= 300, (window[kCGWindowAlpha as String] as? Double ?? 0) > 0, let pid = window[kCGWindowOwnerPID as String] as? pid_t,
+                  let app = NSRunningApplication(processIdentifier: pid), app.bundleIdentifier?.lowercased() == AppHabits.spotlight else { continue }
+            return app
         }
+        return nil
     }
 
     // Reading it

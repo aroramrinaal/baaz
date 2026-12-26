@@ -9,6 +9,7 @@ import struct
 import pytest
 
 from baaz_brain.agent import ril
+from baaz_brain.agent.checker import Checker
 from baaz_brain.agent.live import Frame, LiveOptions, LiveSession
 from baaz_brain.api.live import read_frame
 
@@ -32,9 +33,9 @@ class ScriptedChat:
 
 
 class App:
-    def __init__(self, chat: ScriptedChat, **options):
+    def __init__(self, chat: ScriptedChat, checker: Checker | None = None, **options):
         self.sent: list[dict] = []
-        self.session = LiveSession(chat, self.receive, LiveOptions(noop_ms=0, **options))
+        self.session = LiveSession(chat, self.receive, LiveOptions(**{"noop_ms": 0, "quiet_ms": 0, "typed_ms": 0} | options), checker)
         self.frames = 0
         self.clock = 1000.0
 

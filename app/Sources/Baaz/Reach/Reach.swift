@@ -14,17 +14,17 @@ final class Reach: @unchecked Sendable {
     }
 
     /// The controls of an app. A page that was only just asked for gets up to two seconds to appear.
-    func look(at app: NSRunningApplication) async -> Scene? {
+    func look(at app: NSRunningApplication, detailed: Bool = false) async -> Scene? {
         let pid = app.processIdentifier
         let woken = await ask { self.web.wake(app) }
-        var scene = await ask { ControlWalk.scene(of: pid) }
+        var scene = await ask { ControlWalk.scene(of: pid, detailed: detailed) }
         guard woken else { return scene }
         var before = -1
         for _ in 0..<10 where !Task.isCancelled {
             if let scene, scene.hasPage, scene.controls.count == before { break }
             before = scene?.controls.count ?? -1
             try? await Task.sleep(for: .milliseconds(200))
-            scene = await ask { ControlWalk.scene(of: pid) }
+            scene = await ask { ControlWalk.scene(of: pid, detailed: detailed) }
         }
         return scene
     }

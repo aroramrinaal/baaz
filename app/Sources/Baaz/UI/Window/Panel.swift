@@ -27,7 +27,14 @@ import SwiftUI
             // Started now, so that the first words do not wait for it.
             if Permission.key.isGranted, Permission.microphone.isGranted { Task.detached { _ = try? await Brain.shared.find() } }
             // For trying things out: `--ask "Safari kholo"` asks as if it had been typed.
+            // `--then "…"` asks for one more thing once that has ended.
             if let request = Arguments.value("ask") { model.typed = request; model.send() }
+            if let next = Arguments.value("then") {
+                while model.run?.outcome == nil { try? await Task.sleep(for: .milliseconds(200)) }
+                try? await Task.sleep(for: .seconds(2))
+                model.typed = next
+                model.send()
+            }
         }
         app.run()
     }

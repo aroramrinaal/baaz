@@ -41,6 +41,8 @@ enum GateRules {
         if spot.isField || quiet.contains(spot.role) || quiet.contains(spot.subrole) { return .pass }
         if spot.label.isEmpty { return Risky.isRisky(dialog: place.dialog) ? .ask : .unclear }
         if spot.isContent, !Risky.isRisky(dialog: place.dialog) { return .unclear }
+        // The little cross at the end of a field empties only that field.
+        if spot.emptiesField, !Risky.isRisky(dialog: place.dialog) { return .unclear }
         return Risky.needsYes(label: spot.label, called: spot.label, role: spot.role, isField: false, dialog: place.dialog) ? .ask : .unclear
     }
 

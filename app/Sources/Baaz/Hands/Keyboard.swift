@@ -16,8 +16,7 @@ final class Keyboard {
     func type(_ t: String) {
         for line in t.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             if line.offset > 0 { tap(CGKeyCode(kVK_Return), []) }
-            var u = Array(line.element.utf16)[...]
-            while !u.isEmpty { var n = min(20, u.count); if n < u.count, UTF16.isLeadSurrogate(u[u.startIndex + n - 1]) { n -= 1 }; let c = Array(u.prefix(n)); u = u.dropFirst(n)
+            for c in TextPieces.of(line.element) {
                 for down in [true, false] { let e = CGEvent(keyboardEventSource: poster.src, virtualKey: 0, keyDown: down); e?.flags = []; if down { e?.keyboardSetUnicodeString(stringLength: c.count, unicodeString: c) }; poster.post(e) }; poster.gap(1) }
         }
     }

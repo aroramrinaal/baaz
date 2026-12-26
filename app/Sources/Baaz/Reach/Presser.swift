@@ -40,8 +40,8 @@ enum Presser {
         guard let role = AXRead.text(values["AXRole"]), let frame = AXRead.frame(values), frame.width > 1, frame.height > 1, (values["AXEnabled"] as? Bool) != false else { return nil }
         let secure = AXRead.isSecure(role: role, subrole: AXRead.text(values["AXSubrole"]))
         guard secure == control.isSecure, secure || role == control.role || control.role == "AXTabButton" else { return nil }
-        guard ControlWalk.label(of: control.element, values, secure: secure) == control.label else { return nil }
-        return Control(element: control.element, role: control.role, label: control.label, frame: frame, isSecure: secure, state: control.state)
+        guard ControlWalk.label(of: control.element, values, secure: secure) ?? "" == control.label else { return nil }
+        return Control(element: control.element, role: control.role, label: control.label, frame: frame, isSecure: secure, state: control.state, layer: control.layer, clip: control.clip)
     }
 
     /// Whether a click at its centre would reach it. Baaz's own bar lets clicks through.

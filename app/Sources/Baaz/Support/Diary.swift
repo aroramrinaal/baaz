@@ -21,6 +21,6 @@ enum Diary {
 
     /// An action in RIL without what it types.
     static func quiet(_ ril: String) -> String {
-        ril.replacing(#/type!"((?:[^"\\]|\\.)*)"?/#) { "type!(\($0.output.1.count) letters)" }
+        ril.replacing(#/(type!|fill!#\d+,\s*)"((?:[^"\\]|\\.)*)"?/#) { "\($0.output.1)(\($0.output.2.count) letters)" }
     }
 }

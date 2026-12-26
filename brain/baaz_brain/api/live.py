@@ -1,7 +1,7 @@
 # The app's live connection: screenshots in, actions out.
-# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer,changed,moving}, JPEG) or say, did, error, hold, resume,
-# stop. Between hold and resume the app checks an action, or asks the user about it.
-# Brain -> app: hello {protocol, units}, action {n, frame, final, text}, turn, stopped, error.
+# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer,changed,moving,controls,reading}, JPEG) or controls,
+# say, did, error, hold, resume, stop. A list of controls comes before the first frame that names it. Between hold and resume the app checks an action, or asks the user about it.
+# Brain -> app: hello {protocol, units}, action {n, frame, list, final, text}, checking, checked, turn, stopped, error.
 
 import asyncio
 import json
@@ -11,6 +11,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
+from ..agent.checker import Checker
+from ..agent.controls import ControlList
 from ..agent.live import Frame, LiveSession
 from ..agent.live_prompt import UNITS
 from .deps import ProvidersDep
@@ -29,6 +31,12 @@ class FrameHeader(BaseModel):
     pointer: tuple[int, int] | None = None
     changed: bool | None = None  # since the last action; None when the app does not say
     moving: bool = False
+    controls: int | None = Field(default=None, ge=0)
+    reading: bool = False
+
+
+class Controls(ControlList):
+    type: Literal["controls"]
 
 
 class Say(BaseModel):
@@ -65,7 +73,7 @@ class Stop(BaseModel):
 
 
 Incoming = TypeAdapter(
-    Annotated[Say | Did | ActError | Hold | Resume | Stop, Field(discriminator="type")]
+    Annotated[Controls | Say | Did | ActError | Hold | Resume | Stop, Field(discriminator="type")]
 )
 
 
@@ -97,7 +105,7 @@ async def live(socket: WebSocket, providers: ProvidersDep):
     async def complain(text: str) -> None:
         await send({"type": "error", "code": "bad_message", "message": text, "retryable": False})
 
-    session = LiveSession(providers.live_chat, send)
+    session = LiveSession(providers.live_chat, send, checker=Checker(providers.check_chat))
     await send({"type": "hello", "protocol": PROTOCOL_VERSION, "units": list(UNITS)})
     loop = asyncio.create_task(session.run())
     try:
@@ -122,6 +130,8 @@ async def live(socket: WebSocket, providers: ProvidersDep):
                 )
                 continue
             match incoming:
+                case Controls():
+                    session.lists.add(incoming)
                 case Say(text=text):
                     session.say(text)
                 case Did(act=act, done=done, field=field):

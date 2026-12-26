@@ -182,3 +182,6 @@ key cmd+q | what=empty | request=Notes band karo => ordered
 key cmd+q | what=empty | request=Notes kholo => ask
 key cmd+backspace | app=com.apple.finder | what=Row | label=Report | request=send the report => ask
 write | what=SecureTextField | request=send my password => ask
+
+# The little cross at the end of a field
+press | what=Button | label=Clear => ask

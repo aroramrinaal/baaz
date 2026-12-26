@@ -2,6 +2,7 @@
 // Actions are carried out in order; one counts as done once the hands have got through all of it.
 // The action's text is sent whole as it grows; each piece goes to the gate as soon as it is complete,
 // and waits there for the ones before it. While the gate looks or asks, no screenshots are sent.
+// With a screenshot goes the number of the list of controls that belongs to it; see Lister.
 
 import Foundation
 
@@ -9,7 +10,10 @@ final class Session: @unchecked Sendable {
     nonisolated(unsafe) static var every = 100.0
 
     var onReady: (() -> Void)?
-    var onAction: ((_ number: Int, _ text: String, _ final: Bool) -> Void)?
+    /// `name` tells what a number in the text stands for.
+    var onAction: ((_ number: Int, _ text: String, _ final: Bool, _ name: @escaping (Int) -> String?) -> Void)?
+    /// The brain takes a second look before it goes on.
+    var onChecking: ((_ number: Int) -> Void)?
     var onTurn: (([String: Any]) -> Void)?
     var onError: ((String) -> Void)?
     var onClosed: (() -> Void)?
@@ -35,6 +39,7 @@ final class Session: @unchecked Sendable {
     private var acted = 0
     private var frames = 0
     private var stillness = Stillness()
+    private lazy var lister = Lister(queue: queue) { [weak self] in self?.tell($0) }
     private var working = false
     private var checking = false
     private var closed = false
@@ -70,6 +75,7 @@ final class Session: @unchecked Sendable {
         queue.async {
             self.gate.hear(request, alsoBefore: self.working)
             self.working = true
+            self.lister.forget()  // the user may have gone somewhere else since
             self.look(skipIfBusy: false)
             self.link.send(["type": "say", "text": text])
         }
@@ -120,9 +126,19 @@ final class Session: @unchecked Sendable {
         stillness.take(eyes.picture)
         guard let jpeg = eyes.look() else { return }
         var header: [String: Any] = ["n": frames, "t": Clock.ms(), "acted": acted, "changed": stillness.hasChanged, "moving": stillness.isMoving]
+        let list = lister.current(acted: acted, stillness)
+        if let id = list.id { header["controls"] = id }
+        header["reading"] = list.isReading
         if let p = eyes.pointer() { header["pointer"] = [p.0, p.1] }
         link.send(frame: header, jpeg: jpeg)
         frames += 1
+    }
+
+    /// Goes out before the first screenshot that names it.
+    private func tell(_ listing: Listing) {
+        let area = eyes.area
+        guard !closed, area.width > 1, area.height > 1 else { return }
+        link.send(listing.message { ((Int(($0.x - area.minX) / area.width * 999)), Int(($0.y - area.minY) / area.height * 999)) })
     }
 
     private func receive(_ message: [String: Any]) {
@@ -132,7 +148,11 @@ final class Session: @unchecked Sendable {
             onReady?()
         case "action":
             guard let n = message["n"] as? Int, let text = message["text"] as? String else { return }
-            action(n, text, final: message["final"] as? Bool ?? false)
+            action(n, text, final: message["final"] as? Bool ?? false, on: (message["list"] as? Int).flatMap(lister.listing))
+        case "checking":
+            Diary.note("#\(message["n"] ?? "") second look")
+            if let n = message["n"] as? Int { onChecking?(n) }
+        case "checked": Diary.note("#\(message["n"] ?? "") second look says \(message["verdict"] ?? "")")
         case "turn":
             if message["resting"] as? Bool == true { working = false }
             Diary.note("#\(message["n"] ?? "") model took \(message["model_ms"] ?? "") ms")
@@ -148,7 +168,7 @@ final class Session: @unchecked Sendable {
         }
     }
 
-    private func action(_ n: Int, _ text: String, final: Bool) {
+    private func action(_ n: Int, _ text: String, final: Bool, on list: Listing?) {
         guard !stopping, n >= order else { return }
         var act = acts[n] ?? Act()
         let grew = text.count > act.used
@@ -156,17 +176,17 @@ final class Session: @unchecked Sendable {
             let steps = act.reader.feed(text.dropFirst(act.used))
             act.used = text.count
             for step in steps where !act.bad {
-                if let problem = Hands.problem(step) {
+                if let problem = Hands.problem(Numbers.checked(step)) {
                     act.bad = true
                     link.send(["type": "error", "act": n, "error": problem])
                     continue
                 }
                 let gate = gate, ticket = hands.ticket
-                line.add { [weak self] in await self?.carryOut(step, act: n, through: gate, ticket: ticket) }
+                line.add { [weak self] in await self?.carryOut(step, act: n, on: list, through: gate, ticket: ticket) }
             }
         }
         if final, !act.final { Diary.note("#\(n) \(Diary.quiet(text))") }
-        if grew || (final && !act.final) { onAction?(n, text, final) }
+        if grew || (final && !act.final) { onAction?(n, text, final) { list?.name($0) } }
         if final { act.final = true }
         acts[n] = act
         if final, !text.contains("«noop!") { stillness.acted() }
@@ -187,9 +207,73 @@ final class Session: @unchecked Sendable {
         }
     }
 
-    private func carryOut(_ step: Step, act: Int, through gate: Gate, ticket: Int) async {
-        let start = Clock.ms(), outcome = await gate.pass(step, act: act, ticket: ticket)
-        if case .event("noop", _, _) = step {} else { Diary.note("#\(act) \(outcome.name) after \(Int(Clock.ms() - start)) ms") }
+    private func carryOut(_ written: Step, act: Int, on list: Listing?, through gate: Gate, ticket: Int) async {
+        let start = Clock.ms()
+        if case .event("open", let what, _) = written {
+            let problem = await Opener.open(what.first ?? "")
+            guard !Task.isCancelled else { return }
+            report(problem.map { .skipped($0) } ?? .done(Clock.ms()), act: act, since: start, gate)
+            return
+        }
+        if case .event("fill", let what, _) = written {
+            await fill(what, act: act, on: list, through: gate, ticket: ticket)
+            return
+        }
+        for number in Numbers.numbers(in: written) { Diary.note("   #\(number) is \(list?.control(number).map { "\($0.kind) “\($0.label)” \($0.layer) \($0.frame)" } ?? "unknown")") }
+        guard let step = await placed(written, on: list) else {
+            Diary.note("#\(act) NOT done (its control is gone)")
+            link.send(["type": "error", "act": act, "error": Self.missing(written, on: list)])
+            return
+        }
+        if case .event("click", _, let holding) = step, holding.isEmpty, let list, let control = Numbers.numbers(in: written).first.flatMap(list.control),
+           let point = hands.places("click", Self.arguments(step)).first, let direct = await Reach.shared.direct(control, in: list.pid, at: point) {
+            Diary.note("   covered by another window, so pressed directly")
+            report(await gate.pass(direct, at: point, act: act, ticket: ticket), act: act, since: start, gate)
+            return
+        }
+        report(await gate.pass(step, act: act, ticket: ticket), act: act, since: start, gate, isWaiting: step == .event("noop", [], []))
+    }
+
+    private static func missing(_ step: Step, on list: Listing?) -> String {
+        let last = list?.numbered.count ?? 0
+        if let number = Numbers.numbers(in: step).first(where: { $0 < 1 || $0 > last }) {
+            return "there is no control #\(number), the list ends at #\(last). What is not in the list, such as a day in a calendar, needs its place in the screenshot as X,Y without a #, as in click!512,340"
+        }
+        return "that control is not there any more, or cannot be seen; take it from the newest list, or scroll to it"
+    }
+
+    /// Goes into the field, selects what is in it and types over it, each of them through the gate.
+    private func fill(_ what: [String], act: Int, on list: Listing?, through gate: Gate, ticket: Int) async {
+        let start = Clock.ms()
+        guard let number = what.first.flatMap(Numbers.read), let control = list?.control(number), what.count == 2, control.isField && control.frame.height <= 80 || DateWriter.roles.contains(control.role) else {
+            report(.skipped("fill takes the number of a field of one line and the text; for anything else click there and use type"), act: act, since: start, gate)
+            return
+        }
+        if DateWriter.roles.contains(control.role) {
+            guard let step = await placed(.event("click", [what[0]], []), on: list) else { return report(.skipped("that field cannot be seen"), act: act, since: start, gate) }
+            let outcome = await gate.pass(step, act: act, ticket: ticket)
+            guard case .done = outcome, !Task.isCancelled else { return report(outcome, act: act, since: start, gate) }
+            let problem = await Reach.shared.ask { DateWriter.write(what[1], into: control) }
+            return report(problem.map { .skipped($0) } ?? .done(Clock.ms()), act: act, since: start, gate)
+        }
+        for step in [.event("click", [what[0]], []), .event("key", ["cmd", "a"], []), .text(what[1])] as [Step] {
+            guard let step = await placed(step, on: list) else {
+                report(.skipped("that field is not there any more, or cannot be seen"), act: act, since: start, gate)
+                return
+            }
+            let outcome = await gate.pass(step, act: act, ticket: ticket)
+            guard case .done = outcome else { report(outcome, act: act, since: start, gate); return }
+            // The field gets the keyboard, and may open its suggestions.
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+        }
+        report(.done(Clock.ms()), act: act, since: start, gate)
+    }
+
+    private static func arguments(_ step: Step) -> [String] { if case .event(_, let all, _) = step { all } else { [] } }
+
+    private func report(_ outcome: Gate.Outcome, act: Int, since start: Double, _ gate: Gate, isWaiting: Bool = false) {
+        if !isWaiting { Diary.note("#\(act) \(outcome.name) after \(Int(Clock.ms() - start)) ms") }
         switch outcome {
         case .done(let time): link.send(["type": "did", "act": act, "done": time, "field": gate.isInField])
         case .skipped(let why): link.send(["type": "error", "act": act, "error": why])
@@ -199,6 +283,20 @@ final class Session: @unchecked Sendable {
             stop()
             onRefused?(answer)
         }
+    }
+
+    /// The step with places for numbers; each control is looked up once more.
+    private func placed(_ step: Step, on list: Listing?) async -> Step? {
+        var places: [Int: [String]] = [:]
+        for number in Numbers.numbers(in: step) {
+            guard let list, let control = list.control(number), let point = await Reach.shared.whereabouts(of: control, in: list.pid),
+                  case .event(_, let there, _)? = hands.aim("move", at: point) else { return nil }
+            places[number] = there
+            if case .event(let name, _, _) = step, ["click", "double", "triple", "right"].contains(name), let called = list.name(number) {
+                DispatchQueue.main.async { Overlay.shared.lead(to: point, saying: Narrator.short(called)) }
+            }
+        }
+        return Numbers.replaced(step) { places[$0] }
     }
 
     private func lost() {

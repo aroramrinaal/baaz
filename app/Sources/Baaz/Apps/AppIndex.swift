@@ -7,6 +7,7 @@ struct AppIndex {
     static let empty = AppIndex([])
 
     let apps: [MacApp]
+    var isEmpty: Bool { apps.isEmpty }
     private var own: [String: Set<Int>] = [:]
     private var spoken: [String: Set<Int>] = [:]
     private var short: [String: Set<Int>] = [:]

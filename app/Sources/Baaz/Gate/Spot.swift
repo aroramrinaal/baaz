@@ -26,6 +26,9 @@ struct Spot: Equatable {
     var isField: Bool { sort == .control && (isSecure || Control.fields.contains(role)) }
     var isSearch: Bool { role == "AXSearchField" || subrole == "AXSearchField" }
     var hasManyLines: Bool { role == "AXTextArea" }
+    var emptiesField: Bool {
+        role == "AXButton" && frame.width > 0 && max(frame.width, frame.height) <= 30 && ["clear", "clear text", "clear search", "clear field", "cancel search"].contains(label.lowercased())
+    }
     var isMenuItem: Bool { role == "AXMenuItem" }
 
     /// Rows, pictures and running text show what somebody wrote. In a long one a risky word is content,

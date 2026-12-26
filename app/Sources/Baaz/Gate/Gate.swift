@@ -41,7 +41,8 @@ final class Gate: @unchecked Sendable {
     var typing: Int?, sending: (act: Int, place: Place)?
     /// Whether the last step was a click into a text field, which hardly shows in a screenshot.
     private(set) var isInField = false
-    private var spoilt: Int?, ticket = 0, hasAsked = false
+    private var spoilt: Int?, ticket = 0
+    private(set) var hasAsked = false
     private var menuYes: (deed: Deed, place: Place, until: Double)?
 
     init(senses: GateSenses) { self.senses = senses }
@@ -63,9 +64,7 @@ final class Gate: @unchecked Sendable {
     func pass(_ step: Step, act: Int, ticket: Int) async -> Outcome {
         // What comes after a step that was not carried out is not carried out either.
         guard spoilt != act else { return .dropped }
-        self.ticket = ticket
-        hasAsked = false
-        isInField = false
+        begin(ticket)
         let looks = looksFirst(step, act: act)
         if looks { senses.hold(act) }
         let outcome = await handle(step, act: act)
@@ -74,6 +73,12 @@ final class Gate: @unchecked Sendable {
         if case .skipped = outcome { spoilt = act }
         if looks { senses.resume(act, hasAsked) }
         return outcome
+    }
+
+    func begin(_ ticket: Int) {
+        self.ticket = ticket
+        hasAsked = false
+        isInField = false
     }
 
     private func looksFirst(_ step: Step, act: Int) -> Bool {

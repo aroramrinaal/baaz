@@ -4,7 +4,7 @@
 import Foundation
 
 enum Narrator {
-    static func move(_ ril: String, number: Int, in app: String = "") -> Move? {
+    static func move(_ ril: String, number: Int, in app: String = "", calling name: (Int) -> String? = { _ in nil }) -> Move? {
         var reader = RilReader()
         var typed = "", events: [(name: String, arguments: [String])] = []
         for step in reader.feed(Substring(ril)) {
@@ -15,9 +15,14 @@ enum Narrator {
             }
         }
         if !typed.isEmpty { return Move(id: number, symbol: "character.cursor.ibeam", label: "Type “\(short(typed))”", place: app) }
+        if let fill = events.first, fill.name == "fill" { return Move(id: number, symbol: "character.cursor.ibeam", label: "Type “\(short(fill.arguments.last ?? ""))”", place: app) }
         guard let event = events.first, let (symbol, label) = words(event.name, event.arguments) else { return nil }
-        return Move(id: number, symbol: symbol, label: label, place: app)
+        let thing = event.arguments.lazy.compactMap(Numbers.read).first.flatMap(name).map { " “\(short($0))”" } ?? ""
+        return Move(id: number, symbol: symbol, label: label + thing, place: app)
     }
+
+    /// Before it says that it is done, Baaz looks whether it is.
+    static func secondLook(_ number: Int) -> Move { Move(id: 1_000_000 + number, symbol: "checkmark.circle", label: "Check the result") }
 
     private static func words(_ name: String, _ arguments: [String]) -> (symbol: String, label: String)? {
         switch name {
@@ -32,6 +37,7 @@ enum Narrator {
         case "key": ("keyboard", "Press " + keys(arguments))
         case "keydown": ("keyboard", "Hold " + keys(arguments))
         case "keyup": ("keyboard", "Let go")
+        case "open": ("arrow.up.forward.app", "Open " + short(URL(string: arguments.first ?? "")?.host() ?? arguments.first ?? ""))
         case "point", "arrow": ("hand.point.up.left", "Point")
         case "mark": ("circle.dashed", "Circle")
         case "note": ("note.text", "Leave a note")
