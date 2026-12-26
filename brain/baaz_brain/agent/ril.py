@@ -207,7 +207,7 @@ def program(answer, over, one=False):
 def quoted_end(act):
     """An ending whose words came without quotes would be cut off at the first comma."""
     m = re.search(r"«\s*(done|fail|answer)!\s*([^\"\s»][^»]*)»\s*$", act)
-    return act[:m.start()] + ending(m[1], m[2]) if m else act
+    return act[:m.start()] + ending(m[1], re.sub(r"\\u00ab|\\u00bb|[«»]", "", m[2])) if m else act
 
 
 def ending(name, text):

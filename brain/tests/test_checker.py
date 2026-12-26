@@ -4,6 +4,7 @@ import asyncio
 
 from test_live import JPEG, App, ScriptedChat, text_of
 
+from baaz_brain.agent import ril
 from baaz_brain.agent.checker import Checker, read
 from baaz_brain.agent.controls import ControlList
 from baaz_brain.agent.live import Frame
@@ -169,6 +170,7 @@ async def test_what_the_mac_says_about_a_step_reaches_the_model_and_the_steps():
 async def test_an_ending_without_quotes_is_not_cut_off_at_a_comma():
     app, *_ = await play(["«done!Sabse sasta BA, 73,775»"], [])
     assert app.finals() == ['«done!"Sabse sasta BA, 73,775"»']
+    assert ril.quoted_end("«done!\\u00abAdded, two»") == '«done!"Added, two"»'
 
 
 async def test_the_model_is_told_which_language_to_write():
