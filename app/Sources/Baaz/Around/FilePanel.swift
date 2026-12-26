@@ -24,6 +24,17 @@ enum FilePanel {
         return nil
     }
 
+    /// The name in a save dialog, when that button is the one that saves. Only on Reach's queue.
+    static func nameSaved(by button: AXUIElement) -> String? {
+        guard AXRead.text(AXRead.value(button, "AXIdentifier")) == "OKButton", let panel = open(), let name = panel.name, let own = panel.button, CFEqual(own, button) else { return nil }
+        return value(name)
+    }
+
+    /// For the model, since nothing on the screen shows that a file was written.
+    static func outcome(of name: String) async -> String {
+        await wait(atMost: 1500) { open() == nil } ? "It was saved as “\(name)” with the format and the folder the dialog showed." : "The dialog is still open; it may be asking something, so look at it."
+    }
+
     static func wait(atMost milliseconds: Double, until isRight: @escaping () -> Bool) async -> Bool {
         let end = Clock.ms() + milliseconds
         while Clock.ms() < end, !Task.isCancelled {

@@ -14,6 +14,8 @@ enum FinderHabits {
         "as icons", "as list", "as columns", "as gallery",
     ]
 
+    static func isDocument(_ name: String) -> Bool { documents.contains((name as NSString).pathExtension.lowercased()) }
+
     static func isHarmless(_ deed: Deed, at place: Place) -> Bool {
         guard AppHabits.isFinder(place.app), place.dialog.isEmpty else { return false }
         switch deed {
@@ -23,8 +25,7 @@ enum FinderHabits {
             return place.spot.isMenuItem && (harmless.contains(words) || words.hasPrefix("compress") || words.hasPrefix("new folder with"))
         // A document or a folder only shows itself. What has another ending, or an app's, may run something.
         case .press("double") where place.spot.sort == .control && files.contains(place.spot.role):
-            let ending = (place.spot.label as NSString).pathExtension.lowercased()
-            return documents.contains(ending)
+            return isDocument(place.spot.label)
         // ⌘D makes a copy, and ⌥⌘V moves what was copied.
         case .key(let chord): return chord.key == "d" && chord.held == ["cmd"] || chord.key == "v" && chord.held == ["cmd", "alt"]
         default: return false

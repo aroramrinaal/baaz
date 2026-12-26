@@ -90,3 +90,15 @@ async def test_copied_is_not_believed_when_the_clipboard_is_as_it_was():
     await looking
     assert app.finals() == ["«noop!»", '«copy!"notes.md"»', '«done!"Copied the name."»']
     assert "nothing has been put on the clipboard" in text_of(chat.requests[1][-1])
+
+
+async def test_the_model_is_reminded_by_name_what_it_pressed():
+    chat = ScriptedChat(["«click!#1»", '«done!"ok"»'])
+    app = App(chat)
+    app.session.lists.add(controls(SAVE))
+    original = app.session.frame
+    app.session.frame = lambda frame: original(Frame(**{**frame.__dict__, "controls": 1}))
+    app.look()
+    app.session.say("save it")
+    await app.run(lambda: len(app.finals()) == 2)
+    assert 'It was click!#button "Save".' in text_of(chat.requests[1][-1])

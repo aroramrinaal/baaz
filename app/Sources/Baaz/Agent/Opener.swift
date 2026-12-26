@@ -1,5 +1,6 @@
 // open!"Reminders" and open!"https://…": straight to the app or page, not by way of the Dock, where the
-// model may hit the icon next to it. Only apps that are installed and web addresses are opened.
+// model may hit the icon next to it. Only apps that are installed and web addresses are opened;
+// documents and folders are in Session+Paths.
 
 import AppKit
 
@@ -21,7 +22,7 @@ enum Opener {
         return await comesUp(id) ? nil : "the browser has not come to the front yet"
     }
 
-    private static func comesUp(_ id: String) async -> Bool {
+    static func comesUp(_ id: String) async -> Bool {
         for _ in 0..<120 where !Task.isCancelled {
             if NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() == id.lowercased() { return true }
             try? await Task.sleep(for: .milliseconds(50))

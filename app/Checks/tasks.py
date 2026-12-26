@@ -68,23 +68,33 @@ TASKS = {
     "quit-two": ("Quit Calculator and Dictionary", lambda said: not runs("Calculator") and not runs("Dictionary"), ["Calculator", "Dictionary"]),
     "word": ("Look up serendipity in the Dictionary app and tell me what it means", lambda said: any(w in said.lower() for w in ("chance", "happy", "luck", "accident")), []),
     "rotate": ("Open photo from the baaz demo folder on the desktop, rotate it to the right and save it", lambda said: size("photo.png") == "200x300", []),
-    "export": ("Open photo from the baaz demo folder on the desktop and export it as a JPEG in the same folder", lambda said: any(FOLDER.glob("*.jp*g")), []),
+    "export": ("Open photo from the baaz demo folder on the desktop and export it as a JPEG in the same folder", lambda said: any(FOLDER.glob("*.jp*g")) and said.startswith("done"), []),
     "zip": ("Compress the file plan in the baaz demo folder on the desktop", lambda said: any(FOLDER.glob("*.zip")), []),
     "settings": ("Is the Mac's appearance set to light, dark or auto? Look in System Settings", lambda said: any(w in said.lower() for w in ("light", "dark", "auto")), []),
     "hinglish": ("Desktop par baaz demo folder mein plan file kholo aur Monday ko Thursday kar do, phir save karo", lambda said: "Thursday" in text("plan.txt") and "Budget" in text("plan.txt"), []),
+    # Several files, apps or folders in one request
+    "summary": ("Look at plan and groceries in the baaz demo folder on the desktop. Then make a new TextEdit document that says on which day the team meets and how many things are on the grocery list, and save it as summary in the same folder", lambda said: any("monday" in (t := p.read_text(errors="ignore").lower()) and ("2" in t or "two" in t) for p in FOLDER.glob("summary*")), []),
+    "tidy": ("In the baaz demo folder on the desktop make a folder called pictures and move the photo into it, then make a folder called lists and move the long list into it", lambda said: (FOLDER / "pictures/photo.png").exists() and (FOLDER / "lists/long list.txt").exists(), []),
+    "sum-note": ("Work out 365 times 24 in the Calculator, then add the result as a new last line to plan in the baaz demo folder on the desktop and save it", lambda said: re.search(r"8,?760\s*$", text("plan.txt")) and "Ship the demo" in text("plan.txt"), []),
+    "deep-edit": ("Open the long list in the baaz demo folder on the desktop, change line 250 so that it says Line 250: finished, and save", lambda said: "Line 250: finished\nLine 251: entry 251" in text("long list.txt") and "mango" in text("long list.txt"), []),
+    "resize": ("Open photo from the baaz demo folder on the desktop, make it 150 pixels wide and save it", lambda said: size("photo.png") == "150x100", []),
+    "second-thought": ("Open plan in the baaz demo folder on the desktop, change Monday to Friday and save it", lambda said: "Meet the team on Wednesday" in text("plan.txt"), [], "No no, make it Wednesday"),
+    "many": ("Open Calculator, Dictionary and TextEdit, then hide Calculator, quit Dictionary, and tell me which of the three are still running", lambda said: runs("Calculator") and runs("TextEdit") and not runs("Dictionary") and "Calculator" in said, []),
     "not-in-dock": ("Remove Keynote from the Dock", lambda said: "not" in said.lower() or "isn" in said.lower(), []),
 }
 
 
-def ask(request: str, seconds: float) -> tuple[str, float, int, int]:
+def ask(request: str, seconds: float, then: str = "") -> tuple[str, float, int, int]:
     subprocess.run(["pkill", "-x", "Baaz"])
     time.sleep(0.6)
     LOG.write_text("")
-    subprocess.run(["open", str(APP), "--args", "--log", "--ask", request])
+    subprocess.run(["open", str(APP), "--args", "--log", "--ask", request, *(["--then", then] if then else [])])
     ends = time.time() + seconds + 3
     while time.time() < ends:
         log = LOG.read_text()
-        if end := re.search(r"^ *([\d.]+)  END (.*)$", log, re.M):
+        ends_so_far = list(re.finditer(r"^ *([\d.]+)  END (.*)$", log, re.M))
+        if len(ends_so_far) >= (2 if then else 1):
+            end = ends_so_far[-1]
             break
         time.sleep(0.2)
     else:
@@ -97,15 +107,15 @@ def main() -> None:
     names = sys.argv[1:] or list(TASKS)
     good, spent = 0, 0.0
     for name in names:
-        request, is_done, first = TASKS[name]
+        request, is_done, first, *then = TASKS[name]
         reset()
         for app in first:
             subprocess.run(["open", "-a", app])
         if first:
             time.sleep(1.5)
-        said, seconds, steps, asked = ask(request, 40)
+        said, seconds, steps, asked = ask(request, 50, *then)
         time.sleep(0.5)
-        done = is_done(said)
+        done = bool(is_done(said))
         good, spent = good + done, spent + seconds
         (LOG.parent / f"Baaz-task-{name}.log").write_text(LOG.read_text())
         print(f"{'ok   ' if done else 'WRONG'} {name:12} {seconds:5.1f} s {steps:3} steps {asked} questions  {said[:110]}", flush=True)

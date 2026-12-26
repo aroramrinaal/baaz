@@ -5,7 +5,7 @@ import CoreGraphics
 import Foundation
 
 extension Session {
-    static let wholeSteps = AppStep.names.union(["copy", "rename", "jump", "select", "replace", "save", "pick", "choose"])
+    static let wholeSteps = AppStep.names.union(["copy", "rename", "jump", "select", "replace", "save", "pick", "choose", "folder", "into"])
 
     static func problem(_ name: String, _ given: [String]) -> String? {
         switch name {
@@ -14,6 +14,7 @@ extension Session {
         case "select": given.count == 2 && Numbers.read(given[0]) != nil ? nil : "select takes the number of a text and words in it: select!#3,\"these words\""
         case "replace": given.count == 3 && Numbers.read(given[0]) != nil ? nil : "replace takes the number of a text, words that are in it, and what goes there instead: replace!#3,\"old words\",\"new words\""
         case "choose": given.count == 2 && Numbers.read(given[0]) != nil ? nil : "choose takes the number of a menu button and the entry in it: choose!#5,\"JPEG\""
+        case "folder", "into": folderProblem(name, given)
         case "save", "pick": fileProblem(name, given)
         case "jump":
             ["top", "bottom"].contains(given.first ?? "") && (given.count == 1 || given.count == 2 && Numbers.read(given[1]) != nil || given.count == 3 && Double(given[1]) != nil && Double(given[2]) != nil)
@@ -38,6 +39,8 @@ extension Session {
             end(problem.map { .skipped($0) } ?? .done(Clock.ms()))
         case "select", "replace": await select(given, act: act, on: list, through: gate, ticket: ticket, end)
         case "choose": await choose(given, act: act, on: list, through: gate, ticket: ticket, end)
+        case "folder": await folder(given[0], act: act, on: list, through: gate, ticket: ticket, end)
+        case "into": await into(given, act: act, on: list, through: gate, ticket: ticket, end)
         case "save", "pick": await file(name, given, act: act, through: gate, ticket: ticket, end)
         case "rename": await rename(given, act: act, on: list, through: gate, ticket: ticket, end)
         default:

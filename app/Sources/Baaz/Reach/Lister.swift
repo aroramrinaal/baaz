@@ -79,6 +79,7 @@ extension Reach {
         let front = NSWorkspace.shared.frontmostApplication
         let focused = AXRead.element(AXRead.value(AXUIElementCreateSystemWide(), "AXFocusedUIElement")).map(AXRead.pid)
         if let focused, focused != getpid(), focused != front?.processIdentifier, let app = NSRunningApplication(processIdentifier: focused), !SystemQuestions.owns(app) { return app }
+        if let front, SystemQuestions.owns(front) { return SystemQuestions.appBelow() }
         return front?.processIdentifier == getpid() ? nil : front
     }
 
@@ -94,8 +95,10 @@ extension Reach {
     }
 
     /// Chooses a file without a click, since a second click on its name begins a new name.
-    func choosing(_ file: Control) -> Gate.Direct {
-        Gate.Direct(place: { [self] in await ask { Self.place(of: file) } }, press: { [self] in await ask { Self.choose(file.element) } })
+    func choosing(_ file: Control, in pid: pid_t) -> Gate.Direct {
+        Gate.Direct(place: { [self] in await ask { Self.place(of: file) } }, press: { [self] in
+            await ask { Self.choose(file.element) || Presser.again(file, pid: file.owner ?? pid).map { Self.choose($0.element) } ?? false }
+        })
     }
 
     /// What a click on a file does. In a list it is the row that is chosen, a few steps up.

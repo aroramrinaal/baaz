@@ -32,6 +32,19 @@ enum Renaming {
         return false
     }
 
+    /// Whether that folder is what Finder's window shows now.
+    static func isInside(_ folder: String) async -> Bool {
+        for _ in 0..<30 {
+            let title = await Reach.shared.ask { () -> String in
+                guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else { return "" }
+                return AXRead.window(of: AXRead.app(finder.processIdentifier)).flatMap { AXRead.text(AXRead.value($0, "AXTitle")) } ?? ""
+            }
+            if Spelling.key(title) == Spelling.key(folder) { return true }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return false
+    }
+
     /// Whether some file is called that now.
     static func exists(_ name: String, among place: String) async -> Bool {
         let key = Spelling.key(name)

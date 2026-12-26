@@ -16,6 +16,16 @@ enum SystemQuestions {
         return Set(all.compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }).contains { NSRunningApplication(processIdentifier: $0).map(owns) ?? false }
     }
 
+    /// The app the user was in before macOS put its question in front.
+    static func appBelow() -> NSRunningApplication? {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        for window in all where window[kCGWindowLayer as String] as? Int == 0 {
+            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(), let app = NSRunningApplication(processIdentifier: pid), !owns(app), app.activationPolicy == .regular else { continue }
+            return app
+        }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+    }
+
     private static let apps: Set<String> = [
         "com.apple.usernotificationcenter", "com.apple.securityagent", "com.apple.universalaccessauthwarn", "com.apple.coreservices.uiagent",
         "com.apple.localauthentication.uiagent", "com.apple.authkituiservice", "com.apple.accessibility.universalaccessauthwarn", "com.apple.screencaptureui.tcc",

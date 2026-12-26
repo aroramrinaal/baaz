@@ -144,6 +144,7 @@ class LiveSession:
         self.hits: dict[int, str] = {}  # what a click without a number landed on
         self.warned = False
         self.surely = False
+        self.acted = ""  # the last action with names for its numbers, which mean something else by now
         self.heard = ""  # what the Mac said last about what was done
         self.turned_at = 0.0  # when the last turn ended, also one of waiting
         self.missed = 0  # how many of the last actions could not be carried out
@@ -385,7 +386,7 @@ class LiveSession:
         while True:
             stamp = " ".join(
                 x
-                for x in (self._stamp(frame), self.meanwhile, news, self.repeats.advice, WAITED if self.idle > 1 else "", tongue)
+                for x in (self._stamp(frame), self.acted, self.meanwhile, news, self.repeats.advice, WAITED if self.idle > 1 else "", tongue)
                 if x
             )
             stream = self.chat.stream(
@@ -487,6 +488,7 @@ class LiveSession:
             self.keyed = bool(events) and all(name == "key" and "return" not in about for name, about in events)
             if not _ENDS.search("«" + body):
                 self.worked += 1
+            self.acted = f"It was {_short(named.partition('«')[2].rstrip('»'))}." if "#" in body and named != act else ""
             self.steps.append(f"The agent: {_short(named.partition('«')[2].rstrip('»'))}")
         self.unheard = self.meanwhile = ""
         if self.turns and _thought(self.turns[-1].reply)[:40] == _thought(act)[:40]:

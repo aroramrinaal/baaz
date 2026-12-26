@@ -41,6 +41,8 @@ struct Listing: Sendable {
 
     func control(_ number: Int) -> Control? { numbered.indices.contains(number - 1) ? numbered[number - 1] : nil }
 
+    var isFinder: Bool { AppHabits.isFinder(NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "") }
+
     func dockIcon(at point: CGPoint) -> String? { around.dock.items.first { $0.frame.contains(point) }?.label }
 
     func name(_ number: Int) -> String? {

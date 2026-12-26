@@ -275,6 +275,12 @@ final class Session: @unchecked Sendable {
     private func carryOut(_ written: Step, act: Int, on list: Listing?, through gate: Gate, ticket: Int) async {
         let start = Clock.ms()
         guard ticket == hands.ticket else { return }  // the user has taken over since
+        if case .event("open", let what, _) = written, let path = what.first, path.hasPrefix("~/") || path.hasPrefix("/") {
+            await open(path: path, act: act, through: gate, ticket: ticket) { [self] outcome in
+                if ticket == hands.ticket, !Task.isCancelled { report(outcome, act: act, since: start, gate) }
+            }
+            return
+        }
         if case .event("open", let what, _) = written {
             let problem = await Opener.open(what.first ?? "")
             guard !Task.isCancelled else { return }
@@ -307,7 +313,7 @@ final class Session: @unchecked Sendable {
         }
         if case .event(let name, _, let holding) = written, name == "double" || name == "click", holding.isEmpty, let list, let file = Numbers.numbers(in: written).first.flatMap(list.control), file.isFile,
            let point = await Reach.shared.whereabouts(of: file, in: list.pid) {
-            let outcome = await gate.pass(name == "double" ? Reach.shared.opening(file, in: list.pid) : Reach.shared.choosing(file), at: point, act: act, ticket: ticket)
+            let outcome = await gate.pass(name == "double" ? Reach.shared.opening(file, in: list.pid) : Reach.shared.choosing(file, in: list.pid), at: point, act: act, ticket: ticket)
             // Where that does not work and nothing lies over it, a real click will do.
             if case .skipped = outcome, !(await Reach.shared.ask { PlaceReader.isCovered(point, for: file.owner ?? list.pid) }) {} else {
                 if name == "click", case .done = outcome { tell(act, "“\(file.title)” is selected now, not opened; double! opens it.") }
@@ -326,9 +332,14 @@ final class Session: @unchecked Sendable {
             report(await gate.pass(direct, at: point, act: act, ticket: ticket), act: act, since: start, gate)
             return
         }
+        var saved: String?
+        if case .event("click", _, _) = step, let button = Numbers.numbers(in: written).first.flatMap({ list?.control($0) }), button.role == "AXButton" {
+            saved = await Reach.shared.ask { FilePanel.nameSaved(by: button.element) }
+        }
         let copied = Clipboard.isCopying(step) ? Clipboard.count : nil
         let outcome = await gate.pass(step, act: act, ticket: ticket)
         if case .done = outcome, let copied, !(await Clipboard.changed(since: copied)) { tell(act, "Nothing was copied: the clipboard is as it was.") }
+        if case .done = outcome, let saved { tell(act, await FilePanel.outcome(of: saved)) }
         report(outcome, act: act, since: start, gate, isWaiting: step == .event("noop", [], []), wasAimed: Numbers.numbers(in: written).isEmpty)
     }
 

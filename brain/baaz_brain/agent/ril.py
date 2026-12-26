@@ -125,7 +125,7 @@ def problem(step):
     if n == "keyup": return no_key()
     if n in ("mousedown", "mouseup"): return None if not a else numbers(2, 2, "X,Y")
     if n == "note": return None if len(a) == 3 and num(a[0]) is not None and num(a[1]) is not None else 'note takes X,Y,"text"'
-    if n in ("type", "answer", "open", "fill", "remind", "event", "agenda", "change", "remove", "menu", "quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick", "choose", "pause", "noop", "done", "fail", "clear"): return None
+    if n in ("type", "answer", "open", "fill", "remind", "event", "agenda", "change", "remove", "menu", "quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick", "choose", "folder", "into", "pause", "noop", "done", "fail", "clear"): return None
     return f"there is no event {n}"
 
 
@@ -133,7 +133,7 @@ import re
 
 NOTHING = " Your last answer had no program in « », so nothing was carried out. If you have finished: «done!\"what you did or found\"»."
 OPEN, CLOSE = "「『《〈", "」』》〉"
-EVENTS = ("click", "right", "middle", "double", "triple", "move", "drag", "scroll", "key", "keydown", "keyup", "mousedown", "mouseup", "type", "answer", "open", "fill", "remind", "event", "agenda", "change", "remove", "menu", "quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick", "choose", "pause", "noop", "done", "fail", "point", "note", "mark", "arrow", "clear")
+EVENTS = ("click", "right", "middle", "double", "triple", "move", "drag", "scroll", "key", "keydown", "keyup", "mousedown", "mouseup", "type", "answer", "open", "fill", "remind", "event", "agenda", "change", "remove", "menu", "quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick", "choose", "folder", "into", "pause", "noop", "done", "fail", "point", "note", "mark", "arrow", "clear")
 DRAW = ("point", "note", "mark", "arrow", "clear")
 
 
