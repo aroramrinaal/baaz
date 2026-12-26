@@ -36,6 +36,8 @@ NOT_COPIED = (
     "(Check: nothing has been put on the clipboard since the user asked, so nothing was copied. "
     'If a text or a name was to be copied, do it now with copy!"the text"; otherwise end as before.)'
 )
+PLAIN = ("Calculator", "TextEdit", "Notes", "Stickies")  # nothing opens there while one types
+WAITED = "Nothing is on its way any more: take the next step now."
 MOUSE = "the mouse button"
 MEANWHILE = (
     "The user has just used the Mac themselves, so the screen may show something else than you expect. "
@@ -59,8 +61,10 @@ class LiveOptions:
     most_busy: int = 6
     settle_ms: float = 900  # how long to wait for a changing screen to come to rest
     effect_ms: float = 1000  # and for one that does not change at all
-    quiet_ms: float = 250  # it is at rest when nothing has moved for this long
+    key_ms: float = 500  # the same after a key, which works at once or not at all
+    quiet_ms: float = 150  # it is at rest when nothing has moved for this long
     typed_ms: float = 700  # suggestions open a moment after the letters are there
+    plain_ms: float = 200  # but not in a plain text
     list_ms: float = 1500  # how long to wait for the controls to be read
     most_checks: int = 5  # second looks for one thing the user said
     worth_checking: int = 2  # a single step is not looked at twice
@@ -131,6 +135,9 @@ class LiveSession:
         self.said_at = 0.0
         self.moved_at = 0.0
         self.typed = False
+        self.keyed = False
+        self.plain = False
+        self.idle = 0  # how often it has waited with nothing going on
         self.tongue = ""  # the language of the user's latest words, when the app knows it
         self.told: dict[int, str] = {}
         self.hits: dict[int, str] = {}  # what a click without a number landed on
@@ -241,12 +248,12 @@ class LiveSession:
         if not self.need or frame.changed is None or self.repeats.in_field or self.errors.get(self.need) or self.need in self.told:
             return True
         age = now() - self.need_at
-        if self.typed and age < self.options.typed_ms:
+        if self.typed and age < (self.options.plain_ms if self.plain else self.options.typed_ms):
             return False
         if frame.changed:
             quiet = not frame.moving and now() - self.moved_at >= self.options.quiet_ms
             return quiet or age >= self.options.settle_ms
-        return age >= self.options.effect_ms
+        return age >= (self.options.key_ms if self.keyed else self.options.effect_ms)
 
     def _listed(self, frame: Frame) -> bool:
         """Whether its controls are known, or will not be known soon enough to wait for them."""
@@ -372,7 +379,7 @@ class LiveSession:
         while True:
             stamp = " ".join(
                 x
-                for x in (self._stamp(frame), self.meanwhile, news, self.repeats.advice, tongue)
+                for x in (self._stamp(frame), self.meanwhile, news, self.repeats.advice, WAITED if self.idle > 1 else "", tongue)
                 if x
             )
             stream = self.chat.stream(
@@ -456,6 +463,7 @@ class LiveSession:
         if "«" not in act:
             self.errors.setdefault(self.n, []).append(ril.NOTHING)
         idle = body == "noop!»"
+        self.idle = self.idle + 1 if idle and not frame.moving and not say else 0
         events = _EVENTS.findall(body)
         draws = bool(events) and all(name in ril.DRAW for name, _ in events)
         self._track_held("«" + body)
@@ -463,10 +471,14 @@ class LiveSession:
             self.need, self.need_at = self.n, ended
             self.seen = controls
             self.typed = any(name in ("type", "fill") for name, _ in events)
+            self.plain = controls is not None and controls.app in PLAIN
+            self.keyed = bool(events) and all(name == "key" and "return" not in about for name, about in events)
             if not _ENDS.search("«" + body):
                 self.worked += 1
             self.steps.append(f"The agent: {_short(named.partition('«')[2].rstrip('»'))}")
         self.unheard = self.meanwhile = ""
+        if self.turns:  # its old thoughts only make it think the same again
+            self.turns[-1].reply = "«" + self.turns[-1].reply.partition("«")[2] if "«" in self.turns[-1].reply else self.turns[-1].reply
         self.turns.append(Turn(say, stamp, act if "«" in act else text))
         self._shorten()
         self.since_said += 1
@@ -578,7 +590,7 @@ class LiveSession:
             return "«noop!»", False
         if verdict.kind == "impossible":
             return ril.ending("fail", verdict.text), False
-        return (act if name == "done" else ril.ending("done", verdict.text)), False
+        return (act if name == "done" and words.strip('" ') else ril.ending("done", verdict.text)), False
 
     async def _look(self, frame: Frame, why: str, controls: ControlList | None) -> Verdict | None:
         """Ends early when the user stops the task or says something."""

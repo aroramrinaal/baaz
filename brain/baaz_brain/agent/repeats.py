@@ -8,7 +8,7 @@ from .ril import EVENTS
 
 # Whole or nothing: they are carried out only once they are complete, so holding them back until then costs no time.
 AGENDA = ("remind", "event", "agenda", "change", "remove")
-WHOLE = ("quit", "hide", "close", "minimize", "window", "copy", "rename", "jump")
+WHOLE = ("quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace")
 PRESSES = ("click", "right", "middle", "double", "triple", "drag", "key", "open", "fill", "menu", *WHOLE, *AGENDA)
 # Their words may hold quotes, and only the whole answer shows where they end.
 ENDINGS = ("done", "fail", "answer")
@@ -133,7 +133,8 @@ class Repeats:
 
 def steps_along(about: str) -> bool:
     *held, key = [part.strip().strip('"').lower() for part in about.split(",")]
-    return key in _STEPPING and not (held and key == "space")  # cmd+space opens Spotlight and closes it
+    # With cmd a key goes all the way, so once is enough, and cmd+space opens Spotlight and closes it.
+    return key in _STEPPING and "cmd" not in held and not (held and key == "space")
 
 
 def _numbers(about: str) -> list[float]:

@@ -49,7 +49,10 @@ struct ControlWalk {
         for item in AXRead.elements(AXRead.element(AXRead.value(app, "AXMenuBar")).flatMap { AXRead.value($0, "AXChildren") }) {
             walk.menuBar(item)
         }
-        if detailed { walk.scene.focused = AXRead.element(AXRead.value(app, "AXFocusedUIElement")) }
+        if detailed {
+            walk.scene.focused = AXRead.element(AXRead.value(app, "AXFocusedUIElement"))
+            walk.scene.caret = walk.scene.focused.map(caret) ?? ""
+        }
         walk.scene.isCut = walk.isOver
         if detailed { walk.nameNameless() }
         walk.scene.dialog = walk.said.joined(separator: " ")
@@ -161,7 +164,28 @@ struct ControlWalk {
     private static func held(_ value: CFTypeRef?) -> String {
         if let date = value as? Date { return date.formatted(date: .long, time: .shortened) }
         if let number = value as? NSNumber { return number.stringValue }
-        return AXRead.text(value).map(short) ?? ""
+        return AXRead.text(value).map(written) ?? ""
+    }
+
+    private static func caret(in field: AXUIElement) -> String {
+        let values = AXRead.values(field, ["AXRole", "AXSubrole", "AXSelectedTextRange", "AXNumberOfCharacters"])
+        guard Control.fields.contains(AXRead.text(values["AXRole"]) ?? ""), !AXRead.isSecure(role: nil, subrole: AXRead.text(values["AXSubrole"])),
+              let count = (values["AXNumberOfCharacters"] as? NSNumber)?.intValue, count > 0,
+              let held = values["AXSelectedTextRange"], CFGetTypeID(held) == AXValueGetTypeID() else { return "" }
+        var range = CFRange()
+        guard AXValueGetValue(held as! AXValue, .cfRange, &range) else { return "" }
+        if range.length >= count { return "all of it is selected" }
+        if range.length > 0 { return "a part of it is selected" }
+        return range.location >= count ? "caret at the end" : range.location == 0 ? "caret at the beginning" : "caret in the middle"
+    }
+
+    /// What stands in a field. Its lines stay apart, or a list looks like one long sentence, and of a long
+    /// text there is the beginning and the end, where writing goes on.
+    static func written(_ text: String) -> String {
+        let part = text.count > 4000 ? text.prefix(400) + "\n" + text.suffix(400) : text[...]
+        let lines = part.split(separator: "\n", omittingEmptySubsequences: false).map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        let line = lines.joined(separator: " ⏎ ").replacingOccurrences(of: "⏎  ⏎", with: "⏎ ⏎").trimmingCharacters(in: .whitespaces)
+        return line.count > 190 ? line.prefix(80) + " … " + line.suffix(100) : line
     }
 
     /// A menu that is open belongs to the item it hangs from, or to nothing but the app.

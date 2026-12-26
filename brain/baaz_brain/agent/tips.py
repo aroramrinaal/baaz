@@ -3,7 +3,7 @@
 
 TIPS = {
     "calculator": 'type the whole sum at once, type!"128*46=", and read the result; no button needs a click.',
-    "textedit": 'menu!"File > New" makes a document, and what you type! goes into it at once. Without a window, or with an open panel, do that first.',
+    "textedit": 'menu!"File > New" makes a document, and what you type! goes into it at once. Without a window, or with an open panel, do that first. To add to an open document: click!#N on its text field, key!cmd,down, then type! with \\n first for a new line.',
     "notes": 'menu!"File > New Note" makes a note and puts the caret in it; type the title, a new line, and the text in one type!. jump!"bottom" on the list of notes shows the oldest one.',
     "finder": 'a file gets a new name with rename!#N,"new name", never by clicking its name. double!#N opens it, key!cmd,shift,n makes a folder, key!cmd,shift,g goes to a path.',
     "preview": 'menu!"File > Rename…" and menu!"File > Export…" work on the open file.',

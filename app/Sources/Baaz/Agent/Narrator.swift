@@ -16,6 +16,7 @@ enum Narrator {
         }
         if !typed.isEmpty { return Move(id: number, symbol: "character.cursor.ibeam", label: "Type “\(short(typed))”", place: app) }
         if let rename = events.first, rename.name == "rename" { return Move(id: number, symbol: "pencil", label: "Rename to “\(short(rename.arguments.last ?? ""))”", place: app) }
+        if let part = events.first, part.name == "replace" { return Move(id: number, symbol: "pencil", label: "Change “\(short(part.arguments.dropFirst().first ?? ""))”", place: app) }
         if let fill = events.first, fill.name == "fill" { return Move(id: number, symbol: "character.cursor.ibeam", label: "Type “\(short(fill.arguments.last ?? ""))”", place: app) }
         guard let event = events.first, let (symbol, label) = words(event.name, event.arguments) else { return nil }
         let thing = event.arguments.lazy.compactMap(Numbers.read).first.flatMap(name).map { " “\(short($0))”" } ?? ""
@@ -45,6 +46,7 @@ enum Narrator {
         case "minimize": ("arrow.down.right.and.arrow.up.left", "Minimize the window")
         case "window": ("macwindow", "Go to “\(short(arguments.last ?? ""))”")
         case "copy": ("doc.on.clipboard", "Copy “\(short(arguments.first ?? ""))”")
+        case "select": ("text.cursor", "Select “\(short(arguments.last ?? ""))”")
         case "jump": arguments.first == "top" ? ("arrow.up.to.line", "Go to the top") : ("arrow.down.to.line", "Go to the end")
         case "menu": ("filemenu.and.selection", "Choose “\(short(arguments.first?.split(separator: ">").last.map(String.init) ?? ""))”")
         case "remind": ("checklist", "Add reminder “\(short(arguments.first ?? ""))”")

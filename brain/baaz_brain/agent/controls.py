@@ -33,6 +33,7 @@ class Control(BaseModel):
     value: str = Field(default="", max_length=200)
     on: bool | None = None
     focused: bool = False
+    caret: str = Field(default="", max_length=40)
     layer: str = Field(default="", max_length=20)
     away: Literal["", "up", "down", "left", "right"] = ""
     x: int = 0
@@ -45,7 +46,8 @@ class Control(BaseModel):
     @property
     def state(self) -> str:
         on = "" if self.on is None else " is on" if self.on else " is off"
-        return on + (f" = {_quoted(self.value)}" if self.value or self.kind == "text field" else "")
+        held = f" = {_quoted(self.value, 200)}" if self.value or self.kind == "text field" else ""
+        return on + held + (f", {self.caret}" if self.caret else "")
 
 
 class App(BaseModel):
@@ -129,7 +131,7 @@ class ControlList(BaseModel):
 
         head, mark, body = act.partition("«")
         event = body.partition("!")[0].strip()
-        if event in ("fill", "rename"):  # what is typed stays as it is
+        if event in ("fill", "rename", "select", "replace"):  # what is typed stays as it is
             return head + mark + NUMBER.sub(name, body, count=1)
         return act if event in ("type", "open", "done", "fail", "answer", "note", "menu", "copy", *AGENDA) else head + mark + NUMBER.sub(name, body)
 
@@ -191,6 +193,6 @@ def _beside(item: Control) -> str:
     return f"#{item.n} {_quoted(item.name)}" + (f" ({_quoted(item.value)[1:-1]})" if item.value else "")
 
 
-def _quoted(text: str) -> str:
+def _quoted(text: str, most: int = 100) -> str:
     text = " ".join(text.split()).translate(_PLAIN)
-    return f'"{text[:99] + "…" if len(text) > 100 else text}"'
+    return f'"{text[: most - 1] + "…" if len(text) > most else text}"'

@@ -80,6 +80,8 @@ struct Scene {
     var hasPage = false
     /// What has the keyboard, and whether there was more than could be read; from a detailed walk.
     var focused: AXUIElement?
+    /// Where the caret stands in it, which hardly shows in a picture.
+    var caret = ""
     var isCut = false
     var scrolls: [ScrollState] = []
 }

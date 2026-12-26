@@ -14,12 +14,14 @@ struct Listing: Sendable {
     nonisolated(unsafe) private(set) var numbered: [Control]
     nonisolated(unsafe) private let away: [Control]
     nonisolated(unsafe) private let focused: AXUIElement?
+    private let caret: String
     private let isCut: Bool
 
     init(_ scene: Scene, id: Int, pid: pid_t, app: String, around: Around = Around()) {
         (self.id, self.pid, self.app, self.around, scrolls) = (id, pid, app, around, scene.scrolls)
         window = scene.title
         focused = scene.focused
+        caret = scene.caret
         let screen = CGDisplayBounds(CGMainDisplayID())
         var seen: Set<String> = [], top: [Control] = [], body: [Control] = [], bar: [Control] = [], away: [Control] = []
         for control in scene.controls {
@@ -51,7 +53,8 @@ struct Listing: Sendable {
     func message(_ place: (CGPoint) -> (Int, Int)) -> [String: Any] {
         let here = numbered.enumerated().map { index, control in
             let (x, y) = place(control.visibleCenter ?? control.center)
-            return Self.item(control, index + 1).merging(["x": x, "y": y, "focused": focused.map { CFEqual($0, control.element) } ?? false]) { $1 }
+            let isFocused = focused.map { CFEqual($0, control.element) } ?? false
+            return Self.item(control, index + 1).merging(["x": x, "y": y, "focused": isFocused, "caret": isFocused ? caret : ""]) { $1 }
         }
         return ["type": "controls", "id": id, "app": String(app.prefix(200)), "window": String(window.prefix(300)), "more": isCut,
                 "apps": around.message, "scrolls": scrolls.map { state in let (x, y) = place(state.center); return ["x": x, "y": y, "at": state.percent] },

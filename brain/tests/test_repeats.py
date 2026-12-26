@@ -130,3 +130,8 @@ async def test_too_many_requests_are_waited_out_and_the_request_is_kept():
 async def test_an_empty_wallet_is_not_waited_for():
     app = await busy(BusyChat(["«done!»"], busy=1, code="insufficient_quota_error"))
     assert [m["code"] for m in app.sent if m["type"] == "error"] == ["insufficient_quota_error"]
+
+
+def test_with_cmd_a_key_goes_all_the_way_so_once_is_enough():
+    assert after("«key!shift,cmd,down»").is_again("«key!shift,cmd,down»")
+    assert not after("«key!shift,down»").is_again("«key!shift,down»")

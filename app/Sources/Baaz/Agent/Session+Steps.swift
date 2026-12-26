@@ -5,12 +5,14 @@ import CoreGraphics
 import Foundation
 
 extension Session {
-    static let wholeSteps = AppStep.names.union(["copy", "rename", "jump"])
+    static let wholeSteps = AppStep.names.union(["copy", "rename", "jump", "select", "replace"])
 
     static func problem(_ name: String, _ given: [String]) -> String? {
         switch name {
         case "copy": given.count == 1 && !given[0].isEmpty ? nil : "copy takes the text to put on the clipboard, in quotes"
         case "rename": given.count == 2 && Numbers.read(given[0]) != nil && !given[1].isEmpty ? nil : "rename takes the number of a file and its new name: rename!#12,\"new name\""
+        case "select": given.count == 2 && Numbers.read(given[0]) != nil ? nil : "select takes the number of a text and words in it: select!#3,\"these words\""
+        case "replace": given.count == 3 && Numbers.read(given[0]) != nil ? nil : "replace takes the number of a text, words that are in it, and what goes there instead: replace!#3,\"old words\",\"new words\""
         case "jump":
             ["top", "bottom"].contains(given.first ?? "") && (given.count == 1 || given.count == 2 && Numbers.read(given[1]) != nil || given.count == 3 && Double(given[1]) != nil && Double(given[2]) != nil)
                 ? nil : "jump takes \"top\" or \"bottom\" and where: jump!\"bottom\",120,500"
@@ -32,6 +34,7 @@ extension Session {
             guard let point = await place(for: Array(given.dropFirst()), on: list) else { return end(.skipped("that place cannot be seen")) }
             let problem = await Reach.shared.ask { ScrollState.jump(toEnd: given[0] == "bottom", at: point) }
             end(problem.map { .skipped($0) } ?? .done(Clock.ms()))
+        case "select", "replace": await select(given, act: act, on: list, through: gate, ticket: ticket, end)
         case "rename": await rename(given, act: act, on: list, through: gate, ticket: ticket, end)
         default:
             hold(act)
@@ -73,6 +76,16 @@ extension Session {
         }
         let isThere = await Renaming.exists(isWhole ? given[1] : text, among: file.layer)
         end(.done(Clock.ms()), isThere ? "“\(old)” has its new name now." : "The new name was typed, but does not show yet; Finder may be asking something, so look at the screen.")
+    }
+
+    /// The words are typed over like any other text, through the gate, so the app can undo it.
+    private func select(_ given: [String], act: Int, on list: Listing?, through gate: Gate, ticket: Int, _ end: (Gate.Outcome, String?) -> Void) async {
+        guard let number = Numbers.read(given[0]), let field = list?.control(number), field.isField, !field.isSecure else { return end(.skipped("that is not a text field; take its number from the newest list"), nil) }
+        if let problem = await Reach.shared.ask({ TextPart.select(given[1], in: field.element) }) { return end(.skipped(problem), nil) }
+        guard given.count == 3 else { return end(.done(Clock.ms()), "Just these words are selected now.") }
+        let new = given[2].replacing(#/ ?⏎ ?/#) { _ in "\n" }
+        let outcome = await gate.pass(new.isEmpty ? .event("key", ["backspace"], []) : .text(new), act: act, ticket: ticket)
+        end(outcome, nil)
     }
 
     /// Where a jump goes: a number, a place, or the middle of the window.
