@@ -1,3 +1,4 @@
+// Adapted from FlashCUA (Apache-2.0); changed for Baaz.
 // A note the agent leaves on the screen. It stays until it is closed.
 
 import SwiftUI
