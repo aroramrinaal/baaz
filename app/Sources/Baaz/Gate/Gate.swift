@@ -53,10 +53,10 @@ final class Gate: @unchecked Sendable {
 
     /// What the user wants, for the check, for what needs no question, and for the language of the questions.
     /// The check also gets what was asked shortly before: "figure it out yourself" says little alone.
-    func hear(_ text: String, alsoBefore: Bool) {
+    func hear(_ text: String, alsoBefore: Bool, inTerminal: Bool = false) {
         lock.lock(); defer { lock.unlock() }
         let isRecent = Clock.ms() - heard < 90_000 && !request.isEmpty
-        order = Order(alsoBefore && !request.isEmpty ? request + ", " + text : text)
+        order = Order(alsoBefore && !request.isEmpty ? request + ", " + text : text, inTerminal: inTerminal)
         request = alsoBefore && !request.isEmpty || isRecent ? String(request.suffix(500)) + "; " + text : text
         heard = Clock.ms()
         tongue = Tongue.guess(text)
@@ -64,6 +64,8 @@ final class Gate: @unchecked Sendable {
 
     /// The user said to close or quit something.
     var hasOrderToClose: Bool { ordered.closes }
+    var mayUseTerminal: Bool { ordered.commands || ordered.works }
+    var heardWords: String { wanted }
     private var wanted: String { lock.lock(); defer { lock.unlock() }; return request }
     private var ordered: Order { lock.lock(); defer { lock.unlock() }; return order }
 

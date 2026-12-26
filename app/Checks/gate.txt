@@ -259,3 +259,9 @@ press | what=Button | label=OK | app=com.apple.finder | dialog=You can’t paste
 press | what=Button | label=OK | app=com.apple.finder | dialog=You can’t paste “a” into itself. => unclear
 drop | from what=Image | from label=a.txt | what=Image | label=archive | app=com.apple.finder => pass
 drop | from what=Image | from label=a.txt | what=Image | label=Trash | app=com.apple.finder => ask
+
+# Commands only when the user spoke of them, or was in the terminal
+key return | app=dev.warp.Warp-Stable | what=TextArea | request=make the photo 150 pixels wide and save it | typed=sips -Z 150 photo.png => ask
+key return | app=dev.warp.Warp-Stable | what=TextArea | request=make the photo 150 pixels wide and save it | typed=ls => ask
+key return | app=dev.warp.Warp-Stable | what=TextArea | request=show the files here | from=terminal | typed=ls => ordered
+key return | app=dev.warp.Warp-Stable | what=TextArea | request=list my files with a command | typed=ls => ordered

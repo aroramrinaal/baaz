@@ -4,6 +4,16 @@
 import Foundation
 
 extension Session {
+    /// A document opens by itself. A folder gets a real double click where that is possible, since it then opens
+    /// in the same window; asked through accessibility Finder makes a new window each time.
+    func openFile(_ file: Control, in pid: pid_t, act: Int, through gate: Gate, ticket: Int) async -> Gate.Outcome {
+        if !FinderHabits.isDocument(file.title), let point = await Reach.shared.whereabouts(of: file, in: pid),
+           await Reach.shared.ask({ !PlaceReader.isCovered(point, for: file.owner ?? pid) }), let double = hands.aim("double", at: point) {
+            return await gate.pass(double, act: act, ticket: ticket)
+        }
+        return await gate.pass(Reach.shared.opening(file, in: pid), at: file.center, act: act, ticket: ticket)
+    }
+
     func choose(_ file: Control, in pid: pid_t, act: Int, through gate: Gate, ticket: Int) async -> Gate.Outcome {
         let owner = file.owner ?? pid
         let told = await gate.pass(Reach.shared.choosing(file, in: pid), at: file.center, act: act, ticket: ticket)

@@ -28,10 +28,19 @@ def png(path: Path, wide: int, high: int) -> None:
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", head) + part(b"IDAT", zlib.compress(row * high)) + part(b"IEND", b""))
 
 
+def tidy() -> None:
+    """Closes the windows Finder still has open for the folder; dozens of them make it stop answering."""
+    script = 'tell application "System Events" to tell process "Finder" to repeat with w in (every window whose name is in {"baaz trial", "archive", "pictures", "lists"})\nclick (first button of w whose subrole is "AXCloseButton")\nend repeat'
+    try:
+        subprocess.run(["osascript", "-e", script], capture_output=True, timeout=8)
+    except subprocess.TimeoutExpired:
+        print("Finder does not answer", flush=True)
+
+
 def reset() -> None:
     for name in OURS:
         subprocess.run(["killall", "-q", name], stderr=subprocess.DEVNULL)
-    subprocess.run(["open", str(HOME)])
+    tidy()
     if FOLDER.exists():
         shutil.rmtree(FOLDER)
     FOLDER.mkdir()
@@ -122,6 +131,7 @@ def main() -> None:
         good, spent = good + done, spent + seconds
         (LOG.parent / f"Baaz-task-{name}.log").write_text(LOG.read_text())
         print(f"{'ok   ' if done else 'WRONG'} {name:12} {seconds:5.1f} s {steps:3} steps {asked} questions  {said[:110]}", flush=True)
+    tidy()
     print(f"{good} of {len(names)} done, {spent / len(names):.1f} s each")
 
 

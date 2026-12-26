@@ -7,11 +7,14 @@ import Foundation
 struct Order: Equatable {
     /// To send, post or tell somebody; to commit, push or run; to close; to look something up.
     private(set) var sends = false, works = false, closes = false, searches = false
+    /// The user spoke of a command or a terminal, or was in one. Commands are not a way to do what was asked of apps.
+    private(set) var commands = false
 
-    init(_ request: String = "") {
+    init(_ request: String = "", inTerminal: Bool = false) {
         let words = Word.split(request).map { $0.quoted ? "" : Self.unglued($0.plain) }
         let line = " " + words.joined(separator: " ") + " "
         searches = words.indices.contains { Self.searching.contains(words[$0]) && !Self.isForbidden(words, at: $0) }
+        commands = inTerminal || !Self.shell.isDisjoint(with: words)
         guard !Self.waits.contains(where: { line.contains(" \($0) ") }) else { return }
         // "Write to Priya, but don't send it" takes back whatever else sounded like an order.
         if words.indices.contains(where: { Self.sending.contains(words[$0]) && Self.isForbidden(words, at: $0) }) { return }
@@ -33,7 +36,7 @@ struct Order: Equatable {
             if label.isEmpty { return sends && place.spot.sort == .control && Self.isChat(place) }
             return sends && !label.isDisjoint(with: Risky.sending) || works && !label.isDisjoint(with: Self.workButtons)
         case .key(let chord) where chord.key == "return":
-            if AppHabits.isTerminal(place.app) { return typed.isEmpty ? works : !ShellRisk.isRisky(typed) }
+            if AppHabits.isTerminal(place.app) { return typed.isEmpty ? works : (works || commands) && !ShellRisk.isRisky(typed) }
             if place.spot.sort == .control, !place.spot.isField { return covers(.press("click"), at: place, typed: typed) }
             if searches, Self.isLookup(place) { return true }
             return sends || works && Set(Spelling.words(place.spot.label)).contains("commit")
@@ -88,6 +91,7 @@ struct Order: Equatable {
     private static let saying = plain("bol bolo boldo keh kehdo kaho बोल बोलो कह कहो")
     private static let working = plain("push merge run start launch install execute deploy sync chalao chala chalu पुश चलाओ चला")
     private static let workButtons = plain("commit push sync run merge publish")
+    private static let shell = plain("terminal command commands shell cli script type warp iterm ghostty kitty alacritty npm git ssh कमांड टर्मिनल")
     private static let searching = plain("search google lookup find look dhundo dhoondo dhundho dhoondho khojo khoj सर्च ढूंढो ढूँढो खोजो खोज गूगल")
     private static let closing = plain("close quit exit shut band bandh बंद")
     private static let money = plain("rs inr rupee rupees rupaye rupay rupya paise paisa money dollar dollars upi payment रुपये रुपए पैसे पैसा")

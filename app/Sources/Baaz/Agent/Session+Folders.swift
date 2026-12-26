@@ -33,13 +33,13 @@ extension Session {
         guard let list, all.count == given.count, all.allSatisfy({ Renaming.isFile($0, in: list.pid) }), let folder = all.last else { return end(.skipped("into takes numbers of files and of a folder from the newest list"), nil) }
         var moved: [String] = []
         for file in all.dropLast() {
-            func pass(_ direct: Gate.Direct) async -> Gate.Outcome { await gate.pass(direct, at: file.center, act: act, ticket: ticket) }
             let chosen = await choose(file, in: list.pid, act: act, through: gate, ticket: ticket)
             guard case .done = chosen else { return end(chosen, nil) }
             let before = Clipboard.count
             if let bad = await go([.event("key", ["cmd", "c"], [])], act: act, through: gate, ticket: ticket) { return end(bad, nil) }
             guard await Clipboard.changed(since: before) else { return end(.skipped("“\(file.title)” could not be taken"), nil) }
-            let opened = await pass(Reach.shared.opening(folder, in: list.pid))
+            let windows = await Reach.shared.ask { FinderWindow.count() }
+            let opened = await openFile(folder, in: list.pid, act: act, through: gate, ticket: ticket)
             guard case .done = opened else { return end(opened, nil) }
             guard await Renaming.isInside(folder.title) else { return end(.skipped("the folder “\(folder.title)” did not open; is it a folder?"), nil) }
             if let bad = await go([.event("key", ["cmd", "alt", "v"], [])], act: act, through: gate, ticket: ticket) { return end(bad, nil) }
@@ -47,8 +47,9 @@ extension Session {
                 return end(.done(Clock.ms()), "“\(file.title)” does not show in “\(folder.title)” yet; Finder may be asking something, so look at the screen.")
             }
             moved.append(file.title)
-            // Back to where it came from, unless the folder has a window of its own.
-            if folder.layer != DesktopReader.layer, let bad = await go([.event("key", ["cmd", "["], [])], act: act, through: gate, ticket: ticket) { return end(bad, nil) }
+            // Back to where it came from: another window that opened for the folder is closed again.
+            let isNew = await Reach.shared.ask { FinderWindow.count() } > windows
+            if let bad = await go([.event("key", isNew ? ["cmd", "w"] : ["cmd", "["], [])], act: act, through: gate, ticket: ticket) { return end(bad, nil) }
             try? await Task.sleep(for: .milliseconds(300))
         }
         end(.done(Clock.ms()), "Moved into “\(folder.title)”: \(moved.map { "“\($0)”" }.joined(separator: ", ")).")

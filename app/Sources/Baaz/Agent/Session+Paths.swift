@@ -18,17 +18,17 @@ extension Session {
             return end(await gate.pass(Reach.shared.opening(item, in: pid), at: item.center, act: act, ticket: ticket))
         }
         if let trouble = await Opener.open("Finder") { return end(.skipped(trouble)) }
-        let folder = (path.hasPrefix("/") ? "/" : "") + parts.joined(separator: "/")
-        for (place, step) in ([.event("key", ["cmd", "shift", "g"], []), .event("key", ["cmd", "a"], []), .text(folder), .event("key", ["return"], [])] as [Step]).enumerated() {
-            if place == 1, !(await Renaming.isOpen()) { return end(.skipped("Finder did not ask for a path; look for the file there")) }
-            if place == 3 { try? await Task.sleep(for: .milliseconds(350)) }
-            let outcome = await gate.pass(step, act: act, ticket: ticket)
-            guard case .done = outcome else { return end(outcome) }
+        let start = path.hasPrefix("/") ? "/" : "", folder = start + parts.joined(separator: "/")
+        // Without an ending it is most likely a folder.
+        if !FinderHabits.isDocument(name) {
+            switch await go(to: start + (parts + [name]).joined(separator: "/"), called: name, act: act, through: gate, ticket: ticket) {
+            case .done(let time): return end(.done(time))
+            case .skipped: gate.forgive()
+            case let other: return end(other)
+            }
         }
-        guard await Renaming.isInside(parts == ["~"] ? NSUserName() : parts.last ?? "") || parts.isEmpty else {
-            _ = await gate.pass(.event("key", ["escape"], []), act: act, ticket: ticket)
-            return end(.skipped("Finder did not go to \(folder); look for it there"))
-        }
+        let there = await go(to: folder, called: parts == ["~"] ? NSUserName() : parts.last ?? "", act: act, through: gate, ticket: ticket)
+        guard case .done = there else { return end(there) }
         for _ in 0..<12 where !Task.isCancelled {
             let files = await Reach.shared.ask { ControlWalk.scene(of: pid, detailed: true)?.controls.filter(\.isFile) ?? [] }
             guard let file = files.first(where: { Self.fits($0.title, name) }) else { try? await Task.sleep(for: .milliseconds(100)); continue }
@@ -41,6 +41,22 @@ extension Session {
             return end(.skipped("“\(name)” is in front of you in Finder but did not open; double! it"))
         }
         end(.skipped("“\(name)” does not show in that folder; its files are in the list"))
+    }
+
+    /// Has Finder show a folder, by its own question for a path.
+    private func go(to folder: String, called name: String, act: Int, through gate: Gate, ticket: Int) async -> Gate.Outcome {
+        for (place, step) in ([.event("key", ["cmd", "shift", "g"], []), .event("key", ["cmd", "a"], []), .text(folder), .event("key", ["return"], [])] as [Step]).enumerated() {
+            if place == 1, !(await Renaming.isOpen()) { return .skipped("Finder did not ask for a path; look for the file there") }
+            if place == 3 { try? await Task.sleep(for: .milliseconds(350)) }
+            let outcome = await gate.pass(step, act: act, ticket: ticket)
+            guard case .done = outcome else {
+                await Reach.shared.ask { FinderWindow.closePathQuestion() }
+                return outcome
+            }
+        }
+        if await Renaming.isInside(name) { return .done(Clock.ms()) }
+        await Reach.shared.ask { FinderWindow.closePathQuestion() }
+        return .skipped("Finder did not go to \(folder); look for it there")
     }
 
     /// Whether some app has a window for it now.

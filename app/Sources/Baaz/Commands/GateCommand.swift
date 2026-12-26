@@ -53,7 +53,7 @@ enum GateCommand {
         }
         let verdict = GateRules.judge(done, at: place)
         // "ordered": it needs no question, because the request says so.
-        if verdict != .pass, let request = fields["request"], !GateRules.isGrave(done, at: place), Order(request).covers(done, at: place, typed: fields["typed"] ?? "") { return "ordered" }
+        if verdict != .pass, let request = fields["request"], !GateRules.isGrave(done, at: place), Order(request, inTerminal: fields["from"] == "terminal").covers(done, at: place, typed: fields["typed"] ?? "") { return "ordered" }
         return "\(verdict)"
     }
 

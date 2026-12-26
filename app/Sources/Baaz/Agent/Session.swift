@@ -93,8 +93,9 @@ final class Session: @unchecked Sendable {
     /// `request` is all that the user asked for, when `text` is only what is left of it.
     func say(_ text: String, request: String) {
         Reach.shared.wakeFront()
+        let inTerminal = AppHabits.isTerminal(SystemQuestions.front?.bundleIdentifier ?? "")
         queue.async {
-            self.gate.hear(request, alsoBefore: self.working)
+            self.gate.hear(request, alsoBefore: self.working, inTerminal: inTerminal)
             self.working = true
             self.clipboard = Clipboard.count
             self.lister.forget()  // the user may have gone somewhere else since
@@ -292,6 +293,9 @@ final class Session: @unchecked Sendable {
             return
         }
         if case .event("open", let what, _) = written {
+            if !gate.mayUseTerminal, let app = await AppShelf.shared.ready().find(what.first ?? ""), AppHabits.isTerminal(app.id), !Self.names(app, in: gate) {
+                return report(.skipped("the user did not ask for a terminal; do it in the apps, or end with fail! and say what does not work"), act: act, since: start, gate)
+            }
             let problem = await Opener.open(what.first ?? "")
             guard !Task.isCancelled else { return }
             report(problem.map { .skipped($0) } ?? .done(Clock.ms()), act: act, since: start, gate)
@@ -329,7 +333,7 @@ final class Session: @unchecked Sendable {
                 if case .done = outcome { tell(act, "“\(file.title)” is selected now, not opened; double! opens it.") }
                 return report(outcome, act: act, since: start, gate)
             }
-            let outcome = await gate.pass(Reach.shared.opening(file, in: list.pid), at: file.center, act: act, ticket: ticket)
+            let outcome = await openFile(file, in: list.pid, act: act, through: gate, ticket: ticket)
             guard case .skipped = outcome else { return report(outcome, act: act, since: start, gate) }
             gate.forgive()  // a real double click may still do
         }
@@ -354,6 +358,8 @@ final class Session: @unchecked Sendable {
         if case .done = outcome, let saved { tell(act, await FilePanel.outcome(of: saved)) }
         report(outcome, act: act, since: start, gate, isWaiting: step == .event("noop", [], []), wasAimed: Numbers.numbers(in: written).isEmpty)
     }
+
+    private static func names(_ app: MacApp, in gate: Gate) -> Bool { Spelling.key(gate.heardWords).contains(Spelling.key(app.name)) }
 
     /// A place read off the picture is not good enough for the Dock, where one icon is beside the next.
     private func dockIcon(under step: Step, on list: Listing?) -> String? {

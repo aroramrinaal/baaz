@@ -85,6 +85,7 @@ Examples:
 - You are done with a popover or a panel: click outside it, or press its Done or OK. key!escape throws away what was changed in it.
 - You typed something and the caret is still in the field: many apps keep it only after key!return or key!tab.
 - You look for something in the user's settings files or variables: search for that one word (alias | grep notes), and never print a whole file such as .zshrc or .env, or all variables, since they hold keys.
+- The user speaks of a command or a terminal: only then use one. What they ask of apps and files is done in the apps, never with shell commands; if that does not work, say so with fail!.
 - You want to clear the line in a terminal: key!ctrl,u, since key!cmd,a does not select it there.
 - An error message shows: do what it says before you press the same button again.
 - You want a date that is not in view: a click on "next month" or a "+" changes one step at a time, so look at where it is after each one.
