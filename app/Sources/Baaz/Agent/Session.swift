@@ -239,7 +239,8 @@ final class Session: @unchecked Sendable {
         if grew {
             let steps = act.reader.feed(text.dropFirst(act.used))
             act.used = text.count
-            for step in steps where !act.bad {
+            for written in steps where !act.bad {
+                let step = Numbers.mended(written, last: list?.numbered.count ?? 0)
                 if let problem = Hands.problem(Numbers.checked(step)) {
                     act.bad = true
                     link.send(["type": "error", "act": n, "error": problem])
@@ -302,6 +303,11 @@ final class Session: @unchecked Sendable {
         for number in Numbers.numbers(in: written) { Diary.note("   #\(number) is \(list?.control(number).map { "\($0.kind) “\($0.label)” \($0.layer) \($0.frame)" } ?? "unknown")") }
         if let icon = dockIcon(under: written, on: list) {
             report(.skipped("that place is the icon of \(icon) in the Dock. If you mean something in the Dock, use its number from the list; for an app use open! or quit!"), act: act, since: start, gate)
+            return
+        }
+        if case .event("double", _, let holding) = written, holding.isEmpty, let list, let file = Numbers.numbers(in: written).first.flatMap(list.control), file.isFile,
+           let point = await Reach.shared.whereabouts(of: file, in: list.pid) {
+            report(await gate.pass(Reach.shared.opening(file), at: point, act: act, ticket: ticket), act: act, since: start, gate)
             return
         }
         guard let step = await placed(written, on: list) else {

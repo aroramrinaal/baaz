@@ -71,7 +71,7 @@ struct PlaceReader {
     /// Open panels and menus may be drawn by a process of the system on behalf of the app.
     private static func isHelper(_ top: pid_t, of pid: pid_t) -> Bool {
         guard let app = NSRunningApplication(processIdentifier: top) else { return true }
-        return app.bundleIdentifier?.hasPrefix("com.apple.") == true
+        return !SystemQuestions.owns(app) && app.bundleIdentifier?.hasPrefix("com.apple.") == true
     }
 
     static func focus() -> Place {

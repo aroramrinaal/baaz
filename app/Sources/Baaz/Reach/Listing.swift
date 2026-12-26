@@ -56,7 +56,7 @@ struct Listing: Sendable {
             return Self.item(control, index + 1).merging(["x": x, "y": y, "focused": isFocused, "caret": isFocused ? caret : ""]) { $1 }
         }
         return ["type": "controls", "id": id, "app": String(app.prefix(200)), "window": String(window.prefix(300)), "more": isCut,
-                "apps": around.message, "scrolls": scrolls.map { state in let (x, y) = place(state.center); return ["x": x, "y": y, "at": state.percent] },
+                "apps": around.message, "asking": around.isAsking, "scrolls": scrolls.map { state in let (x, y) = place(state.center); return ["x": x, "y": y, "at": state.percent] },
                 "items": here + away.map { Self.item($0, 0) }]
     }
 

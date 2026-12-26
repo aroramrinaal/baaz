@@ -12,12 +12,25 @@ enum AppStep {
         switch name {
         case "window": given.count == 2 ? nil : "window takes the app and words of the window's title: window!\"Notes\",\"Shopping\""
         case "close", "minimize": given.count <= 1 ? nil : "\(name) takes the name of one app"
-        default: given.count == 1 ? nil : "\(name) takes the name of one app, such as \"Notes\", or its number, such as A3"
+        default: (1...20).contains(given.count) ? nil : "\(name) takes the names of apps, such as \"Notes\", or their numbers, such as A3"
         }
     }
 
-    /// `mayQuit` is asked before an app is quit.
+    /// Several apps are quit or hidden in one step, one after the other. `mayQuit` is asked before each is quit.
     static func carryOut(_ name: String, _ given: [String], mayQuit: (String) async -> Bool) async -> Result {
+        guard ["quit", "hide"].contains(name), given.count > 1 else { return await one(name, given, mayQuit) }
+        var said: [String] = []
+        for what in given where !Task.isCancelled {
+            switch await one(name, [what], mayQuit) {
+            case .told(let words): said.append(words)
+            case .trouble(let why): said.append("Not done for \(what): \(why).")
+            case .refused: return .refused
+            }
+        }
+        return .told(said.joined(separator: " "))
+    }
+
+    private static func one(_ name: String, _ given: [String], _ mayQuit: (String) async -> Bool) async -> Result {
         let app: NSRunningApplication, called: String
         if let what = given.first, !what.isEmpty {
             switch await AppList.shared.find(what) {

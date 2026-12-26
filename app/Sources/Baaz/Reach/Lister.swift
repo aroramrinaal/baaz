@@ -93,6 +93,13 @@ extension Reach {
         })
     }
 
+    /// A file opens without a double click, also when something lies over it.
+    func opening(_ file: Control) -> Gate.Direct {
+        Gate.Direct(place: { [self] in await ask { PlaceReader.of(file.element) } }, press: { [self] in
+            await ask { [.success, .cannotComplete].contains(AXUIElementPerformAction(file.element, "AXOpen" as CFString)) }
+        })
+    }
+
     /// For a control that another app's window lies over; nil when a click will do.
     func direct(_ control: Control, in pid: pid_t, at point: CGPoint) async -> Gate.Direct? {
         guard await ask({ PlaceReader.isCovered(point, for: pid) }) else { return nil }

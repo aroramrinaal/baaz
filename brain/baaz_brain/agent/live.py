@@ -36,6 +36,7 @@ NOT_COPIED = (
     "(Check: nothing has been put on the clipboard since the user asked, so nothing was copied. "
     'If a text or a name was to be copied, do it now with copy!"the text"; otherwise end as before.)'
 )
+APPS = ("quit", "hide", "close", "minimize", "window")
 PLAIN = ("Calculator", "TextEdit", "Notes", "Stickies")  # nothing opens there while one types
 WAITED = "Nothing is on its way any more: take the next step now."
 MOUSE = "the mouse button"
@@ -142,6 +143,9 @@ class LiveSession:
         self.told: dict[int, str] = {}
         self.hits: dict[int, str] = {}  # what a click without a number landed on
         self.warned = False
+        self.surely = False
+        self.turned_at = 0.0  # when the last turn ended, also one of waiting
+        self.missed = 0  # how many of the last actions could not be carried out
         self.asked = ""  # the user's latest words
 
     def frame(self, frame: Frame) -> None:
@@ -257,7 +261,7 @@ class LiveSession:
 
     def _listed(self, frame: Frame) -> bool:
         """Whether its controls are known, or will not be known soon enough to wait for them."""
-        since = now() - max(self.need_at, self.said_at)
+        since = now() - max(self.need_at, self.said_at, self.turned_at)
         return not frame.reading or since >= self.options.list_ms
 
     async def run(self) -> None:
@@ -385,7 +389,7 @@ class LiveSession:
             stream = self.chat.stream(
                 self._messages(frame, say, stamp, controls),
                 max_tokens=self.options.max_tokens,
-                temperature=self.options.temperature,
+                temperature=self.options.temperature if self.missed < 2 else 0.7,  # or it writes the same again
             )
             text, act, ends, again = "", "", False, False
             try:
@@ -433,6 +437,7 @@ class LiveSession:
         if self.repeats.is_again(named):
             if self.errors.get(self.need):
                 self.repeats.forget()  # it was not carried out, so it may well be tried again
+                self._forget_misses()
             elif now() - self.need_at < self.repeats.soon_ms and (
                 self.repeats.in_field or not moved_on
             ):
@@ -440,6 +445,8 @@ class LiveSession:
                 act = "«noop!»"
             else:
                 stuck = self.repeats.is_enough(moved_on=moved_on)
+        failed = bool(self.errors.get(self.need))
+        self.missed = self.missed + 1 if failed else 0
         stuck = stuck or self.repeats.scrolls_on(named)
         if self._has_not_copied(frame, act):
             self.warned = True
@@ -471,6 +478,7 @@ class LiveSession:
             self.need, self.need_at = self.n, ended
             self.seen = controls
             self.typed = any(name in ("type", "fill") for name, _ in events)
+            self.surely = bool(events) and all(name in APPS for name, _ in events)
             self.plain = controls is not None and controls.app in PLAIN
             self.keyed = bool(events) and all(name == "key" and "return" not in about for name, about in events)
             if not _ENDS.search("«" + body):
@@ -499,6 +507,7 @@ class LiveSession:
                     "retryable": False,
                 }
             )
+        self.turned_at = ended
         self.hold = ended + (self.options.noop_ms if idle else 0)
         await self.send(
             {
@@ -514,6 +523,8 @@ class LiveSession:
     def _news(self, frame: Frame, controls: ControlList | None) -> str:
         """What the last action changed, for the model now and for a second look later."""
         if told := self.told.pop(self.need, ""):
+            if self.surely:  # what the Mac itself says about an app needs no second look
+                self.worked, self.surely = self.worked - 1, False
             if self.steps:
                 self.steps[-1] += f" → the Mac says: {told}"
             self.seen = controls
@@ -639,6 +650,12 @@ class LiveSession:
                     self.pressed = [k for k in self.pressed if k != MOUSE]
                 case _:
                     self.pressed = []
+
+    def _forget_misses(self) -> None:
+        """The model copies what it reads of itself, so of an action that failed twice only the last stays."""
+        if len(self.turns) > 1 and self.turns[-1].reply.partition("«")[2] == self.turns[-2].reply.partition("«")[2]:
+            last = self.turns.pop()
+            self.turns[-1].stamp = last.stamp
 
     def _shorten(self) -> None:
         k = 0
