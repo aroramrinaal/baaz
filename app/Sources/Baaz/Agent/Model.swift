@@ -77,6 +77,8 @@ import SwiftUI
             return
         }
         guard Permission.control.isGranted else { trouble = .permission(.control); return }
+        // Asking for something else is a no to what the model wanted to do.
+        if question != nil, isLive { stop() }
         listenForStop()
         typed = ""
         trouble = nil
@@ -195,7 +197,7 @@ import SwiftUI
         guard mine == epoch, state == .connecting else { return }
         if case .brain = trouble { trouble = nil }
 
-        let s = Session(link: Link(url: endpoint.url, token: endpoint.token), eyes: sight.eyes, hands: hands)
+        let s = Session(link: Link(url: endpoint.url, token: endpoint.token), eyes: sight.eyes, hands: hands, ask: { [asking] in await asking.ask($0) })
         session = s
         s.onReady = { [weak s] in Task { @MainActor in
             guard let s, self.session === s else { return }
@@ -214,6 +216,10 @@ import SwiftUI
             if let move = Narrator.move(text, number: number, in: FrontApp.shared.name) { self.run?.add(move) }
             guard final else { return }
             if let end = Model.ending(text) { self.finish(end.failed ? .failed : .done, end.text) } else { self.state = .working }
+        } }
+        s.onRefused = { [weak s] answer in Task { @MainActor in
+            guard let s, self.session === s, self.local == nil else { return }
+            self.wasRefused(answer)
         } }
         s.onTurn = { [weak s] turn in Task { @MainActor in
             guard let s, self.session === s, self.local == nil, let ms = turn["model_ms"] as? Int else { return }
@@ -235,6 +241,15 @@ import SwiftUI
         }
     }
 
+    /// The user said no to an action, or nothing; the session has already stopped.
+    private func wasRefused(_ answer: Question.Answer) {
+        guard state == .working, let run, run.isLive else { return }
+        let say = Replies(tongue: Tongue.guess(run.request))
+        state = .ready
+        self.run?.end(.stopped, answer == .no ? say.left : say.noAnswer)
+        Overlay.shared.reset()
+    }
+
     /// Small talk ends with nothing done and nothing to say; then there is no card to keep.
     private func finish(_ outcome: Run.Outcome, _ reply: String) {
         state = .ready
@@ -244,7 +259,7 @@ import SwiftUI
 
     private func say(_ text: String) {
         if run?.isLive != true || run?.sent != text { run = Run(text) }
-        session?.say(text)
+        session?.say(text, request: run?.request ?? text)
         if session != nil { state = .working }
     }
 

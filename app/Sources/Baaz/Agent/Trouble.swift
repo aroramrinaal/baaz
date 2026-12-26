@@ -11,7 +11,7 @@ enum Trouble: Equatable {
         switch self {
         case .permission(.screen): "Baaz needs Screen Recording to see what you see. Allow it, then ask again."
         case .permission(.control): "Baaz needs Accessibility to click and type for you. Allow it, then ask again."
-        case .permission(.key): "SARVAM_API_KEY is not set. Start Baaz from a terminal that has it."
+        case .permission(.key): "Baaz can’t find your Sarvam key. Add it, then ask again."
         case .blind: "The screen can’t be seen just now. Trying again."
         case .brain(let message): message
         }
@@ -21,6 +21,7 @@ enum Trouble: Equatable {
         switch self {
         case .permission(.screen): .screen
         case .permission(.control): .control
+        case .permission(.key): .key
         default: nil
         }
     }

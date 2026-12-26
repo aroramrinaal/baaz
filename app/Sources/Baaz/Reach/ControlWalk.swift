@@ -7,7 +7,7 @@ import Foundation
 struct ControlWalk {
     private static let mostControls = 400, mostPlaces = 5000, deepest = 60
     private static let asked = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXEnabled", "AXPosition", "AXSize", "AXChildren"]
-    private static let usable: Set<String> = Control.fields.union(Control.toggles).union([
+    static let usable: Set<String> = Control.fields.union(Control.toggles).union([
         "AXButton", "AXLink", "AXMenuButton", "AXPopUpButton", "AXTab", "AXMenuItem", "AXMenuBarItem", "AXDisclosureTriangle", "AXRow", "AXCell", "AXIncrementor",
     ])
     /// These are usually only there to look at, but some apps let you press them.
@@ -116,7 +116,7 @@ struct ControlWalk {
     }
 
     /// The first words inside a control that has no name itself, as in rows and links.
-    private static func innerText(_ children: [AXUIElement]) -> String? {
+    static func innerText(_ children: [AXUIElement]) -> String? {
         var waiting = children, found: [String] = [], reads = 0
         while !waiting.isEmpty, found.count < 2, reads < 8 {
             let next = waiting.removeFirst()
@@ -133,13 +133,13 @@ struct ControlWalk {
     }
 
     /// Only for texts that are part of the interface, whose value is the text itself.
-    private static func ownText(_ element: AXUIElement, _ values: [String: CFTypeRef]) -> String? {
+    static func ownText(_ element: AXUIElement, _ values: [String: CFTypeRef]) -> String? {
         let named = AXRead.text(values["AXTitle"]) ?? AXRead.text(values["AXDescription"])
         guard AXRead.text(values["AXRole"]) == "AXStaticText", !AXRead.isSecure(role: nil, subrole: AXRead.text(values["AXSubrole"])) else { return named }
         return AXRead.text(AXRead.value(element, "AXValue")) ?? named
     }
 
-    private static func isDialog(_ subrole: String?) -> Bool {
+    static func isDialog(_ subrole: String?) -> Bool {
         ["AXDialog", "AXSystemDialog", "AXApplicationDialog", "AXApplicationAlertDialog", "AXApplicationAlert"].contains(subrole)
     }
 

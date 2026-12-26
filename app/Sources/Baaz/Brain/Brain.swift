@@ -62,9 +62,10 @@ final class Brain {
 
     private func launch() async throws -> Endpoint {
         var environment = ProcessInfo.processInfo.environment
-        guard environment["SARVAM_API_KEY"]?.isEmpty == false else {
-            throw Problem(description: "SARVAM_API_KEY is not set. Start Baaz from a terminal that has it.")
+        guard let key = await SarvamKey.find() else {
+            throw Problem(description: "Cannot find \(SarvamKey.name). Add it in the welcome window.")
         }
+        environment[SarvamKey.name] = key
         guard let folder = BrainLocation.folder() else {
             throw Problem(description: "Cannot find the brain folder. Pass --brain-dir or set BAAZ_BRAIN_DIR.")
         }

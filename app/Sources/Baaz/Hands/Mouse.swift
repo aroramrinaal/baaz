@@ -7,6 +7,7 @@ final class Mouse {
     private let poster: EventPoster
     var at: CGPoint
     private(set) var mouseHeld = false
+    private var pressedAt = CGPoint.zero
 
     init(_ poster: EventPoster, at: CGPoint) { self.poster = poster; self.at = at }
 
@@ -18,7 +19,7 @@ final class Mouse {
     }
     private func glide(_ p: CGPoint, _ f: CGEventFlags) { let s = at; for k in 1...10 { at = CGPoint(x: s.x + (p.x - s.x) * Double(k) / 10, y: s.y + (p.y - s.y) * Double(k) / 10); event(.leftMouseDragged, .left, 1, f); poster.gap(4) } }
     func move(_ p: CGPoint?, _ f: CGEventFlags) { guard let p else { return }; if mouseHeld { glide(p, f) } else { at = p; event(.mouseMoved, .left, 0, f) } }
-    func down(_ p: CGPoint?, _ f: CGEventFlags) { if let p { at = p; event(.mouseMoved, .left, 0, f); poster.gap(1) }; event(.leftMouseDown, .left, 1, f); mouseHeld = true }
+    func down(_ p: CGPoint?, _ f: CGEventFlags) { if let p { at = p; event(.mouseMoved, .left, 0, f); poster.gap(1) }; event(.leftMouseDown, .left, 1, f); mouseHeld = true; pressedAt = at }
     func up(_ p: CGPoint?, _ f: CGEventFlags) { if let p { glide(p, f) }; event(.leftMouseUp, .left, 1, f); mouseHeld = false }
     func drag(_ p: CGPoint?, _ to: CGPoint?, _ f: CGEventFlags) {
         guard let p, let to else { return }
@@ -31,5 +32,6 @@ final class Mouse {
         if let p { at = p; event(.mouseMoved, .left, 0, f); poster.gap(1) }
         let e = CGEvent(scrollWheelEvent2Source: poster.src, units: .line, wheelCount: 1, wheel1: Int32(min(max(n * 3, -300), 300)), wheel2: 0, wheel3: 0); e?.location = at; e?.flags = f; poster.post(e)
     }
-    func release(_ f: CGEventFlags) { if mouseHeld { event(.leftMouseUp, .left, 1, f); mouseHeld = false } }
+    /// Back where it was pressed, since letting go anywhere else would drop what is held there.
+    func release(_ f: CGEventFlags) { if mouseHeld { if at != pressedAt { glide(pressedAt, f) }; event(.leftMouseUp, .left, 1, f); mouseHeld = false } }
 }

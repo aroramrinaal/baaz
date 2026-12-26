@@ -5,17 +5,18 @@ import SwiftUI
 
 struct WelcomeView: View {
     var start: () -> Void
-    @State private var granted: Set<Permission> = []
+    @State private var granted = Self.allowed
     @State private var curious = true
     @State private var greetingRun = 0
 
+    private static var allowed: Set<Permission> { Set(Permission.allCases.filter(\.isGranted)) }
     private var ready: Bool { granted.count == Permission.allCases.count }
 
     var body: some View {
         VStack(spacing: 0) {
             hello
             VStack(spacing: 10) {
-                ForEach(Permission.allCases) { PermissionRow(permission: $0, granted: granted.contains($0)) }
+                ForEach(Permission.allCases) { PermissionRow(permission: $0, granted: granted.contains($0)) { granted = Self.allowed } }
             }
             .padding(.horizontal, 24).padding(.top, 22)
             footer
@@ -24,7 +25,7 @@ struct WelcomeView: View {
         .background { Palette.film.background(.white.opacity(0.5)).background { Frost() }.ignoresSafeArea() }
         .task {
             repeat {
-                granted = Set(Permission.allCases.filter(\.isGranted))
+                granted = Self.allowed
             } while (try? await Task.sleep(for: .seconds(1))) != nil
         }
         .animation(.settle, value: granted)

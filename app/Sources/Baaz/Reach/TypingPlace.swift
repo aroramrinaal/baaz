@@ -16,8 +16,12 @@ enum TypingPlace {
         // Something in front hides passwords from others, and it is not a field we can see.
         if IsSecureEventInputEnabled() { return .secure }
         // Editors on web pages are often groups that take text.
+        return takesText(focused) ? .field : .other
+    }
+
+    static func takesText(_ element: AXUIElement) -> Bool {
         var settable = DarwinBoolean(false)
-        let takesText = AXUIElementIsAttributeSettable(focused, "AXSelectedText" as CFString, &settable) == .success && settable.boolValue
-        return takesText && AXRead.value(focused, "AXSelectedTextRange") != nil ? .field : .other
+        let takesText = AXUIElementIsAttributeSettable(element, "AXSelectedText" as CFString, &settable) == .success && settable.boolValue
+        return takesText && AXRead.value(element, "AXSelectedTextRange") != nil
     }
 }

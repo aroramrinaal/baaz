@@ -13,6 +13,7 @@ import AppKit
         app.setActivationPolicy(.accessory)
         Panel.open()
         MenuBar.shared.install(model)
+        EditMenu.install()
         Task { if let state = Arguments.value("state") { hold(state) } else { await play() } }
         app.run()
     }

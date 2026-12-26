@@ -1,10 +1,11 @@
 // One connection to the brain: a screenshot every 100 ms while working, actions down to the hands.
 // Actions are carried out in order; one counts as done once the hands have got through all of it.
-// The action's text is sent whole as it grows; each piece is carried out as soon as complete.
+// The action's text is sent whole as it grows; each piece goes to the gate as soon as it is complete,
+// and waits there for the ones before it. While the gate looks or asks, no screenshots are sent.
 
 import Foundation
 
-final class Session {
+final class Session: @unchecked Sendable {
     nonisolated(unsafe) static var every = 100.0
 
     var onReady: (() -> Void)?
@@ -12,8 +13,14 @@ final class Session {
     var onTurn: (([String: Any]) -> Void)?
     var onError: ((String) -> Void)?
     var onClosed: (() -> Void)?
+    /// The user did not allow an action, and the session has stopped.
+    var onRefused: ((Question.Answer) -> Void)?
 
     private let link: Link, eyes: Eyes, hands: Hands
+    private let ask: @MainActor (Question) async -> Question.Answer
+    private let line = GateLine()
+    private lazy var gate = makeGate()
+    private var gates = 0
     private let queue = DispatchQueue(label: "session", qos: .userInteractive)
     private var timer: DispatchSourceTimer?
 
@@ -28,10 +35,18 @@ final class Session {
     private var acted = 0
     private var frames = 0
     private var working = false
-    private var stopping = false
+    private var checking = false
     private var closed = false
+    /// Set at once, from any thread, so that nothing that was on its way still gets through.
+    private var stopping: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return isStopping }
+        set { lock.lock(); isStopping = newValue; lock.unlock() }
+    }
+    private var isStopping = false
+    private let lock = NSLock()
 
-    init(link: Link, eyes: Eyes, hands: Hands) {
+    init(link: Link, eyes: Eyes, hands: Hands, ask: @escaping @MainActor (Question) async -> Question.Answer) {
+        self.ask = ask
         self.link = link
         self.eyes = eyes
         self.hands = hands
@@ -48,8 +63,11 @@ final class Session {
         self.timer = timer
     }
 
-    func say(_ text: String) {
+    /// `request` is all that the user asked for, when `text` is only what is left of it.
+    func say(_ text: String, request: String) {
+        Reach.shared.wakeFront()
         queue.async {
+            self.gate.hear(request, alsoBefore: self.working)
             self.working = true
             self.look(skipIfBusy: false)
             self.link.send(["type": "say", "text": text])
@@ -57,17 +75,33 @@ final class Session {
     }
 
     func stop() {
-        hands.drop()
+        stopping = true
+        drop()
         queue.async {
+            self.drop()  // for what came in meanwhile
+            self.gate = self.makeGate()
             self.working = false
-            self.stopping = true
+            self.checking = false
             self.acts = [:]
             self.link.send(["type": "stop"])
         }
     }
 
-    func close() {
+    private func drop() {
+        line.drop()
         hands.drop()
+    }
+
+    private func makeGate() -> Gate {
+        gates += 1
+        let mine = gates  // what an older gate still reports is thrown away
+        return Gate(senses: .live(link: link, hands: hands, onHold: { [weak self] checking in
+            self?.queue.async { if let self, self.gates == mine { self.checking = checking } }
+        }, ask: ask))
+    }
+
+    func close() {
+        drop()
         queue.async {
             self.closed = true
             self.timer?.cancel()
@@ -77,7 +111,7 @@ final class Session {
     }
 
     private func tick() {
-        if !closed, working { look(skipIfBusy: true) }
+        if !closed, working, !checking { look(skipIfBusy: true) }
     }
 
     private func look(skipIfBusy: Bool) {
@@ -123,7 +157,8 @@ final class Session {
                     link.send(["type": "error", "act": n, "error": problem])
                     continue
                 }
-                hands.run(step) { [weak self] done in self?.link.send(["type": "did", "act": n, "done": done]) }
+                let gate = gate, ticket = hands.ticket
+                line.add { [weak self] in await self?.carryOut(step, act: n, through: gate, ticket: ticket) }
             }
         }
         if grew || (final && !act.final) { onAction?(n, text, final) }
@@ -137,11 +172,24 @@ final class Session {
             let n = order
             order += 1
             acts[n] = nil
-            hands.run(.event("noop", [], [])) { [weak self] done in
-                guard let self else { return }
+            let ticket = hands.ticket
+            line.add { [weak self] in
+                guard let self, let done = await self.hands.carry(.event("noop", [], []), ticket: ticket) else { return }
                 self.queue.async { self.acted = max(self.acted, n) }
                 self.link.send(["type": "did", "act": n, "done": done])
             }
+        }
+    }
+
+    private func carryOut(_ step: Step, act: Int, through gate: Gate, ticket: Int) async {
+        switch await gate.pass(step, act: act, ticket: ticket) {
+        case .done(let time): link.send(["type": "did", "act": act, "done": time])
+        case .skipped(let why): link.send(["type": "error", "act": act, "error": why])
+        case .dropped: break
+        case .refused(let answer):
+            link.send(["type": "error", "act": act, "error": "the user did not allow it"])
+            stop()
+            onRefused?(answer)
         }
     }
 
@@ -150,7 +198,7 @@ final class Session {
         closed = true
         timer?.cancel()
         timer = nil
-        hands.drop()
+        drop()
         onClosed?()
     }
 }

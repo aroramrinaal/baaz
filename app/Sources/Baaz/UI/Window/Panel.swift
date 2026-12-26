@@ -18,8 +18,12 @@ import SwiftUI
         app.setActivationPolicy(.accessory)
         open()
         MenuBar.shared.install(model)
+        EditMenu.install()
         model.start()
-        if !Permission.allGranted { WelcomeWindow.show() }
+        Task {
+            _ = await SarvamKey.find()
+            if !Permission.allGranted { WelcomeWindow.show() }
+        }
         app.run()
     }
 

@@ -1,0 +1,202 @@
+// Reads the place an action would land on. It asks for what is at a point or has the keyboard, then goes
+// up through what that is in, to the window. Only on Reach's queue; it ends by its deadline, and what it
+// has not learned by then stays unknown.
+
+import AppKit
+import ApplicationServices
+import Carbon.HIToolbox
+
+struct PlaceReader {
+    private static let asked = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXPosition", "AXSize", "AXChildren", "AXParent", "AXURL"]
+    /// Parts of a page or window that only hold other things.
+    private static let areas: Set<String> = [
+        "AXWebArea", "AXGroup", "AXScrollArea", "AXSplitGroup", "AXList", "AXTable", "AXOutline", "AXLayoutArea", "AXToolbar", "AXTabGroup", "AXBrowser", "AXMenu",
+    ]
+    private static let highest = 120
+
+    private var place = Place()
+    private var text: Spot?
+    private var container: AXUIElement?
+    private var said = ""
+    private let deadline = Clock.ms() + 500
+    private var isLate: Bool { Clock.ms() >= deadline }
+
+    // What to look at
+
+    static func at(_ point: CGPoint) -> Place {
+        guard let hit = hit(point) else { return front() }
+        return PlaceReader().read(hit, takesKeys: false)
+    }
+
+    static func focus() -> Place {
+        guard AXIsProcessTrusted() else { return front() }
+        if isSpotlightOpen() { return Place(app: AppHabits.spotlight, appName: "Spotlight", spot: Spot(sort: .control, role: "AXTextField", subrole: "AXSearchField")) }
+        let everything = AXUIElementCreateSystemWide()
+        _ = AXRead.app(getpid())  // sets the time limit for every question
+        var focused = AXRead.element(AXRead.value(everything, "AXFocusedUIElement"))
+        if focused == nil, let app = NSWorkspace.shared.frontmostApplication { focused = AXRead.element(AXRead.value(AXRead.app(app.processIdentifier), "AXFocusedUIElement")) }
+        guard let focused, AXRead.pid(focused) != getpid() else { return front() }
+        return PlaceReader().read(focused, takesKeys: true)
+    }
+
+    /// Only the app and its window are known.
+    private static func front() -> Place {
+        guard let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != getpid() else { return Place() }
+        var reader = PlaceReader()
+        reader.name(app.processIdentifier)
+        if AXIsProcessTrusted(), let window = AXRead.window(of: AXRead.app(app.processIdentifier)) { reader.finish(window) }
+        if IsSecureEventInputEnabled() { reader.place.spot = Self.secret }
+        return reader.place
+    }
+
+    private static func hit(_ point: CGPoint) -> AXUIElement? {
+        guard AXIsProcessTrusted() else { return nil }
+        _ = AXRead.app(getpid())
+        var hit: AXUIElement?
+        if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success, let hit, AXRead.pid(hit) != getpid() { return hit }
+        // Baaz's bar is there and will step aside, so what counts is what lies under it.
+        for pid in owners(at: point) { if let under = Trace.hit(pid, at: point), AXRead.text(AXRead.value(under, "AXRole")) != "AXApplication" { return under } }
+        return nil
+    }
+
+    private static func windows() -> [[String: Any]] { CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [] }
+    private static func bounds(_ window: [String: Any]) -> CGRect { (window[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero }
+
+    /// The apps with a window there, the frontmost first. The Dock's covers the whole screen.
+    private static func owners(at point: CGPoint) -> [pid_t] {
+        var found: [pid_t] = []
+        for window in windows() where bounds(window).contains(point) {
+            guard let pid = window[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(), !found.contains(pid) else { continue }
+            found.append(pid)
+        }
+        return Array(found.prefix(4))
+    }
+
+    /// Spotlight has the keyboard without being the app in front. Closed, it has no window.
+    private static func isSpotlightOpen() -> Bool {
+        windows().contains { window in
+            guard bounds(window).width >= 300, (window[kCGWindowAlpha as String] as? Double ?? 0) > 0, let pid = window[kCGWindowOwnerPID as String] as? pid_t else { return false }
+            return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier?.lowercased() == AppHabits.spotlight
+        }
+    }
+
+    // Reading it
+
+    private mutating func name(_ pid: pid_t) {
+        let app = NSRunningApplication(processIdentifier: pid)
+        place.pid = pid
+        place.app = app?.bundleIdentifier ?? ""
+        place.appName = app?.localizedName ?? ""
+    }
+
+    private func read(_ element: AXUIElement, takesKeys: Bool) -> Place {
+        var reader = self
+        reader.climb(from: element, takesKeys: takesKeys)
+        return reader.place
+    }
+
+    private mutating func climb(from element: AXUIElement, takesKeys: Bool) {
+        name(AXRead.pid(element))
+        var at: AXUIElement? = element, first = true, window: AXUIElement?
+        for _ in 0..<Self.highest {
+            guard let here = at, !isLate else { break }
+            let values = AXRead.values(here, Self.asked)
+            guard let role = AXRead.text(values["AXRole"]) else { break }
+            let subrole = AXRead.text(values["AXSubrole"]) ?? ""
+            if container == nil, role == "AXSheet" || ControlWalk.isDialog(subrole) { container = here }
+            if role == "AXWindow" { window = here; break }
+            if role == "AXApplication" { break }
+            if role == "AXWebArea" {
+                place.spot.inPage = true
+                if let url = values["AXURL"] as? URL ?? (values["AXURL"] as? String).flatMap(URL.init(string:)), let host = url.host() { place.sites.insert(host, at: 0) }
+            }
+            consider(here, role: role, subrole: subrole, values: values, first: first, takesKeys: takesKeys)
+            first = false
+            at = AXRead.element(values["AXParent"])
+        }
+        if place.spot.sort == .unknown || place.spot.sort == .background, let text, !isLate {
+            let inPage = place.spot.inPage
+            place.spot = text
+            place.spot.inPage = inPage
+        }
+        // A climb that was cut short may have missed that all of this is inside a password field.
+        if isLate, !place.spot.isField { place.spot = Spot() }
+        if takesKeys, IsSecureEventInputEnabled(), !place.spot.isField { place.spot = Self.secret }
+        finish(window ?? AXRead.window(of: AXRead.app(place.pid)))
+    }
+
+    /// The innermost thing with a job of its own is what gets the click. A field wins over anything in it
+    /// but a button or a link, because the text in there is what somebody wrote.
+    private mutating func consider(_ element: AXUIElement, role: String, subrole: String, values: [String: CFTypeRef], first: Bool, takesKeys: Bool) {
+        let secure = AXRead.isSecure(role: role, subrole: subrole), isField = secure || Control.fields.contains(role)
+        if isField {
+            guard place.spot.sort != .control || place.spot.role == "AXStaticText" || place.spot.role == "AXGroup" else { return }
+            text = nil
+            keep(element, role: secure ? "AXSecureTextField" : role, subrole: subrole, label: secure ? "" : ControlWalk.label(of: element, values, secure: false) ?? "", values, secure: secure)
+            return
+        }
+        guard place.spot.sort != .control else { return }
+        if ControlWalk.usable.contains(role) || GateRules.quiet.contains(role) || GateRules.quiet.contains(subrole) {
+            keep(element, role: role, subrole: subrole, label: ControlWalk.label(of: element, values, secure: false) ?? "", values)
+            return
+        }
+        if takesKeys, first, role != "AXWebArea", TypingPlace.takesText(element) {
+            keep(element, role: "AXTextArea", subrole: subrole, label: ControlWalk.label(of: element, values, secure: false) ?? "", values)
+            return
+        }
+        let children = AXRead.elements(values["AXChildren"])
+        if !takesKeys, role != "AXWebArea", role != "AXScrollArea", AXRead.actions(element).contains("AXPress") {
+            let label = ControlWalk.label(of: element, values, secure: false) ?? text?.label ?? ControlWalk.innerText(children) ?? ""
+            // Some pages listen for clicks on all of themselves.
+            let frame = AXRead.frame(values) ?? .zero
+            if !label.isEmpty || frame.width * frame.height < 160_000 { keep(element, role: role, subrole: subrole, label: label, values); return }
+        }
+        if text == nil, ["AXStaticText", "AXHeading", "AXImage"].contains(role), let label = ControlWalk.label(of: element, values, secure: false) {
+            text = spot(element, role: role, subrole: subrole, label: label, values)
+        }
+        if first, Self.areas.contains(role), !children.isEmpty {
+            var area = spot(element, role: role, subrole: subrole, label: "", values)
+            area.sort = .background
+            place.spot = area
+        }
+    }
+
+    private mutating func keep(_ element: AXUIElement, role: String, subrole: String, label: String, _ values: [String: CFTypeRef], secure: Bool = false) {
+        let inPage = place.spot.inPage
+        place.spot = spot(element, role: role, subrole: subrole, label: label, values)
+        place.spot.isSecure = secure
+        place.spot.inPage = inPage
+    }
+
+    private func spot(_ element: AXUIElement, role: String, subrole: String, label: String, _ values: [String: CFTypeRef]) -> Spot {
+        Spot(sort: .control, role: role, subrole: subrole, label: label, inPage: place.spot.inPage, identity: Int(bitPattern: CFHash(element)), frame: AXRead.frame(values) ?? .zero)
+    }
+
+    /// The window's title, its dialog and its default button.
+    private mutating func finish(_ window: AXUIElement?) {
+        guard let window else { return }
+        let values = AXRead.values(window, ["AXTitle", "AXSubrole", "AXDefaultButton", "AXChildren"])
+        place.window = AXRead.text(values["AXTitle"]) ?? ""
+        if container == nil, ControlWalk.isDialog(AXRead.text(values["AXSubrole"])) { container = window }
+        if container == nil { container = AXRead.elements(values["AXChildren"]).first { AXRead.text(AXRead.value($0, "AXRole")) == "AXSheet" } }
+        let button = container.flatMap { AXRead.element(AXRead.value($0, "AXDefaultButton")) } ?? AXRead.element(values["AXDefaultButton"])
+        if let button { place.defaultButton = ControlWalk.label(of: button, AXRead.values(button, Self.asked), secure: false) ?? "" }
+        if let container { place.dialog = words(in: container) }
+    }
+
+    private func words(in dialog: AXUIElement) -> String {
+        var waiting = [dialog], found: [String] = [], reads = 0
+        let end = max(deadline, Clock.ms() + 150)
+        while !waiting.isEmpty, found.count < 20, reads < 80, Clock.ms() < end {
+            let next = waiting.removeFirst()
+            reads += 1
+            let values = AXRead.values(next, ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXChildren"])
+            let role = AXRead.text(values["AXRole"]) ?? ""
+            if role == "AXStaticText" || role == "AXHeading", let text = ControlWalk.ownText(next, values) { found.append(ControlWalk.short(text)); continue }
+            if !Control.fields.contains(role) { waiting += AXRead.elements(values["AXChildren"]) }
+        }
+        return found.joined(separator: " ")
+    }
+
+    private static let secret = Spot(sort: .control, role: "AXSecureTextField", isSecure: true)
+}

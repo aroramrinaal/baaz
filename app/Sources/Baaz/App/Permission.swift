@@ -12,7 +12,7 @@ enum Permission: String, CaseIterable, Identifiable {
         switch self {
         case .screen: CGPreflightScreenCaptureAccess()
         case .control: AXIsProcessTrusted()
-        case .key: Arguments.value("brain") != nil || ProcessInfo.processInfo.environment["SARVAM_API_KEY"]?.isEmpty == false
+        case .key: Arguments.value("brain") != nil || SarvamKey.value != nil
         }
     }
 
@@ -22,7 +22,7 @@ enum Permission: String, CaseIterable, Identifiable {
             if !CGRequestScreenCaptureAccess() { open("Privacy_ScreenCapture") }
         case .control:
             if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) { open("Privacy_Accessibility") }
-        case .key: break
+        case .key: WelcomeWindow.show()
         }
     }
 

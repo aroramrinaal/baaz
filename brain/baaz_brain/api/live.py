@@ -1,5 +1,6 @@
 # The app's live connection: screenshots in, actions out.
-# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer}, JPEG) or say, did, error, stop.
+# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer}, JPEG) or say, did, error, hold, resume,
+# stop. Between hold and resume the app checks an action, or asks the user about it.
 # Brain -> app: hello {protocol, units}, action {n, frame, final, text}, turn, stopped, error.
 
 import asyncio
@@ -45,11 +46,24 @@ class ActError(BaseModel):
     error: str = Field(max_length=500)
 
 
+class Hold(BaseModel):
+    type: Literal["hold"]
+    act: int = Field(ge=1)
+
+
+class Resume(BaseModel):
+    type: Literal["resume"]
+    act: int = Field(ge=1)
+    let_go: bool = False
+
+
 class Stop(BaseModel):
     type: Literal["stop"]
 
 
-Incoming = TypeAdapter(Annotated[Say | Did | ActError | Stop, Field(discriminator="type")])
+Incoming = TypeAdapter(
+    Annotated[Say | Did | ActError | Hold | Resume | Stop, Field(discriminator="type")]
+)
 
 
 def read_frame(data: bytes) -> Frame:
@@ -111,6 +125,10 @@ async def live(socket: WebSocket, providers: ProvidersDep):
                     session.did(act, done)
                 case ActError(act=act, error=error):
                     session.error(act, error)
+                case Hold(act=act):
+                    session.wait(act)
+                case Resume(act=act, let_go=let_go):
+                    session.go_on(act, let_go=let_go)
                 case Stop():
                     session.stop()
                     await send({"type": "stopped", "n": session.n})

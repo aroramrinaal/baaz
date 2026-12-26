@@ -19,7 +19,9 @@ struct Control {
     static let toggles: Set<String> = ["AXCheckBox", "AXRadioButton", "AXSwitch"]
 
     /// The role in a word, for matching "… link" and for the brain.
-    var kind: String {
+    var kind: String { Self.kind(role: role, isSecure: isSecure) }
+
+    static func kind(role: String, isSecure: Bool) -> String {
         switch role {
         case "AXButton": "button"
         case "AXLink": "link"
@@ -31,7 +33,10 @@ struct Control {
         case "AXMenuItem", "AXMenuBarItem": "menu item"
         case "AXRow", "AXCell": "row"
         case "AXImage": "icon"
-        default: isSecure ? "password field" : isField ? "text field" : "item"
+        case "AXStaticText", "AXHeading": "text"
+        case "AXSlider": "slider"
+        case "AXDockItem": "app in the Dock"
+        default: isSecure ? "password field" : fields.contains(role) ? "text field" : "item"
         }
     }
 

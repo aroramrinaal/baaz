@@ -1,6 +1,7 @@
-// Entry point for Baaz: the app, its preview, the RIL reader, the rules, the overlay preview and the capture check.
+// Entry point for Baaz: the app, its preview, the RIL reader, the rules, the gate, the overlay preview and the capture check.
 // NSApplication.shared is needed for the window server connection capture needs.
-// Baaz ril prints each parser step; Baaz rules prints how a sentence is understood; Baaz overlay runs with dry hands; Baaz look captures.
+// Baaz ril prints each parser step; Baaz rules prints how a sentence is understood; Baaz gate checks what is asked first;
+// Baaz overlay runs with dry hands; Baaz look captures.
 
 import AppKit
 
@@ -22,6 +23,9 @@ case "ril":
 case "rules":
     RulesCommand.run()
 
+case "gate":
+    GateCommand.run()
+
 case "overlay":
     MainActor.assumeIsolated { OverlayCommand.run() }
 
@@ -29,5 +33,5 @@ case "look":
     LookCommand.run()
 
 default:
-    fail("Baaz [app | preview | ril | rules | overlay | look]")
+    fail("Baaz [app | preview | ril | rules | gate | overlay | look]")
 }

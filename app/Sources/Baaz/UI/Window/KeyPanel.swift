@@ -4,7 +4,15 @@
 import AppKit
 import SwiftUI
 
-final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
+final class KeyPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+
+    /// Baaz's own clicks and keys count for nothing here, so that only the user can answer its questions.
+    override func sendEvent(_ event: NSEvent) {
+        if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == Hands.mark { return }
+        super.sendEvent(event)
+    }
+}
 
 @MainActor extension KeyPanel {
     static func make(model: Model) -> KeyPanel {

@@ -17,7 +17,7 @@ struct TroubleCard: View {
                 .lineLimit(5)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let fix = trouble.fix { PillButton(title: "Allow") { fix.ask() } }
+            if let fix = trouble.fix { PillButton(title: fix == .key ? "Add key" : "Allow") { fix.ask() } }
             QuietButton(symbol: "xmark", help: "Close") { model.trouble = nil }
         }
         .padding(.horizontal, 16).padding(.vertical, 13)

@@ -1,0 +1,105 @@
+// What can be decided here, at once and without the network. Pass is for what cannot send, pay or delete;
+// ask is for what plainly may, whatever a model would say. The rest is unclear, and the brain rates it.
+// What an app does not describe is never passed.
+
+import Foundation
+
+enum GateRules {
+    enum Verdict: Equatable { case pass, ask, unclear }
+
+    static func judge(_ deed: Deed, at place: Place) -> Verdict {
+        switch deed {
+        case .press: press(place)
+        case .drop(let from): drop(from, on: place)
+        case .key(let chord): alone(chord) ?? key(chord, at: place)
+        case .write: write(place)
+        }
+    }
+
+    // The mouse
+
+    private static func press(_ place: Place) -> Verdict {
+        let spot = place.spot
+        switch spot.sort {
+        case .unknown: return .ask
+        case .background: return .pass
+        case .control: break
+        }
+        if spot.isField || quiet.contains(spot.role) || quiet.contains(spot.subrole) { return .pass }
+        if spot.label.isEmpty { return .ask }
+        if spot.isContent, !Risky.isRisky(dialog: place.dialog) { return .unclear }
+        return Risky.needsYes(label: spot.label, called: spot.label, role: spot.role, isField: false, dialog: place.dialog) ? .ask : .unclear
+    }
+
+    /// Opening a menu, moving a slider or closing a window does nothing that lasts; an app that would
+    /// lose something asks by itself.
+    static let quiet: Set<String> = [
+        "AXMenuBarItem", "AXDockItem", "AXScrollBar", "AXValueIndicator", "AXSlider", "AXSplitter", "AXDisclosureTriangle", "AXTab", "AXTabButton",
+        "AXCloseButton", "AXMinimizeButton", "AXZoomButton", "AXFullScreenButton", "AXIncrementArrow", "AXDecrementArrow",
+    ]
+
+    private static func drop(_ from: Place, on place: Place) -> Verdict {
+        if from.spot.sort == .unknown || place.spot.sort == .unknown { return .ask }
+        if Risky.namesBin(place.spot.label) || Risky.names(place.spot.label) && !place.spot.isContent || Risky.names(from.spot.label) && !from.spot.isContent { return .ask }
+        // Selecting text, moving a slider, or moving about on one and the same thing.
+        if from.isSameThing(as: place) || from.spot.isField || from.spot.role == "AXStaticText" && place.pid == from.pid || sliding.contains(from.spot.role) { return .pass }
+        return .unclear
+    }
+
+    private static let sliding: Set<String> = ["AXSlider", "AXScrollBar", "AXValueIndicator", "AXSplitter"]
+
+    // The keyboard
+
+    /// Keys that mean the same wherever they land; nil when it depends on where that is.
+    static func alone(_ chord: Chord) -> Verdict? {
+        let key = chord.key, held = chord.held
+        if key == "q", held.contains("cmd") { return .ask }
+        if key == "escape" { return held.isSuperset(of: ["cmd", "alt", "shift"]) ? .ask : .pass }
+        if ["left", "right", "up", "down", "home", "end", "page_up", "page_down", "tab"].contains(key) { return .pass }
+        if key == "space", !held.isDisjoint(with: ["cmd", "alt", "ctrl"]) { return .pass }
+        if held == ["cmd"], usual.contains(key) { return .pass }
+        if held == ["cmd", "shift"], usualShifted.contains(key) { return .pass }
+        return nil
+    }
+
+    private static let usual = Set("acvxzfgltnwmhopsbiru0123456789=-+[],`".map(String.init))
+    private static let usualShifted = Set("ztngw345=+[]".map(String.init))
+
+    private static func key(_ chord: Chord, at place: Place) -> Verdict {
+        let spot = place.spot
+        switch chord.key {
+        case "return": return returns(chord, at: place)
+        case "backspace", "delete":
+            if Risky.needsYes(keys: chord.keys, in: place.app) { return .ask }
+            return spot.isField ? .pass : .ask  // elsewhere it deletes what is selected
+        case "space":
+            if spot.isField { return .pass }
+            return spot.sort == .background && !Risky.isRisky(dialog: place.dialog) ? .pass : press(place)
+        default: break
+        }
+        if Risky.needsYes(keys: chord.keys, in: place.app) { return .ask }
+        if chord.key == "d", chord.held.contains("cmd"), !place.dialog.isEmpty { return .ask }  // "Don't save"
+        return chord.writes ? write(place) : .unclear
+    }
+
+    private static func returns(_ chord: Chord, at place: Place) -> Verdict {
+        let spot = place.spot
+        if place.app.lowercased() == AppHabits.spotlight { return .pass }
+        if Risky.needsYes(keys: chord.keys, in: place.app) || AppHabits.isTerminal(place.app) || Risky.isRisky(dialog: place.dialog) { return .ask }
+        if spot.isSecure { return .unclear }
+        if spot.isField {
+            if AppHabits.isBrowser(place.app), !spot.inPage { return .pass }  // the address bar
+            if place.sites.contains(where: ChatSites.has) { return spot.isSearch ? .pass : .ask }
+            if spot.isSearch { return .pass }
+            // In a page a big field may be a chat, where Return sends, or a letter, where it does not.
+            if spot.hasManyLines { return spot.inPage ? .ask : ChatSites.soundsLikeOne(spot.label) ? .unclear : .pass }
+        } else if spot.sort == .control { return press(place) }
+        if !place.defaultButton.isEmpty { return Risky.names(place.defaultButton) ? .ask : .unclear }
+        return spot.sort == .unknown ? .ask : .unclear
+    }
+
+    private static func write(_ place: Place) -> Verdict {
+        if place.spot.isSecure || place.spot.sort == .unknown { return .ask }
+        return place.spot.isField ? .pass : .unclear  // letters are shortcuts there
+    }
+}

@@ -1,4 +1,4 @@
-# Builds the FastAPI app: providers, planner, locator, picker, routers and startup warm-up.
+# Builds the FastAPI app: providers, planner, locator, picker, risk check, routers and startup warm-up.
 # Every route depends on the launch token; brain errors become JSON error responses.
 
 import asyncio
@@ -12,7 +12,7 @@ from .agent.locator import Locator
 from .agent.picker import ControlPicker
 from .agent.planner import Planner
 from .agent.risk import RiskChecker
-from .api import agent, chat, live, pick, session, speech, text
+from .api import agent, chat, live, pick, risk, session, speech, text
 from .api.deps import require_token
 from .config import Settings
 from .errors import BrainError, ProviderError
@@ -26,9 +26,8 @@ def create_app(settings: Settings) -> FastAPI:
     async def lifespan(app: FastAPI):
         providers = build_providers(settings)
         app.state.providers = providers
-        app.state.planner = Planner(
-            providers.chat, RiskChecker(providers.decider, settings.risk_threshold)
-        )
+        app.state.risk = RiskChecker(providers.decider, settings.risk_threshold)
+        app.state.planner = Planner(providers.chat, app.state.risk)
         app.state.locator = Locator(providers.chat)
         app.state.picker = ControlPicker(providers.decider)
         warm_up = asyncio.create_task(_warm_up(providers))
@@ -48,7 +47,7 @@ def create_app(settings: Settings) -> FastAPI:
     async def health() -> dict:
         return {"status": "ok"}
 
-    for module in (session, live, agent, pick, speech, chat, text):
+    for module in (session, live, agent, pick, risk, speech, chat, text):
         app.include_router(module.router, prefix="/v1")
     return app
 

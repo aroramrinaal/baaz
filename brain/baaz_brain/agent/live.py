@@ -71,6 +71,8 @@ class LiveSession:
         self.closed = False
         self.resting = True
         self.stopped = False
+        self.checking = 0
+        self.stopped_at = 0
         self.prose = 0
         self.hold = 0.0
         self.n = 0
@@ -103,9 +105,26 @@ class LiveSession:
     def error(self, act: int, message: str) -> None:
         self.errors.setdefault(act, []).append(message)
 
+    def wait(self, act: int) -> None:
+        """The app is checking an action, or asking the user about it: no new turn until it is done."""
+        if act > self.stopped_at:  # or it is late news of what was stopped
+            self.checking = act
+
+    def go_on(self, act: int, *, let_go: bool = False) -> None:
+        """Carry on, from a screenshot taken after the action. `let_go`: nothing but modifiers is held."""
+        if act != self.checking:
+            return
+        self.checking = 0
+        self.need_at = now()  # the time spent waiting does not make an older screenshot good enough
+        if let_go:
+            self.pressed = [key for key in self.pressed if key in ril.MODIFIERS]
+        self.wake.set()
+
     def stop(self) -> None:
         self.resting = True
         self.stopped = True
+        self.stopped_at = self.n
+        self.checking = 0
         self.said.clear()
         self.pressed = []
         self.wake.set()
@@ -127,13 +146,14 @@ class LiveSession:
             fresh = self._fresh(frame)
             waiting = (
                 frame is None
+                or self.checking
                 or (self.resting and not self.said)
                 or (not fresh and not self.said)
                 or (t < self.hold and not self.said)
             )
             if waiting or frame is None:
                 self.wake.clear()
-                holding = t < self.hold and fresh and not self.resting
+                holding = t < self.hold and fresh and not self.resting and not self.checking
                 try:
                     await asyncio.wait_for(
                         self.wake.wait(), max(0.001, (self.hold - t) / 1e3) if holding else 0.5
@@ -165,6 +185,8 @@ class LiveSession:
         if not self.need:
             return at
         if frame.acted < self.need:
+            if refused := self.errors.get(self.need):
+                return f"Your last action was not carried out: {'; '.join(refused)}. {at}".strip()
             return f"Taken before your last action was carried out. {at}".strip()
         if self.base[0] != self.need:
             self.base = (self.need, frame.t)

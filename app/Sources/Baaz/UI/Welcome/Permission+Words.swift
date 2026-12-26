@@ -24,7 +24,7 @@ extension Permission {
         switch self {
         case .screen: "To see your screen while it works. Pictures go to Sarvam’s model, only while you have a request running."
         case .control: "To click and type for you. Esc stops it at any time."
-        case .key: "Start Baaz from a terminal where SARVAM_API_KEY is set."
+        case .key: "Runs the models. Found by itself if SARVAM_API_KEY is in your .zshrc, or paste it here."
         }
     }
 }

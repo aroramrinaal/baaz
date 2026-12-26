@@ -6,10 +6,10 @@ import ApplicationServices
 
 final class Reach: @unchecked Sendable {
     static let shared = Reach()
-    private let queue = DispatchQueue(label: "reach", qos: .userInitiated)
-    private lazy var web = WebWake(queue: queue)
+    let queue = DispatchQueue(label: "reach", qos: .userInitiated)
+    private(set) lazy var web = WebWake(queue: queue)
 
-    private func ask<Answer>(_ work: @escaping () -> Answer) async -> Answer {
+    func ask<Answer>(_ work: @escaping () -> Answer) async -> Answer {
         await withCheckedContinuation { waiting in queue.async { waiting.resume(returning: work()) } }
     }
 

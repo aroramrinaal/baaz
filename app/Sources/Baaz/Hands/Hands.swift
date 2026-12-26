@@ -32,10 +32,15 @@ final class Hands {
     }
 
     func drop() { lock.lock(); epoch += 1; lock.unlock(); q.async { self.letGo() } }
-    func run(_ s: Step, done: @escaping (Double) -> Void) {
-        lock.lock(); let e = epoch; lock.unlock()
-        q.async { self.lock.lock(); let ok = e == self.epoch; self.lock.unlock(); if ok { if self.dry { self.preview(s) } else { self.perform(s) }; done(Clock.ms()) } }
+    /// Drawn when a step arrives. Dropping makes every ticket drawn before it worthless.
+    var ticket: Int { lock.lock(); defer { lock.unlock() }; return epoch }
+    func run(_ s: Step, done: @escaping (Double) -> Void) { run(s, ticket: ticket) { if let time = $0 { done(time) } } }
+    /// `done` gets nil when the step was dropped.
+    func run(_ s: Step, ticket: Int, done: @escaping (Double?) -> Void) {
+        q.async { guard ticket == self.ticket else { return done(nil) }; if self.dry { self.preview(s) } else { self.perform(s) }; done(Clock.ms()) }
     }
+    /// Lets go of everything that is held, but leaves what waits.
+    func loosen(done: @escaping () -> Void) { q.async { self.letGo(); done() } }
     private func point(_ a: [String], _ i: Int) -> CGPoint? {
         guard a.count >= i + 2, let x = Double(a[i]), let y = Double(a[i + 1]) else { return nil }; let r = area()
         return CGPoint(x: r.minX + min(max(x, 0), units.0) / units.0 * (r.width - 1), y: r.minY + min(max(y, 0), units.1) / units.1 * (r.height - 1))
@@ -57,7 +62,7 @@ final class Hands {
     }
     private func label(_ n: String, _ a: [String], _ held: [String]) -> String { n == "note" ? (a.count > 2 ? a[2] : "") : n == "key" || n == "keydown" ? (held + a).joined(separator: "+") : a.first ?? "" }
     private func tell(_ n: String, _ p: [CGPoint], _ t: String) { if let show { DispatchQueue.main.async { show(n, p, t) } } }
-    private func places(_ n: String, _ a: [String]) -> [CGPoint] {
+    func places(_ n: String, _ a: [String]) -> [CGPoint] {
         switch n {
         case "click", "right", "middle", "double", "triple", "move", "mousedown", "mouseup", "point", "note": return [point(a, 0) ?? mouse.at]
         case "drag", "mark", "arrow": return [point(a, 0), point(a, 2)].compactMap { $0 }

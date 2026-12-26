@@ -4,8 +4,19 @@ import SwiftUI
 
 struct PermissionRow: View {
     let permission: Permission, granted: Bool
+    var recheck: () -> Void = {}
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            words
+            if permission == .key, !granted { KeyField(saved: recheck).padding(.leading, 49).transition(.opacity) }
+        }
+        .padding(12)
+        .inset(radius: 15, tint: .white.opacity(0.3))
+        .accessibilityElement(children: .contain)
+    }
+
+    private var words: some View {
         HStack(spacing: 13) {
             Image(systemName: permission.symbol)
                 .font(.system(size: 15, weight: .medium))
@@ -19,18 +30,13 @@ struct PermissionRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             state
         }
-        .padding(12)
-        .inset(radius: 15, tint: .white.opacity(0.3))
-        .accessibilityElement(children: .contain)
     }
 
     @ViewBuilder private var state: some View {
         if granted {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 18)).foregroundStyle(Palette.ink)
                 .transition(.scale.combined(with: .opacity)).accessibilityLabel("Ready")
-        } else if permission == .key {
-            Text("Not set").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Palette.softInk)
-        } else {
+        } else if permission != .key {
             PillButton(title: "Allow") { permission.ask() }
         }
     }

@@ -20,7 +20,8 @@ class Settings:
     stt_model: str = "saaras:v4"
     tts_model: str = "bulbul:v4-flash"
     tts_speaker: str = "sanchita_hi_assistant"
-    risk_threshold: float = 0.5
+    # Measured on 64 made-up cases: safe ones stayed under 0.35, or were caught by name; risky ones were over 0.5.
+    risk_threshold: float = 0.4
 
     @classmethod
     def from_env(cls) -> "Settings":

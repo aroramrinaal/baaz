@@ -6,11 +6,15 @@ import Foundation
 enum Risky {
     /// `name` is how the request put it, since an icon's label may say nothing.
     static func needsYes(_ control: Control, called name: String, dialog: String) -> Bool {
+        needsYes(label: control.label, called: name, role: control.role, isField: control.isField, dialog: dialog)
+    }
+
+    static func needsYes(label: String, called name: String, role: String, isField: Bool, dialog: String) -> Bool {
         // Going into a field or opening a menu does nothing yet.
-        if control.isField || control.role == "AXMenuBarItem" { return false }
-        if names(control.label) || names(name) { return true }
+        if isField || role == "AXMenuBarItem" { return false }
+        if names(label) || names(name) { return true }
         // "OK" means whatever the dialog says.
-        return isRisky(dialog: dialog) && !backsOut(control.label)
+        return isRisky(dialog: dialog) && !backsOut(label)
     }
 
     static func isRisky(dialog: String) -> Bool { !dialog.isEmpty && names(dialog) }
@@ -22,9 +26,15 @@ enum Risky {
         return phrases.contains { line.contains(" \($0) ") }
     }
 
+    /// Where dropped things are thrown away.
+    static func namesBin(_ label: String) -> Bool { !bins.isDisjoint(with: Spelling.words(label)) }
+
     /// Keys that delete, send or sign out in most apps.
     static func needsYes(keys: [String], in app: String) -> Bool {
         let held = Set(keys.dropLast()), key = keys.last ?? ""
+        if held.contains("ctrl"), key == "return" { return true }
+        // Sends the letter in Mail.
+        if key == "d", held.isSuperset(of: ["cmd", "shift"]), AppHabits.isMessenger(app) { return true }
         if held.contains("cmd") {
             if ["backspace", "delete"].contains(key) || (key == "q" && !held.isDisjoint(with: ["shift", "alt"])) { return true }
             if key == "return" { return true }
@@ -41,9 +51,10 @@ enum Risky {
 
     private static let single = plain("""
         send resend post publish tweet repost reply submit share forward pay buy purchase order checkout subscribe unsubscribe donate transfer confirm \
-        delete remove erase discard trash reset uninstall install deactivate wipe clear logout signout merge deploy withdraw book \
+        delete remove erase discard trash empty reset uninstall install deactivate wipe clear logout signout merge deploy withdraw book \
         bhejo bhejen bhejne bhejna bhej hatao hataen mitao mitaen kharido khareedo kharidein bhugtan nikalo \
         भेजो भेजें भेजे भेजिए भेजने भेजना भेज प्रकाशित साझा भुगतान खरीदो खरीदें ख़रीदें खरीदिए ऑर्डर हटाओ हटाएं हटाएँ हटाए हटाना हटा मिटाओ मिटाएं मिटाएँ मिटा जमा ट्रांसफर कन्फर्म रीसेट लॉगआउट साइनआउट
         """)
+    private static let bins = plain("trash bin rubbish wastebasket ट्रैश बिन कूड़ेदान रद्दी")
     private static let phrases = ["sign out", "log out", "log off", "sign off", "empty bin", "don't save", "dont save", "don t save", "shut down", "turn off", "close account", "go live", "bahar niklo", "बाहर निकलें", "सेव न", "न सेव"].map(Spelling.plain)
 }

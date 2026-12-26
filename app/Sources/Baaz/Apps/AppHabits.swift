@@ -10,12 +10,16 @@ enum AppHabits {
         "company.thebrowser.browser", "company.thebrowser.dia", "com.vivaldi.vivaldi", "com.operasoftware.opera", "com.kagi.kagimacos", "app.zen-browser.zen", "ai.perplexity.comet",
     ]
     private static let terminals: Set<String> = ["com.apple.terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp.warp-stable"]
+    private static let plainTerminals: Set<String> = ["net.kovidgoyal.kitty", "org.alacritty", "io.alacritty", "com.github.wez.wezterm"]
     private static let finder = "com.apple.finder"
     private static let messengers: Set<String> = [
         "net.whatsapp.whatsapp", "com.apple.mobilesms", "ru.keepcoder.telegram", "org.telegram.desktop", "com.tinyspeck.slackmacgap", "com.hnc.discord",
         "com.microsoft.teams2", "com.apple.mail", "com.microsoft.outlook", "org.whispersystems.signal-desktop", "us.zoom.xos",
     ]
 
+    static let spotlight = "com.apple.spotlight"
+
+    static func isTerminal(_ id: String) -> Bool { terminals.union(plainTerminals).contains(id.lowercased()) }
     static func isBrowser(_ id: String) -> Bool { browsers.contains(id.lowercased()) }
     static func isMessenger(_ id: String) -> Bool { messengers.contains(id.lowercased()) }
 
