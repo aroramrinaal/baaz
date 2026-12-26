@@ -191,3 +191,9 @@ async def test_a_slow_second_look_gets_help_from_the_quick_one():
     checker = Checker(Slow([]), ScriptedChat(["DONE: ok"]), patience=0.05)
     verdict = await checker.look(today="", steps=[], why="", jpeg=b"", controls=None)
     assert verdict and verdict.kind == "done"
+
+
+async def test_fewer_steps_than_changes_asked_for_are_looked_at():
+    said = "work it out, add it to the plan and save it"
+    app, _, second = await play(['«type!"2*3="»', '«done!"Added and saved."»', "«key!cmd,s»", '«done!"Saved."»'], ["MISSING: it was not added", "DONE: ok"], say=said)
+    assert len(second.requests) == 2 and app.finals()[1] == "«noop!»"

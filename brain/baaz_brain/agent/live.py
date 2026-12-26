@@ -44,6 +44,12 @@ NOT_COPIED = (
 APPS = ("quit", "hide", "close", "minimize", "window")
 PLAIN = ("Calculator", "TextEdit", "Notes", "Stickies")  # nothing opens there while one types
 WAITED = "Nothing is on its way any more: take the next step now."
+# What asks for something to be changed. Each of these takes a step of its own at least.
+_CHANGES = re.compile(
+    r"\b(add|append|write|type|save|change|rename|move|make|create|delete|remove|export|copy|put|replace|rotate|resize|convert"
+    r"|likho|likh|jodo|jod|badlo|badal|banao|bana|hatao|hata|mitao|mita|daalo|dalo|daal|rakho|rakh)\b|लिख|जोड़|बदल|बना|हटा|मिटा|डाल|रख|सेव",
+    re.I,
+)
 MOUSE = "the mouse button"
 MEANWHILE = (
     "The user has just used the Mac themselves, so the screen may show something else than you expect. "
@@ -501,6 +507,8 @@ class LiveSession:
             self.keyed = bool(events) and all(name == "key" and "return" not in about for name, about in events)
             if not _ENDS.search("«" + body):
                 self.worked += 1
+            if not self.surely:
+                self.heard = ""
             self.acted = f"It was {_short(named.partition('«')[2].rstrip('»'))}." if "#" in body and named != act else ""
             self.steps.append(f"The agent: {_short(named.partition('«')[2].rstrip('»'))}")
         self.unheard = self.meanwhile = ""
@@ -578,6 +586,11 @@ class LiveSession:
     def _may_check(self) -> bool:
         return self.checker is not None and self.checks < self.options.most_checks
 
+    @property
+    def _was_quick(self) -> bool:
+        """Fewer steps than there are changes asked for: it may well say what it only means to do."""
+        return self.worked < len(_CHANGES.findall(self.asked)) and not self.heard
+
     def _to_check(self, act: str) -> bool:
         """An ending that should be looked at before the user hears of it."""
         event = parse(act)
@@ -585,7 +598,7 @@ class LiveSession:
             event is not None
             and event[0] in ("done", "fail")
             and self._may_check
-            and self.worked >= (1 if event[0] == "fail" else self.options.worth_checking)
+            and (self.worked >= (1 if event[0] == "fail" else self.options.worth_checking) or self._was_quick)
         )
 
     async def _second_look(
