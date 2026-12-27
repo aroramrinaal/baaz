@@ -5,6 +5,8 @@ import CoreVideo
 
 struct Stillness {
     private static let side = 64
+    /// The clock and the icons at the right end of the menu bar move by themselves, Baaz's own among them.
+    private static func isOfItself(_ part: Int) -> Bool { part / side < 2 && part % side >= side / 2 }
     private var newest: [Int] = [], before: [Int] = []
 
     private(set) var isMoving = false
@@ -32,7 +34,7 @@ struct Stillness {
 
     private static func differing(_ one: [Int], _ other: [Int]) -> Int {
         guard one.count == other.count else { return one.isEmpty || other.isEmpty ? 0 : one.count }
-        return zip(one, other).reduce(0) { $0 + (abs($1.0 - $1.1) > 3 ? 1 : 0) }
+        return one.indices.reduce(0) { $0 + (abs(one[$1] - other[$1]) > 3 && !isOfItself($1) ? 1 : 0) }
     }
 
     /// The mean green of each part of the picture, from every second point both ways.

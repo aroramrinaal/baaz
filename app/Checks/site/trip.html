@@ -1,0 +1,7 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Boat trip</title>
+<style>nav { display: flex; gap: 24px; } nav > div { position: relative; padding: 8px 0; } nav .sub { display: none; position: absolute; background: white; border: 1px solid #ccc; padding: 8px 14px; width: 200px; z-index: 3; } nav > div:hover .sub { display: block; }</style>
+<nav><div>Trips<div class="sub"><p><a href="#river" onclick="did('went',{to:'river'})">River at dawn</a></p><p><a href="#mangrove" onclick="did('went',{to:'mangrove'})">Mangrove tour</a></p></div></div><div>About<div class="sub"><p><a href="#crew" onclick="did('went',{to:'crew'})">The crew</a></p></div></div></nav>
+<h1>Boat trip</h1><label for="day">Day</label><input type="date" id="day" value="2027-02-14">
+<label>People</label><p><button id="less" aria-label="Fewer people">−</button> <span id="n" aria-live="polite">1</span> <button id="more" aria-label="More people">+</button></p>
+<p><button id="see">See the price</button></p><p id="out"></p>
+<script>let n1 = 1; const tell = () => did("trip", { day: day.value, people: n1 }); less.onclick = () => { n1 = Math.max(1, n1 - 1); n.textContent = n1; tell(); }; more.onclick = () => { n1++; n.textContent = n1; tell(); }; day.onchange = tell; see.onclick = () => { tell(); out.textContent = `${n1} people on ${day.value}: ₹${n1 * 350}`; };</script>

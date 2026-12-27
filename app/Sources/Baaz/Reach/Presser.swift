@@ -14,6 +14,11 @@ enum Presser {
     /// The control as it is now, or nil when it is no longer there under that role and label.
     static func again(_ control: Control, pid: pid_t) -> Control? {
         if let same = refreshed(control) { return same }
+        // A list of files is sorted anew when one changes.
+        if control.isFile {
+            let files = pid == control.owner && control.layer == DesktopReader.layer ? DesktopReader.read() : ControlWalk.scene(of: pid, detailed: true)?.controls ?? []
+            return files.first { $0.isFile && $0.role == control.role && $0.title == control.title }
+        }
         // Pages rebuild themselves; the same button may be back as a new element.
         let twins = (ControlWalk.scene(of: pid)?.controls ?? []).filter { $0.role == control.role && $0.label == control.label && $0.isSecure == control.isSecure }
         return twins.count == 1 ? twins[0] : nil
@@ -22,7 +27,7 @@ enum Presser {
     /// The very same element, whose name may have grown since ("20 February" gets a price once it is known).
     static func still(_ control: Control) -> Control? {
         let values = AXRead.values(control.element, ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXEnabled", "AXPosition", "AXSize", "AXChildren"])
-        guard let frame = AXRead.frame(values), min(frame.width, frame.height) >= 5, (values["AXEnabled"] as? Bool) != false, let role = AXRead.text(values["AXRole"]), role == control.role || control.role == "AXTabButton" else { return nil }
+        guard let frame = AXRead.frame(values), min(frame.width, frame.height) >= 5, (values["AXEnabled"] as? Bool) != false, let role = AXRead.text(values["AXRole"]), role == control.role || ["AXTabButton", "AXSwitch"].contains(control.role) else { return nil }
         let now = ControlWalk.label(of: control.element, values, secure: control.isSecure) ?? ""
         guard !control.label.isEmpty, now.hasPrefix(control.label) || control.label.hasPrefix(now) && !now.isEmpty else { return nil }
         var same = Control(element: control.element, role: control.role, label: now, frame: frame, isSecure: control.isSecure, state: control.state)
@@ -50,7 +55,7 @@ enum Presser {
         let values = AXRead.values(control.element, ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXEnabled", "AXPosition", "AXSize", "AXChildren"])
         guard let role = AXRead.text(values["AXRole"]), let frame = AXRead.frame(values), frame.width > 1, frame.height > 1, (values["AXEnabled"] as? Bool) != false else { return nil }
         let secure = AXRead.isSecure(role: role, subrole: AXRead.text(values["AXSubrole"]))
-        guard secure == control.isSecure, secure || role == control.role || control.role == "AXTabButton" else { return nil }
+        guard secure == control.isSecure, secure || role == control.role || ["AXTabButton", "AXSwitch"].contains(control.role) else { return nil }
         guard ControlWalk.label(of: control.element, values, secure: secure) ?? "" == control.label else { return nil }
         return Control(element: control.element, role: control.role, label: control.label, frame: frame, isSecure: secure, state: control.state, layer: control.layer, clip: control.clip)
     }

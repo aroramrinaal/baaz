@@ -10,6 +10,13 @@ enum Numbers {
         argument.first == "#" ? Int(argument.dropFirst().trimmingCharacters(in: .whitespaces)) : nil
     }
 
+    /// "#275,478" is meant as a place: there is no such number, and a number stands alone.
+    static func mended(_ step: Step, isKnown: (Int) -> Bool) -> Step {
+        guard case .event(let name, let arguments, let holding) = step, ["click", "right", "double", "triple", "middle", "move"].contains(name), arguments.count == 2,
+              let x = read(arguments[0]), !isKnown(x) || Double(arguments[1]) != nil, let y = read(arguments[1]).map(Double.init) ?? Double(arguments[1]) else { return step }
+        return .event(name, ["\(x)", "\(y)"], holding)
+    }
+
     /// The step with a made-up place for each number, to see whether the rest of it is right.
     static func checked(_ step: Step) -> Step { replaced(step) { _ in ["0", "0"] } ?? step }
 

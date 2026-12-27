@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Kettle and Cup</title>
+<h1>Kettle and Cup</h1>
+<p><input type="search" id="q" placeholder="Search products" aria-label="Search products"> <button id="go">Search</button>
+Sort by <select id="sort" aria-label="Sort by"><option>Featured</option><option>Price: low to high</option><option>Price: high to low</option></select>
+<label style="display:inline"><input type="checkbox" id="stock"> In stock only</label> &nbsp; <a href="#cart" id="bag">Cart (0)</a></p>
+<div id="all" class="grid"></div><p id="pages"></p>
+<script>
+const kinds = ["Mug", "Teapot", "Kettle", "Plate", "Bowl"], tints = ["Blue", "Green", "White", "Red", "Black", "Yellow"];
+let things = []; for (let i = 0; i < 60; i++) things.push({ name: tints[i % 6] + " " + kinds[Math.floor(i / 6) % 5] + (i >= 30 ? " Large" : ""), price: 199 + (i * 137) % 1700, stock: i % 4 != 1 });
+let page = 1, cart = [];
+function draw() {
+  let some = things.filter(t => t.name.toLowerCase().includes(q.value.toLowerCase().trim()) && (!stock.checked || t.stock));
+  if (sort.selectedIndex) some.sort((a, b) => (a.price - b.price) * (sort.selectedIndex == 1 ? 1 : -1));
+  const last = Math.max(1, Math.ceil(some.length / 12)); page = Math.min(page, last);
+  all.innerHTML = some.slice(page * 12 - 12, page * 12).map(t => `<div class="card"><b>${t.name}</b><br>₹${t.price}<br><small>${t.stock ? "In stock" : "Sold out"}</small><br><button data-n="${t.name}" ${t.stock ? "" : "disabled"}>Add to cart</button></div>`).join("") || "Nothing found";
+  pages.innerHTML = Array.from({ length: last }, (_, i) => `<button data-p="${i + 1}" aria-label="Page ${i + 1}">${i + 1}</button>`).join(" ") + " <button id='next'>Next page</button>";
+}
+go.onclick = () => { page = 1; did("searched", { q: q.value }); draw(); }; q.onkeydown = e => { if (e.key == "Enter") go.onclick(); };
+sort.onchange = () => { page = 1; did("sorted", { by: sort.value }); draw(); }; stock.onchange = () => { did("stock", { on: stock.checked }); draw(); };
+all.onclick = e => { const n = e.target.dataset.n; if (n) { cart.push(n); did("added", { n, price: things.find(t => t.name == n).price }); bag.textContent = `Cart (${cart.length})`; } };
+pages.onclick = e => { if (e.target.id == "next") page++; else if (e.target.dataset.p) page = +e.target.dataset.p; else return; did("page", { page }); draw(); scrollTo(0, 0); };
+draw();
+</script>

@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Choose an account</title>
+<h1>Choose an account</h1><p>to continue to Paper Planes</p>
+<div id="list"></div>
+<script>
+const people = [["Asha Rao", "asha@example.com"], ["Asha Rao", "asha.work@example.com"], ["Use another account", ""]];
+list.innerHTML = people.map(([n, m]) => `<p><a href="#" class="card" style="display:block" data-mail="${m}">${n}<br><small>${m}</small></a></p>`).join("");
+list.onclick = e => { const a = e.target.closest("a"); if (!a) return; e.preventDefault(); did("chose", { mail: a.dataset.mail }); setTimeout(() => {
+  document.body.innerHTML = '<h1>Sign in to Paper Planes</h1><p>Paper Planes will see your name and picture. Review its <a href="#">Privacy Policy</a>.</p><p><button id="no">Cancel</button> <button id="yes">Continue</button></p>';
+  yes.onclick = () => { did("continued"); document.body.innerHTML = '<div class="veil"><div class="box" role="dialog" aria-modal="true"><h2>Open Paper Planes?</h2><p>This page wants to open the app Paper Planes.</p><button id="x">Cancel</button> <button id="o">Open Paper Planes</button></div></div>'; o.onclick = () => { did("opened"); document.body.innerHTML = "<h1>Welcome, Asha</h1>"; }; };
+}, 500); };
+</script>

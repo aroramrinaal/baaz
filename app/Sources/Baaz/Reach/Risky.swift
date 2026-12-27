@@ -56,6 +56,12 @@ enum Risky {
         return names(label) && words.isDisjoint(with: single)  // one of the phrases, such as "sign out"
     }
 
+    static func isAboutMoney(_ label: String) -> Bool {
+        label.contains(where: "₹$€£".contains) || !Set(Spelling.words(label).map { BorrowedWords.latin[$0] ?? $0 }).isDisjoint(with: money)
+    }
+
+    private static let money = plain("pay buy purchase order donate transfer withdraw kharido khareedo kharidein bhugtan भुगतान खरीदो खरीदें खरीदिए ऑर्डर ट्रांसफर")
+
     /// Those of the words below that only pass something on.
     static let sending = plain("send resend post publish tweet repost reply submit share forward bhejo bhejen bhejne bhejna bhej भेजो भेजें भेजे भेजिए भेजने भेजना भेज प्रकाशित साझा")
 

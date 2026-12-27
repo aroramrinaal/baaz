@@ -14,6 +14,7 @@ final class Eyes: NSObject, SCStreamOutput, SCStreamDelegate {
     private(set) var came = 0
 
     private var stream: SCStream?
+    private var hidden: Set<pid_t> = []
     private var newest: CVPixelBuffer?
     private var encoded: Data?
     private var open = false
@@ -28,11 +29,25 @@ final class Eyes: NSObject, SCStreamOutput, SCStreamDelegate {
         let capture = try CaptureSource(content)
         let source = SCStream(filter: capture.filter, configuration: capture.configuration, delegate: self)
         try source.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+        hidden = capture.hidden
         guard install(source, in: capture.area, for: id) else { throw CancellationError() }
         try await source.startCapture()
         if !current(source) {
             try? await source.stopCapture()
             throw CancellationError()
+        }
+    }
+
+    /// Leaves out what has appeared since the start: a question of macOS may come up at any time.
+    func hide(_ apps: Set<pid_t>) {
+        lock.lock()
+        let isKnown = apps.isSubset(of: hidden), source = stream
+        hidden.formUnion(apps)
+        lock.unlock()
+        guard !isKnown, let source else { return }
+        Task.detached {
+            guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false), let capture = try? CaptureSource(content) else { return }
+            try? await source.updateContentFilter(capture.filter)
         }
     }
 

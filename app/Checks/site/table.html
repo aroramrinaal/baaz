@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Village accounts</title><h1>Village accounts, 2026</h1>
+<div role="tablist"><button role="tab" aria-selected="true" data-t="Spending">Spending</button> <button role="tab" aria-selected="false" data-t="Income">Income</button></div>
+<table border="1" cellpadding="8" style="border-collapse:collapse;margin-top:12px"><thead><tr><th><button data-k="0">Month</button></th><th><button data-k="1">What for</button></th><th><button data-k="2">Rupees</button></th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<p><button id="prev" aria-label="Previous page">‹</button> <span id="where"></span> <button id="next" aria-label="Next page">›</button></p>
+<div id="more" role="status"></div>
+<script>
+const data = { Spending: [["January", "Road repair", 48200], ["January", "School books", 17350], ["February", "Water pump", 91400], ["March", "Festival lights", 12800], ["March", "Road repair", 22600], ["April", "Clinic roof", 134500], ["May", "School meals", 40150], ["May", "Street lamps", 27900], ["May", "Bus shelter", 63200], ["June", "Tree planting", 8750], ["July", "Flood walls", 187300], ["August", "Library shelves", 31600]], Income: [["January", "Taxes", 310000], ["June", "Market fees", 88400], ["September", "Grant", 250000]] };
+let tab = "Spending", page = 1, key = null, down = false;
+function draw() { const list = [...data[tab]]; if (key !== null) list.sort((a, b) => (a[key] > b[key] ? 1 : -1) * (down ? -1 : 1)); const last = Math.ceil(list.length / 5); page = Math.min(page, last);
+  rows.innerHTML = list.slice(page * 5 - 5, page * 5).map(([m, w, r]) => `<tr><td>${m}</td><td>${w}</td><td>${r.toLocaleString("en-IN")}</td><td><button data-w="${w}" data-m="${m}">Details</button></td></tr>`).join(""); where.textContent = `Page ${page} of ${last}`; next.disabled = page == last; prev.disabled = page == 1; }
+document.querySelector("[role=tablist]").onclick = e => { if (e.target.dataset.t) { tab = e.target.dataset.t; page = 1; document.querySelectorAll("[role=tab]").forEach(t => t.ariaSelected = t.dataset.t == tab); did("tab", { tab }); draw(); } };
+document.querySelector("thead").onclick = e => { const k = e.target.dataset.k; if (k) { down = key === +k ? !down : false; key = +k; page = 1; did("sorted", { key, down }); draw(); } };
+rows.onclick = e => { if (e.target.dataset.w) { did("details", { w: e.target.dataset.w, m: e.target.dataset.m }); more.innerHTML = `<div class="card"><h2>${e.target.dataset.w}, ${e.target.dataset.m}</h2><p>Paid by the village council.</p></div>`; } }; next.onclick = () => { page++; draw(); }; prev.onclick = () => { page--; draw(); }; draw();
+</script>

@@ -15,7 +15,7 @@ WORK = ["«click!5,5»", '«type!"a"»']
 
 async def play(replies: list[str], verdicts: list[str], *, say: str = "do it", **options):
     chat, second = ScriptedChat(replies), ScriptedChat(verdicts)
-    app = App(chat, Checker(second, pause=0), stale_after_ms=1, **options)
+    app = App(chat, Checker(second), stale_after_ms=1, **options)
     app.session.say(say)
     task = asyncio.create_task(app.session.run())
     try:
@@ -110,7 +110,7 @@ async def test_a_busy_provider_is_asked_once_more():
             async for piece in super().stream(messages, **options):
                 yield piece
 
-    checker = Checker(Busy(["DONE: ok"]), pause=0)
+    checker = Checker(Busy(["DONE: ok"]))
     verdict = await checker.look(today="", steps=[], why="", jpeg=JPEG, controls=None)
     assert verdict and verdict.kind == "done"
 
@@ -180,3 +180,20 @@ async def test_the_model_is_told_which_language_to_write():
     app.session.say("open notes", "English")
     await app.run(lambda: app.session.resting and app.finals())
     assert "Write to the user in English." in text_of(chat.requests[0][-1])
+
+
+async def test_a_slow_second_look_gets_help_from_the_quick_one():
+    class Slow(ScriptedChat):
+        async def stream(self, messages, **options):
+            await asyncio.sleep(5)
+            yield "MISSING: too late"
+
+    checker = Checker(Slow([]), ScriptedChat(["DONE: ok"]), patience=0.05)
+    verdict = await checker.look(today="", steps=[], why="", jpeg=b"", controls=None)
+    assert verdict and verdict.kind == "done"
+
+
+async def test_fewer_steps_than_changes_asked_for_are_looked_at():
+    said = "work it out, add it to the plan and save it"
+    app, _, second = await play(['«type!"2*3="»', '«done!"Added and saved."»', "«key!cmd,s»", '«done!"Saved."»'], ["MISSING: it was not added", "DONE: ok"], say=said)
+    assert len(second.requests) == 2 and app.finals()[1] == "«noop!»"

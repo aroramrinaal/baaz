@@ -8,13 +8,17 @@ from .ril import EVENTS
 
 # Whole or nothing: they are carried out only once they are complete, so holding them back until then costs no time.
 AGENDA = ("remind", "event", "agenda", "change", "remove")
-PRESSES = ("click", "right", "middle", "double", "triple", "drag", "key", "open", "fill", "menu", *AGENDA)
+WHOLE = ("quit", "hide", "close", "minimize", "window", "copy", "rename", "jump", "select", "replace", "save", "pick", "choose", "folder", "into", "read", "find")
+PRESSES = ("click", "right", "middle", "double", "triple", "drag", "key", "open", "fill", "menu", *WHOLE, *AGENDA)
+# Their words may hold quotes, and only the whole answer shows where they end.
+ENDINGS = ("done", "fail", "answer")
 WATCHED = (*PRESSES, "type")
 NEAR = 12
 SOON_MS = 1000
 SOON_IN_FIELD_MS = 3000
 MOST = 5
 MOST_MOVING = 15  # when the screen changes each time, as with "+" or the next month
+MOST_SCROLLS = 10  # the same way, one after the other
 STUCK = "Stopped: the same step did nothing several times"
 
 _EVENT = re.compile(r"\s*(" + "|".join(EVENTS) + r")!(.*)", re.S)
@@ -37,6 +41,7 @@ class Repeats:
         self.done = 0
         self.idle = 0
         self.held = 0
+        self.scrolls = 0
         self.in_field = False  # the app says that the last click went into a text field
 
     @property
@@ -50,7 +55,7 @@ class Repeats:
         if event is None:
             return "«" in act
         name, about = event
-        return name in PRESSES or (name == "type" and self._is_again((name, about), whole=False))
+        return name in (*PRESSES, *ENDINGS) or (name == "type" and self._is_again((name, about), whole=False))
 
     def is_again(self, act: str) -> bool:
         event = parse(act)
@@ -78,6 +83,14 @@ class Repeats:
         idle = 0 if moved_on and not self.in_field else self.idle
         return idle + 1 >= MOST or self.done + 1 >= MOST_MOVING
 
+    def scrolls_on(self, act: str) -> bool:
+        """Whether this is one scroll too many of the same kind; then jump! or another way is better."""
+        event = parse(act)
+        if event is None or event[0] != "scroll" or self.last is None or self.last[0] != "scroll":
+            return False
+        here, there = _numbers(event[1]), _numbers(self.last[1])
+        return bool(here and there) and (here[0] < 0) == (there[0] < 0) and self.scrolls >= MOST_SCROLLS
+
     def note(self, act: str, *, moved_on: bool = False) -> None:
         """An action that was let through; looking and drawing do not count."""
         event = parse(act)
@@ -87,6 +100,7 @@ class Repeats:
         self.done = self.done + 1 if again else 1
         self.idle = self.idle + 1 if again and (self.in_field or not moved_on) else 1
         self.held = 0
+        self.scrolls = self.scrolls + 1 if event[0] == "scroll" else 0
         self.in_field = False
         self.last = event
 
@@ -103,6 +117,8 @@ class Repeats:
         if not self.held and self.idle < 2:
             return ""
         name, about = self.last
+        if name == "scroll":
+            return "The last scrolls moved nothing: this is the end of it, or the pointer is over something else."
         done = f"You already did «{name}!{about}» and it was carried out; do not do it again."
         if name in ("click", "double", "triple"):
             return (
@@ -117,7 +133,8 @@ class Repeats:
 
 def steps_along(about: str) -> bool:
     *held, key = [part.strip().strip('"').lower() for part in about.split(",")]
-    return key in _STEPPING and not (held and key == "space")  # cmd+space opens Spotlight and closes it
+    # With cmd a key goes all the way, so once is enough, and cmd+space opens Spotlight and closes it.
+    return key in _STEPPING and "cmd" not in held and not (held and key == "space")
 
 
 def _numbers(about: str) -> list[float]:

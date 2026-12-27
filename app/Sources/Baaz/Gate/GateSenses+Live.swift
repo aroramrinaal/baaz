@@ -3,7 +3,7 @@
 import AppKit
 
 extension GateSenses {
-    static func live(link: Link, hands: Hands, onHold: @escaping @Sendable (Bool) -> Void, ask: @escaping @MainActor (Question) async -> Question.Answer) -> GateSenses {
+    static func live(link: Link, hands: Hands, onHold: @escaping @Sendable (Bool) -> Void, isInside: @escaping @Sendable () -> Bool, ask: @escaping @MainActor (Question) async -> Question.Answer) -> GateSenses {
         GateSenses(
             at: { await Reach.shared.place(at: $0) },
             focus: { await Reach.shared.focus() },
@@ -14,15 +14,19 @@ extension GateSenses {
             letGo: { await hands.loosen(ticket: $0) },
             points: { hands.places($0, $1) },
             aim: { hands.aim($0, through: $1) },
+            // Within a whole step the brain stays on hold from its beginning to its end.
             hold: { act in
+                guard !isInside() else { return }
                 onHold(true)
                 link.send(["type": "hold", "act": act])
             },
             resume: { act, letGo in
+                guard !isInside() else { return }
                 link.send(["type": "resume", "act": act, "let_go": letGo])
                 onHold(false)
             },
-            pause: { try? await Task.sleep(for: .milliseconds($0)) }
+            pause: { try? await Task.sleep(for: .milliseconds($0)) },
+            hasAddition: { place in await Reach.shared.ask { AddressBar.hasAddition(in: place) } }
         )
     }
 

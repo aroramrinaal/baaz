@@ -35,6 +35,8 @@ struct Replies {
     var notCopied: String { say("Nothing was copied. Is something selected?", "Kuch copy nahi hua. Kya kuch select kiya hua hai?", "कुछ कॉपी नहीं हुआ। क्या कुछ सेलेक्ट किया हुआ है?") }
     var didNotScroll: String { say("It did not move. This may be the end.", "Page hila nahi. Shayad yahin tak hai.", "पेज हिला नहीं। शायद यहीं तक है।") }
     var scrolled: String { say("Scrolled.", "Scroll kar diya.", "स्क्रॉल कर दिया।") }
+    func tabClosed(_ title: String) -> String { say("Closed the tab “\(title)”.", "“\(title)” tab band kar diya.", "“\(title)” टैब बंद कर दिया।") }
+    func tabShown(_ title: String) -> String { say("“\(title)” is in front.", "“\(title)” saamne hai.", "“\(title)” सामने है।") }
     var windowClosed: String { say("The window is closed.", "Window band ho gayi.", "विंडो बंद हो गई।") }
     var windowStays: String { say("I pressed the close button, but the window is still there. It may be asking you something.", "Close button dabaya, par window abhi bhi hai. Shayad kuch pooch rahi hai.", "क्लोज़ बटन दबाया, पर विंडो अभी भी है। शायद कुछ पूछ रही है।") }
 
@@ -51,6 +53,7 @@ struct Replies {
     func mayPress(_ label: String, in app: String) -> String { say("Click “\(label)” in \(app)?", "\(app) mein “\(label)” dabaa doon?", "\(app) में “\(label)” दबा दूँ?") }
     func mayPressKeys(_ keys: String, in app: String) -> String { say("Press \(keys) in \(app)?", "\(app) mein \(keys) dabaa doon?", "\(app) में \(keys) दबा दूँ?") }
     func mayDelete(_ title: String) -> String { say("Delete “\(title)”?", "“\(title)” delete kar doon?", "“\(title)” मिटा दूँ?") }
+    func mayQuit(_ app: String) -> String { say("Quit \(app)?", "\(app) band kar doon?", "\(app) बंद कर दूँ?") }
     var yes: String { say("Yes", "Haan", "हाँ") }
     var no: String { say("No", "Nahi", "नहीं") }
     var left: String { say("All right, I left it.", "Theek hai, nahi kiya.", "ठीक है, नहीं किया।") }

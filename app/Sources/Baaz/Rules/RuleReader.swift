@@ -47,6 +47,7 @@ struct RuleReader {
         guard !phrase.words.isEmpty else { return nil }
         if let ideas = phrase.ideas, let command = ClosedRule.command(for: ideas, done: phrase.done) { return [command] }
         if let command = adjusting(words) ?? repeating(words) { return [command] }
+        if let command = tabbing(phrase, of: text) { return [command] }
         if let command = visiting(phrase, of: text) ?? searching(phrase, of: text) ?? finding(phrase, of: text) ?? quitting(phrase) { return [command] }
         if let apps = opening(phrase) { return apps }
         return pressing(phrase, from: words, of: text).map { [$0] }

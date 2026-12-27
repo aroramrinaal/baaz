@@ -41,25 +41,34 @@ final class Gate: @unchecked Sendable {
     var typing: Int?, sending: (act: Int, place: Place)?
     /// Whether the last step was a click into a text field, which hardly shows in a screenshot.
     private(set) var isInField = false
+    /// What the last press landed on, in words for the model.
+    private(set) var hit = ""
     private var spoilt: Int?, ticket = 0
     /// The user has been typing too, so what stands in the line is not only what was written here.
     var isShared = false
     private(set) var hasAsked = false
+    /// The names that an order of the user has already been used for.
+    private var used: Set<String> = []
     private var menuYes: (deed: Deed, place: Place, until: Double)?
 
     init(senses: GateSenses) { self.senses = senses }
 
     /// What the user wants, for the check, for what needs no question, and for the language of the questions.
     /// The check also gets what was asked shortly before: "figure it out yourself" says little alone.
-    func hear(_ text: String, alsoBefore: Bool) {
+    func hear(_ text: String, alsoBefore: Bool, inTerminal: Bool = false) {
         lock.lock(); defer { lock.unlock() }
         let isRecent = Clock.ms() - heard < 90_000 && !request.isEmpty
-        order = Order(alsoBefore && !request.isEmpty ? request + ", " + text : text)
+        order = Order(alsoBefore && !request.isEmpty ? request + ", " + text : text, inTerminal: inTerminal)
         request = alsoBefore && !request.isEmpty || isRecent ? String(request.suffix(500)) + "; " + text : text
         heard = Clock.ms()
+        used = []
         tongue = Tongue.guess(text)
     }
 
+    /// The user said to close or quit something.
+    var hasOrderToClose: Bool { ordered.closes }
+    var mayUseTerminal: Bool { ordered.commands || ordered.works }
+    var heardWords: String { wanted }
     private var wanted: String { lock.lock(); defer { lock.unlock() }; return request }
     private var ordered: Order { lock.lock(); defer { lock.unlock() }; return order }
 
@@ -77,10 +86,14 @@ final class Gate: @unchecked Sendable {
         return outcome
     }
 
+    /// The same action may go on another way after a step of it that did not work.
+    func forgive() { spoilt = nil }
+
     func begin(_ ticket: Int) {
         self.ticket = ticket
         hasAsked = false
         isInField = false
+        hit = ""
     }
 
     private func looksFirst(_ step: Step, act: Int) -> Bool {
@@ -110,8 +123,12 @@ final class Gate: @unchecked Sendable {
             // The hands let go of everything, which must not drop something in passing.
             await letGo()
             return await carry(step)
-        // A right click opens a menu; what is in it comes through here again. The rest changes nothing.
-        case "right", "move", "scroll", "noop", "pause", "answer", "point", "note", "mark", "arrow", "clear", "type": return await carry(step)
+        // A right click opens a menu; what is in it comes through here again.
+        case "right":
+            if let point = senses.points(name, arguments).first { hit = await senses.at(point).words }
+            return await carry(step)
+        // The rest changes nothing.
+        case "move", "scroll", "noop", "pause", "answer", "point", "note", "mark", "arrow", "clear", "type": return await carry(step)
         default: return .skipped("there is no event \(name)")
         }
     }
@@ -123,10 +140,32 @@ final class Gate: @unchecked Sendable {
 
     /// Whether a deed may be done at a place. `look` reads the place again after a yes.
     func clear(_ deed: Deed, at place: Place, point: CGPoint? = nil, sendsLines: Bool = false, look: () async -> Place) async -> Way {
-        let verdict = GateRules.judge(deed, at: place)
+        if SystemQuestions.owns(place) {
+            Diary.note("   gate never: a question of macOS")
+            return .blocked(.skipped(SystemQuestions.words))
+        }
+        if !wanted.isEmpty, FinderHabits.isUncalledFor(deed, at: place, request: wanted) {
+            Diary.note("   gate never: nobody asked to delete")
+            return .blocked(.skipped(FinderHabits.uncalled))
+        }
+        if BookmarkHabits.isUncalledFor(deed, at: place, ordered.naming) {
+            Diary.note("   gate never: a bookmark nobody spoke of")
+            return .blocked(.skipped(BookmarkHabits.uncalled))
+        }
+        if FinderHabits.isOrderedAway(deed, at: place, ordered.naming) {
+            Diary.note("   gate pass: the user said to delete it, and the bin keeps it")
+            return .free
+        }
+        let verdict = DockHabits.isFree(deed, at: place, request: wanted) || FinderHabits.isNamed(deed, at: place, request: wanted) ? .pass : GateRules.judge(deed, at: place)
         Diary.note("   gate \(verdict): \(place.appName) \(place.spot.sort) \(place.spot.role) “\(Secrets.masked(place.spot.label))” \(place.sites.first ?? "")")
         if verdict != .pass, !(isShared && deed.isReturn), !GateRules.isGrave(deed, at: place), ordered.covers(deed, at: place, typed: written) {
             Diary.note("   the user asked for it")
+            return .free
+        }
+        // One order is for one press, so "click Delete" does not empty a whole list.
+        if verdict != .pass, ordered.names(deed, at: place), !used.contains(place.spot.label) {
+            used.insert(place.spot.label)
+            Diary.note("   the user named it")
             return .free
         }
         switch verdict {
@@ -168,7 +207,7 @@ final class Gate: @unchecked Sendable {
         guard let yes = menuYes else { return false }
         guard Clock.ms() < yes.until else { menuYes = nil; return false }
         let old = yes.place
-        guard yes.deed == deed, place.spot.isMenuItem, old.pid == place.pid, old.window == place.window, old.sites == place.sites, old.dialog == place.dialog, old.spot.label == place.spot.label else { return false }
+        guard yes.deed == deed, place.spot.isMenuItem, old.pid == place.pid, old.window == place.window, old.sites == place.sites, old.dialog == place.dialog, old.about == place.about, old.spot.label == place.spot.label else { return false }
         menuYes = nil
         return true
     }
@@ -184,7 +223,10 @@ final class Gate: @unchecked Sendable {
         isShared = true
     }
 
-    func landed(in place: Place) { isInField = place.spot.isField }
+    func landed(in place: Place) {
+        isInField = place.spot.isField
+        hit = place.words
+    }
 
     func letGo() async {
         guard holdsKeys || pressed != nil else { return }

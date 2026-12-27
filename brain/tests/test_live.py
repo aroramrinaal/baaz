@@ -35,7 +35,7 @@ class ScriptedChat:
 class App:
     def __init__(self, chat: ScriptedChat, checker: Checker | None = None, **options):
         self.sent: list[dict] = []
-        self.session = LiveSession(chat, self.receive, LiveOptions(**{"noop_ms": 0, "quiet_ms": 0, "typed_ms": 0} | options), checker)
+        self.session = LiveSession(chat, self.receive, LiveOptions(**{"noop_ms": 0, "quiet_ms": 0, "typed_ms": 0, "wants_words": False} | options), checker)
         self.frames = 0
         self.clock = 1000.0
 
@@ -226,3 +226,39 @@ async def test_a_screen_that_never_changes_is_not_waited_for_long():
     assert "Nothing has changed since." in text_of(chat.requests[1][-1])
     app.session.close()
     await task
+
+
+@pytest.mark.parametrize(
+    ("answer", "words"),
+    [
+        ('«answer!"It is called "my note.txt"."»', 'It is called "my note.txt".'),
+        ('«done!"Renamed to \\"a\\" and "b""»', 'Renamed to "a" and "b"'),
+        ('«done!"Plain."»', "Plain."),
+        ('«done!"Ho gaya.""»', "Ho gaya."),
+    ],
+)
+async def test_quotes_inside_an_ending_do_not_cut_it_off(answer, words):
+    app = App(ScriptedChat([answer]))
+    app.look()
+    app.session.say("what is it called")
+    await app.run(lambda: app.finals())
+    reader = ril.Reader()
+    assert reader.feed(app.finals()[0])[-1][2] == [words]
+
+
+async def test_quotes_in_a_menu_path_do_not_break_it():
+    app = App(ScriptedChat(['«menu!"File > Compress "plan.txt""»']))
+    app.look()
+    app.session.say("zip it")
+    await app.run(lambda: app.finals())
+    assert ril.Reader().feed(app.finals()[0])[-1][2] == ['File > Compress "plan.txt"']
+
+
+async def test_nothing_done_and_nothing_said_is_asked_about_once():
+    chat = ScriptedChat(['«done!""»', '«done!"Keynote is not in the Dock."»'])
+    app = App(chat, wants_words=True)
+    app.look()
+    app.session.say("take Keynote out of the Dock")
+    await app.run(lambda: app.session.resting and len(app.finals()) == 2)
+    assert app.finals() == ["«noop!»", '«done!"Keynote is not in the Dock."»']
+    assert "you ended without a word" in text_of(chat.requests[1][-1])

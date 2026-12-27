@@ -71,7 +71,7 @@ struct PlaceReader {
     /// Open panels and menus may be drawn by a process of the system on behalf of the app.
     private static func isHelper(_ top: pid_t, of pid: pid_t) -> Bool {
         guard let app = NSRunningApplication(processIdentifier: top) else { return true }
-        return app.bundleIdentifier?.hasPrefix("com.apple.") == true
+        return !SystemQuestions.owns(app) && app.bundleIdentifier?.hasPrefix("com.apple.") == true
     }
 
     static func focus() -> Place {
@@ -82,7 +82,31 @@ struct PlaceReader {
         var focused = AXRead.element(AXRead.value(everything, "AXFocusedUIElement"))
         if focused == nil, let app = NSWorkspace.shared.frontmostApplication { focused = AXRead.element(AXRead.value(AXRead.app(app.processIdentifier), "AXFocusedUIElement")) }
         guard let focused, AXRead.pid(focused) != getpid() else { return front() }
-        return PlaceReader().read(focused, takesKeys: true)
+        var place = PlaceReader().read(focused, takesKeys: true)
+        if AppHabits.isFinder(place.app), !place.spot.isField { place.chosen = chosen(in: focused) }
+        return place
+    }
+
+    private static func chosen(in list: AXUIElement) -> [String] {
+        let values = AXRead.values(list, ["AXSelectedChildren", "AXSelectedRows"])
+        let files = AXRead.elements(values["AXSelectedRows"]) + AXRead.elements(values["AXSelectedChildren"])
+        return files.prefix(12).compactMap { file in
+            let about = AXRead.values(file, ["AXTitle", "AXDescription", "AXFilename", "AXChildren"])
+            return AXRead.text(about["AXFilename"]) ?? AXRead.text(about["AXTitle"]) ?? AXRead.text(about["AXDescription"]) ?? firstField(in: AXRead.elements(about["AXChildren"]))
+        }
+    }
+
+    /// Among icons the name is on the picture in the chosen group, and in a list it is what a field in the row holds.
+    private static func firstField(in parts: [AXUIElement]) -> String? {
+        var waiting = parts, reads = 0
+        while !waiting.isEmpty, reads < 12 {
+            let values = AXRead.values(waiting.removeFirst(), ["AXRole", "AXValue", "AXFilename", "AXTitle", "AXChildren"])
+            reads += 1
+            if AXRead.text(values["AXRole"]) == "AXImage", let name = AXRead.text(values["AXFilename"]) ?? AXRead.text(values["AXTitle"]) { return name }
+            if AXRead.text(values["AXRole"]) == "AXTextField", let name = AXRead.text(values["AXValue"]) { return name }
+            waiting += AXRead.elements(values["AXChildren"])
+        }
+        return nil
     }
 
     /// Only the app and its window are known.
@@ -158,6 +182,7 @@ struct PlaceReader {
                 place.spot.inPage = true
                 if let url = values["AXURL"] as? URL ?? (values["AXURL"] as? String).flatMap(URL.init(string:)), let host = url.host() { place.sites.insert(host, at: 0) }
             }
+            if BookmarkHabits.isBar(here, role: role) { place.isBookmark = true }
             consider(here, role: role, subrole: subrole, values: values, first: first, takesKeys: takesKeys)
             first = false
             at = AXRead.element(values["AXParent"])
@@ -171,6 +196,8 @@ struct PlaceReader {
         if isLate, !place.spot.isField { place.spot = Spot() }
         if takesKeys, IsSecureEventInputEnabled(), !place.spot.isField { place.spot = Self.secret }
         finish(window ?? AXRead.window(of: AXRead.app(place.pid)))
+        // "Remove from Dock" says nothing without the icon it is about.
+        if place.spot.isMenuItem, place.app.lowercased().hasPrefix("com.apple.dock") { place.about = DockReader.menuOwner() ?? "" }
     }
 
     /// The innermost thing with a job of its own is what gets the click. A field wins over anything in it
@@ -225,11 +252,29 @@ struct PlaceReader {
         guard let window else { return }
         let values = AXRead.values(window, ["AXTitle", "AXSubrole", "AXDefaultButton", "AXChildren"])
         place.window = AXRead.text(values["AXTitle"]) ?? ""
+        if place.app == CalmSettings.app { place.section = CalmSettings.section(of: window) }
         if container == nil, ControlWalk.isDialog(AXRead.text(values["AXSubrole"])) { container = window }
         if container == nil { container = AXRead.elements(values["AXChildren"]).first { AXRead.text(AXRead.value($0, "AXRole")) == "AXSheet" } }
         let button = container.flatMap { AXRead.element(AXRead.value($0, "AXDefaultButton")) } ?? AXRead.element(values["AXDefaultButton"])
         if let button { place.defaultButton = ControlWalk.label(of: button, AXRead.values(button, Self.asked), secure: false) ?? "" }
-        if let container { place.dialog = words(in: container) }
+        if let container {
+            place.dialog = words(in: container)
+            place.hasOneButton = Self.buttons(in: container) == 1
+            place.isPathQuestion = AppHabits.isFinder(place.app) && AXRead.text(AXRead.value(container, "AXIdentifier")) == FinderWindow.pathQuestion
+        }
+    }
+
+    /// How many there are to press, but for the one with the question mark.
+    private static func buttons(in dialog: AXUIElement) -> Int {
+        var waiting = [dialog], count = 0, reads = 0
+        while !waiting.isEmpty, reads < 60, count < 2 {
+            let values = AXRead.values(waiting.removeFirst(), ["AXRole", "AXSubrole", "AXChildren", "AXIdentifier"])
+            reads += 1
+            let role = AXRead.text(values["AXRole"]) ?? ""
+            if ["AXTextField", "AXTextArea", "AXCheckBox", "AXPopUpButton", "AXRadioButton", "AXLink", "AXTable", "AXOutline"].contains(role) { return 2 }
+            if role == "AXButton" { if AXRead.text(values["AXSubrole"]) != "AXHelpButton" { count += 1 } } else { waiting += AXRead.elements(values["AXChildren"]) }
+        }
+        return waiting.isEmpty ? count : 2
     }
 
     private func words(in dialog: AXUIElement) -> String {

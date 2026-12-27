@@ -10,9 +10,11 @@ extension Gate {
         let chords = Chord.all(in: names, held: held.union(holding.compactMap(Chord.modifier)))
         // What one key does may change where the next one lands, so only harmless ones may come together.
         if chords.count > 1, chords.contains(where: { GateRules.alone($0) != .pass }) { return .skipped("press one key at a time, with its modifiers") }
+        if SystemQuestions.isShowing, SystemQuestions.owns(await senses.focus()) { return .skipped(SystemQuestions.words) }
         var wasAsked = false
         if let chord = chords.first, GateRules.alone(chord) != .pass {
             let place = await senses.focus()
+            if chord.key == "return" { await keepOwnWords(in: place) }
             switch await clear(.key(chord), at: place, look: senses.focus) {
             case .blocked(let outcome): return outcome
             case .asked: wasAsked = true
@@ -70,6 +72,14 @@ extension Gate {
         return outcome
     }
 
+    /// Return should open what was typed, not what the browser made of it.
+    private func keepOwnWords(in place: Place) async {
+        guard !written.isEmpty, !isShared, await senses.hasAddition(place) else { return }
+        Diary.note("   the browser had finished the address; its part is taken away")
+        _ = await carry(.event("key", ["delete"], []))
+        await senses.pause(40)
+    }
+
     /// One yes covers the Returns of one text, as long as they go to the same place.
     private func pressReturn(act: Int) async -> Outcome {
         let place = await senses.focus()
@@ -79,6 +89,7 @@ extension Gate {
         case .asked: sending = (act, place)
         case .free: break
         }
+        await keepOwnWords(in: place)
         written = ""
         isShared = false
         // In one line of a form Return may have gone on to another place.

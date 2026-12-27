@@ -8,7 +8,9 @@ import Foundation
 enum GateRules {
     enum Verdict: Equatable { case pass, ask, unclear }
 
-    static func judge(_ deed: Deed, at place: Place) -> Verdict {
+    static func judge(_ deed: Deed, at place: Place) -> Verdict { FinderHabits.isHarmless(deed, at: place) ? .pass : CalmApps.settles(strict(deed, at: place), deed, at: place) }
+
+    private static func strict(_ deed: Deed, at place: Place) -> Verdict {
         switch deed {
         case .press: press(place)
         case .drop(let from): drop(from, on: place)
@@ -38,9 +40,13 @@ enum GateRules {
         case .background: return .pass
         case .control: break
         }
-        if spot.isField || quiet.contains(spot.role) || quiet.contains(spot.subrole) { return .pass }
+        if place.hasOneButton, spot.role == "AXButton", ["ok", "close", "got it", "done", "ठीक है"].contains(spot.label.lowercased()) { return .pass }
+        if spot.isField || spot.role == "AXDateField" || spot.role == "AXTimeField" || quiet.contains(spot.role) || quiet.contains(spot.subrole) { return .pass }
         if spot.label.isEmpty { return Risky.isRisky(dialog: place.dialog) ? .ask : .unclear }
+        // Over a file that is there already; in a text "Replace" has no dialog, and ⌘Z brings it back.
+        if !place.dialog.isEmpty, !Set(Spelling.words(spot.label)).isDisjoint(with: ["replace", "overwrite", "revert"]) { return .ask }
         if spot.isContent, !Risky.isRisky(dialog: place.dialog) { return .unclear }
+        if PageNames.isInnocent(place) { return .unclear }
         // The little cross at the end of a field empties only that field.
         if spot.emptiesField, !Risky.isRisky(dialog: place.dialog) { return .unclear }
         return Risky.needsYes(label: spot.label, called: spot.label, role: spot.role, isField: false, dialog: place.dialog) ? .ask : .unclear
@@ -99,6 +105,8 @@ enum GateRules {
     private static func returns(_ chord: Chord, at place: Place) -> Verdict {
         let spot = place.spot
         if place.app.lowercased() == AppHabits.spotlight { return .pass }
+        // In Finder it begins or ends a new name, or goes to the folder that was written; ⌘↓ is what opens.
+        if AppHabits.isFinder(place.app), chord.held.isEmpty, place.dialog.isEmpty && spot.role != "AXButton" || spot.isField && !Risky.isRisky(dialog: place.dialog) { return .pass }
         if Risky.needsYes(keys: chord.keys, in: place.app) || AppHabits.isTerminal(place.app) || Risky.isRisky(dialog: place.dialog) { return .ask }
         if spot.isSecure { return .unclear }
         if spot.isField {
@@ -119,6 +127,8 @@ enum GateRules {
 
     private static func write(_ place: Place) -> Verdict {
         if place.spot.isSecure { return .ask }
+        // The day, month or year in a date box takes only digits.
+        if place.spot.inPage, ["AXIncrementor", "AXDateField", "AXTimeField", "AXDateTimeArea"].contains(place.spot.role) { return .pass }
         return place.spot.isField ? .pass : .unclear  // letters are shortcuts there
     }
 }

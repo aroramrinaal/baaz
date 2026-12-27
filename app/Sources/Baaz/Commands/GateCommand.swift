@@ -43,7 +43,7 @@ enum GateCommand {
         let words = deed.split(separator: " ").map(String.init), place = place(fields)
         let done: Deed
         switch words[0] {
-        case "press": done = .press("click")
+        case "press": done = .press(words.count > 1 ? words[1] : "click")
         case "write": done = .write
         case "drop": done = .drop(from: self.place(fields, "from "))
         case "key":
@@ -51,15 +51,24 @@ enum GateCommand {
             done = .key(chord)
         default: fail("Not a deed: \(deed)")
         }
+        if BookmarkHabits.isUncalledFor(done, at: place, Order(fields["request"] ?? "").naming) { return "never" }
+        if FinderHabits.isOrderedAway(done, at: place, Order(fields["request"] ?? "").naming) { return "ordered" }
         let verdict = GateRules.judge(done, at: place)
         // "ordered": it needs no question, because the request says so.
-        if verdict != .pass, let request = fields["request"], !GateRules.isGrave(done, at: place), Order(request).covers(done, at: place, typed: fields["typed"] ?? "") { return "ordered" }
+        if verdict != .pass, let request = fields["request"], Order(request).names(done, at: place) { return "ordered" }
+        if verdict != .pass, let request = fields["request"], !GateRules.isGrave(done, at: place), Order(request, inTerminal: fields["from"] == "terminal").covers(done, at: place, typed: fields["typed"] ?? "") { return "ordered" }
         return "\(verdict)"
     }
 
     /// "what" is a role without its AX, or "empty" or "unknown".
     private static func place(_ fields: [String: String], _ before: String = "") -> Place {
         var place = Place(pid: 1, app: fields["app"] ?? "com.example.app", appName: "App", dialog: fields["dialog"] ?? "", defaultButton: fields["default"] ?? "")
+        place.hasOneButton = fields["buttons"] == "1"
+        place.isPathQuestion = fields["asks"] == "path"
+        place.chosen = fields["chosen"]?.components(separatedBy: ", ") ?? []
+        place.isBookmark = fields["in"] == "bookmarks"
+        place.section = fields["page"] ?? ""
+        place.window = fields["window"] ?? ""
         place.sites = fields["site"].map { [$0] } ?? []
         let what = fields[before + "what"] ?? "unknown", label = fields[before + "label"] ?? ""
         switch what {

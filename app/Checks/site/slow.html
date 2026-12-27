@@ -1,0 +1,2 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Slow report</title><h1>Yearly report</h1><p><button id="b">Load the report</button></p><div id="o"></div>
+<script>b.onclick = () => { did("asked"); b.disabled = true; o.innerHTML = '<p aria-busy="true">Loading…</p>'; setTimeout(() => o.innerHTML = '<h2>Report 2025</h2><p>Members at the end of the year: 7,412</p><button onclick="did(\'csv\')">Show as table</button>', 3500); };</script>

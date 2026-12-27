@@ -21,6 +21,6 @@ enum Diary {
 
     /// An action in RIL without what it types.
     static func quiet(_ ril: String) -> String {
-        ril.replacing(#/((?:remind|event|agenda|change)!).*/#) { "\($0.output.1)(…)»" }.replacing(#/(type!|fill!#\d+,\s*)"((?:[^"\\]|\\.)*)"?/#) { "\($0.output.1)(\($0.output.2.count) letters)" }
+        ril.replacing(#/((?:remind|event|agenda|change|copy|replace|select)!).*/#) { "\($0.output.1)(…)»" }.replacing(#/(type!|(?:fill|rename)!#\d+,\s*)"((?:[^"\\]|\\.)*)"?/#) { "\($0.output.1)(\($0.output.2.count) letters)" }
     }
 }

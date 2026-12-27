@@ -5,7 +5,7 @@ import Foundation
 extension Replies {
     /// `mayGo` only names what the screen says; the model's own words are never in a question.
     func mayGo(_ deed: Deed, at place: Place, sendsLines: Bool = false) -> String {
-        let app = place.appName, spot = place.spot
+        let app = place.about.isEmpty ? place.appName : "\(pick("the Dock, for", "Dock, yaani", "डॉक, यानी")) \(place.about)", spot = place.spot
         switch deed {
         case .press:
             return spot.label.isEmpty || spot.sort != .control ? mayPressUnknown(in: app) : mayPress(Self.short(spot.label), in: app)

@@ -10,6 +10,7 @@ extension Command: CustomStringConvertible {
         case .scroll(let scroll): scroll.way == .top || scroll.way == .bottom ? "scroll to \(scroll.way.rawValue)" : "scroll \(scroll.way.rawValue) \(scroll.amount.rawValue)"
         case .shortcut(let shortcut): shortcut.rawValue
         case .closeWindow: "closeWindow"
+        case .tab(let name, let close): (close ? "close tab" : "tab") + " “\(name)”"
         case .findText(let text): "find “\(text)”"
         case .key(let keys): "key \(keys.joined(separator: "+"))"
         case .type(let text): "type “\(text)”"
