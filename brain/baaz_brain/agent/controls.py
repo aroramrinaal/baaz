@@ -15,7 +15,7 @@ from .repeats import AGENDA
 from .tips import tip
 
 MOST = 400
-DOCK, DESKTOP, TABS = "Dock", "desktop", "tabs"
+DOCK, DESKTOP, TABS, BOOKMARKS = "Dock", "desktop", "tabs", "bookmarks"
 SHOWN_CHANGES = 8
 SHOWN_TEXTS = 7
 _PLAIN = str.maketrans({'"': "'", "«": "<", "»": ">"})
@@ -108,7 +108,7 @@ class ControlList(BaseModel):
     @property
     def _here(self) -> list[Control]:
         """Those of the app in front and of open menus."""
-        return [item for item in self.items if item.layer not in (DOCK, DESKTOP)]
+        return [item for item in self.items if item.layer not in (DOCK, DESKTOP, BOOKMARKS)]
 
     def _title(self, item: Control) -> str:
         """With its place, where a name alone does not tell it from another."""
@@ -157,7 +157,7 @@ class ControlList(BaseModel):
             yield f"Scrolled: {'; '.join(scroll.text for scroll in self.scrolls)}."
         if self.apps:
             yield f"Running apps: {', '.join(_app(app) for app in self.apps)}. An app that is not named here is not running."
-        for layer, title in ((DOCK, "Icons in the Dock"), (DESKTOP, "Files on the desktop")):
+        for layer, title in ((BOOKMARKS, "The user's own bookmarks, never part of a page, only for when they ask for one"), (DOCK, "Icons in the Dock"), (DESKTOP, "Files on the desktop")):
             if items := [item for item in self.items if item.layer == layer]:
                 yield f"{title}: {', '.join(_beside(item) for item in items)}."
         if self.app and (words := tip(self.app)):

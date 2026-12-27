@@ -17,10 +17,11 @@ struct Order: Equatable {
         let line = " " + words.joined(separator: " ") + " "
         searches = words.indices.contains { Self.searching.contains(words[$0]) && !Self.isForbidden(words, at: $0) }
         commands = inTerminal || !Self.shell.isDisjoint(with: words)
-        guard !Self.waits.contains(where: { line.contains(" \($0) ") }) else { return }
+        // "Delete the old draft" names a file; only sending waits for more when a draft is spoken of.
+        if !Self.waits.contains(where: { line.contains(" \($0) ") }) { naming = Naming(words) { Self.isForbidden(words, at: $0) } }
+        guard !(Self.waits + Self.drafting).contains(where: { line.contains(" \($0) ") }) else { return }
         // "Write to Priya, but don't send it" takes back whatever else sounded like an order.
         if words.indices.contains(where: { Self.sending.contains(words[$0]) && Self.isForbidden(words, at: $0) }) { return }
-        naming = Naming(words) { Self.isForbidden(words, at: $0) }
         for (place, word) in words.enumerated() where !Self.isForbidden(words, at: place) {
             let isVerb = Self.isVerb(words, at: place)
             if Self.sending.contains(word) || Self.sendingAsVerb.contains(word) && isVerb || Self.tells(words, at: place) { sends = true }
@@ -108,5 +109,6 @@ struct Order: Equatable {
     private static let searching = plain("search google lookup find look dhundo dhoondo dhundho dhoondho khojo khoj सर्च ढूंढो ढूँढो खोजो खोज गूगल")
     private static let closing = plain("close quit exit shut band bandh बंद")
     private static let money = plain("rs inr rupee rupees rupaye rupay rupya paise paisa money dollar dollars upi payment रुपये रुपए पैसे पैसा")
-    private static let waits = ["draft", "prepare", "taiyaar", "taiyar", "tayyar", "तैयार", "let me", "check first", "stop there", "pehle dikhao", "before sending", "before you send"].map(Spelling.plain)
+    private static let drafting = ["draft", "prepare", "taiyaar", "taiyar", "tayyar", "तैयार"].map(Spelling.plain)
+    private static let waits = ["let me", "check first", "stop there", "pehle dikhao", "before sending", "before you send"].map(Spelling.plain)
 }

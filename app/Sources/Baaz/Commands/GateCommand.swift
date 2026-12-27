@@ -51,6 +51,8 @@ enum GateCommand {
             done = .key(chord)
         default: fail("Not a deed: \(deed)")
         }
+        if BookmarkHabits.isUncalledFor(done, at: place, Order(fields["request"] ?? "").naming) { return "never" }
+        if FinderHabits.isOrderedAway(done, at: place, Order(fields["request"] ?? "").naming) { return "ordered" }
         let verdict = GateRules.judge(done, at: place)
         // "ordered": it needs no question, because the request says so.
         if verdict != .pass, let request = fields["request"], Order(request).names(done, at: place) { return "ordered" }
@@ -63,6 +65,8 @@ enum GateCommand {
         var place = Place(pid: 1, app: fields["app"] ?? "com.example.app", appName: "App", dialog: fields["dialog"] ?? "", defaultButton: fields["default"] ?? "")
         place.hasOneButton = fields["buttons"] == "1"
         place.isPathQuestion = fields["asks"] == "path"
+        place.chosen = fields["chosen"]?.components(separatedBy: ", ") ?? []
+        place.isBookmark = fields["in"] == "bookmarks"
         place.section = fields["page"] ?? ""
         place.window = fields["window"] ?? ""
         place.sites = fields["site"].map { [$0] } ?? []

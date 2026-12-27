@@ -16,7 +16,8 @@ final class Hands {
     private var epoch = 0
     private let lock = NSLock()
     var show: ((String, [CGPoint], String) -> Void)?
-    var beforePointing: (([CGPoint]) -> Void)?
+    /// Says whether something of Baaz's own had to step aside, which takes the screen a moment to know.
+    var beforePointing: (([CGPoint]) -> Bool)?
     var keepPointer = false, lead = 0.0
     var pointer: CGPoint { mouse.at }
     private var userAt: CGPoint?, steps = 0
@@ -50,7 +51,7 @@ final class Hands {
         steps += 1
         guard case .event(let name, let a, let held) = s else { if case .text(let t) = s { tell("type", [], t); keyboard.type(t) }; return }
         let p = places(name, a); tell(name, p, label(name, a, held))
-        if Hands.pointing.contains(name) { beforePointing?(p) }
+        if Hands.pointing.contains(name), beforePointing?(p) == true { poster.gap(45) }
         if lead > 0, !p.isEmpty, Hands.pointing.contains(name) { poster.gap(lead) }
         let user = keepPointer && Hands.restoring.contains(name) ? userPointer() : nil
         let f = keyboard.flags(held).union(keyboard.heldFlags)

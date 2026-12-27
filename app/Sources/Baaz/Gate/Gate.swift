@@ -148,6 +148,10 @@ final class Gate: @unchecked Sendable {
             Diary.note("   gate never: nobody asked to delete")
             return .blocked(.skipped(FinderHabits.uncalled))
         }
+        if BookmarkHabits.isUncalledFor(deed, at: place, ordered.naming) {
+            Diary.note("   gate never: a bookmark nobody spoke of")
+            return .blocked(.skipped(BookmarkHabits.uncalled))
+        }
         if FinderHabits.isOrderedAway(deed, at: place, ordered.naming) {
             Diary.note("   gate pass: the user said to delete it, and the bin keeps it")
             return .free

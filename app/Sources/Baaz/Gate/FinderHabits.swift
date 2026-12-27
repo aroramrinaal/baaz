@@ -27,7 +27,9 @@ enum FinderHabits {
         switch deed {
         case .press("click"): return AppHabits.isFinder(place.app) && place.spot.isMenuItem && ["move to trash", "move to bin"].contains(place.spot.label.lowercased())
         case .drop(let from): return AppHabits.isFinder(from.app) && Risky.namesBin(place.spot.label) && naming.throwsAway(from.spot.label)
-        case .key(let chord): return AppHabits.isFinder(place.app) && chord.key == "backspace" && chord.held == ["cmd"] && naming.throwsAway(place.spot.label)
+        case .key(let chord):
+            let files = place.chosen.isEmpty ? [place.spot.label] : place.chosen
+            return AppHabits.isFinder(place.app) && ["backspace", "delete"].contains(chord.key) && chord.held == ["cmd"] && files.allSatisfy(naming.throwsAway)
         default: return false
         }
     }

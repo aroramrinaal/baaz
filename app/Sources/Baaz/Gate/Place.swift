@@ -18,6 +18,10 @@ struct Place: Equatable {
     var hasOneButton = false
     /// In Finder's question for a path, which only shows a place.
     var isPathQuestion = false
+    /// The files that are chosen in Finder, which a key would be about.
+    var chosen: [String] = []
+    /// One of the user's own bookmarks, in the bar of a browser.
+    var isBookmark = false
     /// The page of System Settings, as its sidebar calls it.
     var section = ""
     /// The Dock icon whose menu this is in.

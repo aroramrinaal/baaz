@@ -103,16 +103,19 @@ import SwiftUI
     }
 
     /// The agent cannot see the bar, so what it clicks under the bar has to get through it.
-    static func stepAside(for points: [CGPoint]) {
-        guard let window, let top = NSScreen.screens.first?.frame.maxY else { return }
+    /// True when it was in the way. Without a flush and a moment to wait, the card itself still took the click.
+    static func stepAside(for points: [CGPoint]) -> Bool {
+        guard let window, let top = NSScreen.screens.first?.frame.maxY else { return false }
         let points = points.map { CGPoint(x: $0.x, y: top - $0.y) }
         if points.contains(where: FalconMenu.shared.contains) { FalconMenu.shared.close() }
-        guard points.contains(where: window.frame.contains) else { return }
+        guard points.contains(where: window.frame.contains) else { return false }
         comeBack?.cancel()
         window.ignoresMouseEvents = true
+        CATransaction.flush()
         let work = DispatchWorkItem { MainActor.assumeIsolated { window.ignoresMouseEvents = false } }
         comeBack = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+        return true
     }
 
     private static var screen: CGRect { (window?.screen ?? NSScreen.screens.first)?.visibleFrame ?? .zero }

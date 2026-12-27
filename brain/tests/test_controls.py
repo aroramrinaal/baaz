@@ -123,3 +123,9 @@ def test_new_words_on_the_same_page_are_news():
     new = page(address="trip.example", texts=["People", "2", "2 people: ₹700"])
     assert new.news(old) == 'these words are new on the page: "2", "2 people: ₹700"'
     assert "new on the page" not in page(address="other.example", texts=["Hello"]).news(old)
+
+
+def test_bookmarks_are_listed_apart():
+    text = page({"n": 9, "kind": "button", "name": "Plan", "layer": "bookmarks"}, address="a.example").text
+    assert "The user's own bookmarks, never part of a page, only for when they ask for one: #9 \"Plan\"." in text
+    assert '#9 button "Plan"' not in text

@@ -30,9 +30,9 @@ for chrome in NSRunningApplication.runningApplications(withBundleIdentifier: "co
         guard let ours = windows.first(where: { $0.contains { titles.contains(title($0)) } }) else { break }
         if way == "--list" { ours.forEach { print(title($0)) }; break }
         if way == "--window" {
-            // Its marked tabs go last, or the rest could not be told any more.
-            for tab in ours.filter({ !titles.contains(title($0)) }) + ours.filter({ titles.contains(title($0)) }) { _ = close(tab) }
-            break
+            // One at a time, looking anew after each. Its marked tabs go last, or the rest could not be told any more.
+            guard let tab = ours.first(where: { !titles.contains(title($0)) }) ?? ours.first, close(tab) else { break }
+            continue
         }
         guard let tab = ours.first(where: { titles.contains(title($0)) }), close(tab) else { break }
     }

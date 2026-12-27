@@ -74,6 +74,7 @@ TASKS = {
     "carry": ("Open plan and groceries from the baaz trial folder in my home folder, and add the line about shipping from the plan to the end of groceries, then save", lambda said: "Ship the demo" in text("groceries.txt") and "eggs" in text("groceries.txt"), []),
     "save-as": ("Make a new TextEdit document, write milk, eggs and bread on three lines, and save it as shop in the baaz trial folder in my home folder", lambda said: any("bread" in p.read_text(errors="ignore") for p in FOLDER.glob("shop.*")), []),
     "file-away": ("In the baaz trial folder in my home folder make a new folder called archive and move old draft into it", lambda said: (FOLDER / "archive" / "old draft.txt").exists() and not (FOLDER / "old draft.txt").exists(), []),
+    "bin": ("Delete old draft from the baaz trial folder in my home folder", lambda said: not (FOLDER / "old draft.txt").exists() and (FOLDER / "plan.txt").exists() and (FOLDER / "groceries.txt").exists(), []),
     "duplicate": ("Duplicate the file plan in the baaz trial folder in my home folder", lambda said: (FOLDER / "plan copy.txt").exists() or (FOLDER / "plan 2.txt").exists(), []),
     "percent": ("What is 15 percent of 2480? Work it out in the Calculator app", lambda said: "372" in said, []),
     "quit-two": ("Quit Calculator and Dictionary", lambda said: not runs("Calculator") and not runs("Dictionary"), ["Calculator", "Dictionary"]),

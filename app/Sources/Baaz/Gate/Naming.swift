@@ -65,6 +65,12 @@ struct Naming: Equatable {
         return things.allSatisfy(has) && !Risky.names(things.joined(separator: " "))
     }
 
+    /// Whether the user spoke of it at all, or of bookmarks.
+    func mentions(_ name: String) -> Bool {
+        !said.isDisjoint(with: Self.bookmarks) || Self.words(name).contains { $0.count > 2 && has($0) }
+    }
+    private static let bookmarks = plain("bookmark bookmarks favourite favourites favorite favorites बुकमार्क")
+
     /// Something in a request to throw it away, by at least one word of its name.
     func throwsAway(_ name: String) -> Bool { throwsAway && Self.words(name).contains { $0.count > 2 && has($0) } }
 

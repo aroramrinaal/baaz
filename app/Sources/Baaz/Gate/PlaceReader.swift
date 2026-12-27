@@ -82,7 +82,30 @@ struct PlaceReader {
         var focused = AXRead.element(AXRead.value(everything, "AXFocusedUIElement"))
         if focused == nil, let app = NSWorkspace.shared.frontmostApplication { focused = AXRead.element(AXRead.value(AXRead.app(app.processIdentifier), "AXFocusedUIElement")) }
         guard let focused, AXRead.pid(focused) != getpid() else { return front() }
-        return PlaceReader().read(focused, takesKeys: true)
+        var place = PlaceReader().read(focused, takesKeys: true)
+        if AppHabits.isFinder(place.app), !place.spot.isField { place.chosen = chosen(in: focused) }
+        return place
+    }
+
+    private static func chosen(in list: AXUIElement) -> [String] {
+        let values = AXRead.values(list, ["AXSelectedChildren", "AXSelectedRows"])
+        let files = AXRead.elements(values["AXSelectedRows"]) + AXRead.elements(values["AXSelectedChildren"])
+        return files.prefix(12).compactMap { file in
+            let about = AXRead.values(file, ["AXTitle", "AXDescription", "AXFilename", "AXChildren"])
+            return AXRead.text(about["AXFilename"]) ?? AXRead.text(about["AXTitle"]) ?? AXRead.text(about["AXDescription"]) ?? firstField(in: AXRead.elements(about["AXChildren"]))
+        }
+    }
+
+    /// In a list the name of a file is what a field in its row holds.
+    private static func firstField(in parts: [AXUIElement]) -> String? {
+        var waiting = parts, reads = 0
+        while !waiting.isEmpty, reads < 12 {
+            let values = AXRead.values(waiting.removeFirst(), ["AXRole", "AXValue", "AXChildren"])
+            reads += 1
+            if AXRead.text(values["AXRole"]) == "AXTextField", let name = AXRead.text(values["AXValue"]) { return name }
+            waiting += AXRead.elements(values["AXChildren"])
+        }
+        return nil
     }
 
     /// Only the app and its window are known.
@@ -158,6 +181,7 @@ struct PlaceReader {
                 place.spot.inPage = true
                 if let url = values["AXURL"] as? URL ?? (values["AXURL"] as? String).flatMap(URL.init(string:)), let host = url.host() { place.sites.insert(host, at: 0) }
             }
+            if BookmarkHabits.isBar(here, role: role) { place.isBookmark = true }
             consider(here, role: role, subrole: subrole, values: values, first: first, takesKeys: takesKeys)
             first = false
             at = AXRead.element(values["AXParent"])

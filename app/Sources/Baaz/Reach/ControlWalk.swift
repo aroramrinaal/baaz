@@ -92,6 +92,7 @@ struct ControlWalk {
         if detailed, inPage, role == "AXList", subrole == nil { (inOptions, layer) = (true, "suggestions") }
         if role == "AXWebArea" { inPage = true }
         if detailed, !inPage, subrole == "AXTabButton" { layer = TabStrip.layer }
+        if detailed, !inPage, BookmarkHabits.isBar(element, role: role) { layer = BookmarkHabits.layer }
         if Self.isDialog(subrole) { inDialog = true }
         if role == "AXPopover" { layer = "popover" } else if role == "AXMenu" { layer = "menu" } else if role == "AXSheet" { layer = "sheet" } else if inDialog, !wasInDialog { layer = "dialog" }
         if inDialog, said.count < 30, role == "AXStaticText" || role == "AXHeading", let text = Self.ownText(element, values) { said.append(String(text.prefix(300))) }
