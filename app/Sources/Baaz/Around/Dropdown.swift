@@ -20,6 +20,8 @@ enum Dropdown {
         return false
     }
 
+    static func isOpen(_ button: AXUIElement) -> Bool { menu(of: button) != nil }
+
     static func find(_ name: String, in button: AXUIElement) -> Found {
         guard let menu = menu(of: button) else { return .trouble("its menu did not open") }
         let all = entries(of: menu), wanted = MenuPath.plain(name)
@@ -38,8 +40,9 @@ enum Dropdown {
 
     private static func entries(of menu: AXUIElement) -> [(element: AXUIElement, title: String, name: String)] {
         AXRead.elements(AXRead.value(menu, "AXChildren")).compactMap { item in
-            let values = AXRead.values(item, ["AXTitle", "AXEnabled"])
-            guard let title = AXRead.text(values["AXTitle"]), values["AXEnabled"] as? Bool != false else { return nil }
+            let values = AXRead.values(item, ["AXTitle", "AXValue", "AXDescription", "AXEnabled"])
+            // In a web page the words are its value.
+            guard let title = AXRead.text(values["AXTitle"]) ?? AXRead.text(values["AXValue"]) ?? AXRead.text(values["AXDescription"]), values["AXEnabled"] as? Bool != false else { return nil }
             return (item, title, MenuPath.plain(title))
         }
     }

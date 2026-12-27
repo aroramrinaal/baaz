@@ -1,5 +1,5 @@
 # The app's live connection: screenshots in, actions out.
-# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer,changed,moving,controls,reading,copied}, JPEG) or controls,
+# App -> brain: frame (4-byte LE length, JSON {n,t,acted,pointer,changed,moving,controls,reading,loading,copied}, JPEG) or controls,
 # say, did, error, told (what came of a step, in words), hold, resume, pause, carry_on, stop. A list of controls comes before the first frame that names it. Between hold and resume the app checks an action, or asks the user about it.
 # Between pause and carry_on the user has the Mac: a turn under way is dropped, and the next one starts from a new screenshot.
 # Brain -> app: hello {protocol, units}, action {n, frame, list, final, text}, checking, checked, turn, paused, stopped, error.
@@ -35,6 +35,7 @@ class FrameHeader(BaseModel):
     controls: int | None = Field(default=None, ge=0)
     copied: bool | None = None
     reading: bool = False
+    loading: bool = False
 
 
 class Controls(ControlList):
@@ -64,7 +65,7 @@ class ActError(BaseModel):
 class Told(BaseModel):
     type: Literal["told"]
     act: int = Field(ge=1)
-    text: str = Field(max_length=3000)
+    text: str = Field(max_length=12_000)  # a page that was read may be long
 
 
 class Hold(BaseModel):

@@ -200,6 +200,7 @@ final class Session: @unchecked Sendable {
         let list = lister.current(acted: acted, stillness)
         if let id = list.id { header["controls"] = id }
         header["reading"] = list.isReading
+        if lister.isLoading { header["loading"] = true }
         if let p = eyes.pointer() { header["pointer"] = [p.0, p.1] }
         link.send(frame: header, jpeg: jpeg)
         frames += 1
@@ -341,6 +342,10 @@ final class Session: @unchecked Sendable {
             guard case .skipped = outcome else { return report(outcome, act: act, since: start, gate) }
             gate.forgive()  // a real double click may still do
         }
+        if case .event("click", _, let holding) = written, holding.isEmpty, let list, let tab = Numbers.numbers(in: written).first.flatMap(list.control), tab.layer == TabStrip.layer {
+            // Pressed directly: a tab hardly wider than its button would be closed by a click.
+            return report(await gate.pass(Reach.shared.pressing(tab, in: list.pid), at: tab.center, act: act, ticket: ticket), act: act, since: start, gate)
+        }
         guard let step = await placed(written, on: list) else {
             Diary.note("#\(act) NOT done (its control is gone)")
             link.send(["type": "error", "act": act, "error": Self.missing(written, on: list)])
@@ -357,9 +362,12 @@ final class Session: @unchecked Sendable {
             saved = await Reach.shared.ask { FilePanel.nameSaved(by: button.element) }
         }
         let wasChosen: Bool = if case .event("click", _, _) = step, let row = Numbers.numbers(in: written).first.flatMap({ list?.control($0) }), row.role == "AXRow" { await Reach.shared.ask { CalmSettings.isChosen(row) } } else { false }
+        let toggle: Control? = if case .event("click", _, _) = step { Numbers.numbers(in: written).first.flatMap { list?.control($0) } } else { nil }
+        let state: String? = if let toggle { await ToggleCheck.state(of: toggle) } else { nil }
         let copied = Clipboard.isCopying(step) ? Clipboard.count : nil
         let outcome = await gate.pass(step, act: act, ticket: ticket)
         if case .done = outcome, let copied, !(await Clipboard.changed(since: copied)) { tell(act, "Nothing was copied: the clipboard is as it was.") }
+        if case .done = outcome, let toggle, let state, let trouble = await ToggleCheck.trouble(with: toggle, since: state) { tell(act, trouble) }
         if case .done = outcome, wasChosen { tell(act, CalmSettings.chosen) }
         if case .done = outcome, let saved { tell(act, await FilePanel.outcome(of: saved)) }
         report(outcome, act: act, since: start, gate, isWaiting: step == .event("noop", [], []), wasAimed: Numbers.numbers(in: written).isEmpty)
@@ -388,8 +396,8 @@ final class Session: @unchecked Sendable {
     }
 
     func tell(_ act: Int, _ words: String) {
-        Diary.note("   told: \(words)")
-        link.send(["type": "told", "act": act, "text": String(words.prefix(2500))])
+        Diary.note("   told: \(words.prefix(300))")
+        link.send(["type": "told", "act": act, "text": String(words.prefix(11_000))])
     }
 
     /// No new turn while macOS or Baaz asks the user. What came of it goes to the brain in words.
@@ -428,9 +436,16 @@ final class Session: @unchecked Sendable {
     /// Goes into the field, selects what is in it and types over it, each of them through the gate.
     private func fill(_ what: [String], act: Int, on list: Listing?, through gate: Gate, ticket: Int) async {
         let start = Clock.ms()
-        guard let number = what.first.flatMap(Numbers.read), let control = list?.control(number), what.count == 2, control.isField && control.frame.height <= 80 || DateWriter.roles.contains(control.role) else {
-            report(.skipped("fill takes the number of a field of one line and the text; for anything else click there and use type"), act: act, since: start, gate)
+        guard let number = what.first.flatMap(Numbers.read), let control = list?.control(number), what.count == 2, control.isField && (control.frame.height <= 80 || control.isInPage) || DateWriter.roles.contains(control.role) || control.role == "AXSlider" else {
+            report(.skipped("fill takes the number of a text field, a date or a slider, and what goes into it; for a menu button use choose!, for anything else click"), act: act, since: start, gate)
             return
+        }
+        if control.role == "AXSlider" {
+            let problem = await Reach.shared.ask { SliderWriter.write(what[1], into: control.element) }
+            return report(problem.map { .skipped($0) } ?? .done(Clock.ms()), act: act, since: start, gate)
+        }
+        if control.isInPage, DateWriter.roles.contains(control.role) {
+            return report(await fillDate(what[1], into: control, act: act, through: gate, ticket: ticket), act: act, since: start, gate)
         }
         if DateWriter.roles.contains(control.role) {
             guard let step = await placed(.event("click", [what[0]], []), on: list) else { return report(.skipped("that field cannot be seen"), act: act, since: start, gate) }
@@ -475,7 +490,7 @@ final class Session: @unchecked Sendable {
     func placed(_ step: Step, on list: Listing?) async -> Step? {
         var places: [Int: [String]] = [:]
         for number in Numbers.numbers(in: step) {
-            guard let list, let control = list.control(number), let point = await Reach.shared.whereabouts(of: control, in: list.pid),
+            guard let list, let control = list.control(number), let point = await self.point(of: control, in: list.pid),
                   case .event(_, let there, _)? = hands.aim("move", at: point) else { return nil }
             places[number] = there
             if case .event(let name, _, _) = step, ["click", "double", "triple", "right"].contains(name), let called = list.name(number) {
@@ -483,6 +498,11 @@ final class Session: @unchecked Sendable {
             }
         }
         return Numbers.replaced(step) { places[$0] }
+    }
+
+    private func point(of control: Control, in pid: pid_t) async -> CGPoint? {
+        guard control.isInPage, !control.away.isEmpty else { return await Reach.shared.whereabouts(of: control, in: pid) }
+        return await Reach.shared.bringIntoView(control)
     }
 
     private func lost() {

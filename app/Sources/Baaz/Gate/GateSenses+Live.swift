@@ -25,7 +25,8 @@ extension GateSenses {
                 link.send(["type": "resume", "act": act, "let_go": letGo])
                 onHold(false)
             },
-            pause: { try? await Task.sleep(for: .milliseconds($0)) }
+            pause: { try? await Task.sleep(for: .milliseconds($0)) },
+            hasAddition: { place in await Reach.shared.ask { AddressBar.hasAddition(in: place) } }
         )
     }
 

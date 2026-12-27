@@ -9,6 +9,8 @@ struct Order: Equatable {
     private(set) var sends = false, works = false, closes = false, searches = false
     /// The user spoke of a command or a terminal, or was in one. Commands are not a way to do what was asked of apps.
     private(set) var commands = false
+    /// What the user has named to be pressed or thrown away.
+    private(set) var naming = Naming()
 
     init(_ request: String = "", inTerminal: Bool = false) {
         let words = Word.split(request).map { $0.quoted ? "" : Self.unglued($0.plain) }
@@ -18,6 +20,7 @@ struct Order: Equatable {
         guard !Self.waits.contains(where: { line.contains(" \($0) ") }) else { return }
         // "Write to Priya, but don't send it" takes back whatever else sounded like an order.
         if words.indices.contains(where: { Self.sending.contains(words[$0]) && Self.isForbidden(words, at: $0) }) { return }
+        naming = Naming(words) { Self.isForbidden(words, at: $0) }
         for (place, word) in words.enumerated() where !Self.isForbidden(words, at: place) {
             let isVerb = Self.isVerb(words, at: place)
             if Self.sending.contains(word) || Self.sendingAsVerb.contains(word) && isVerb || Self.tells(words, at: place) { sends = true }
@@ -34,7 +37,10 @@ struct Order: Equatable {
         case .press:
             let label = Set(Spelling.words(place.spot.label).map { BorrowedWords.latin[$0] ?? $0 })
             if label.isEmpty { return sends && place.spot.sort == .control && Self.isChat(place) }
-            return sends && !label.isDisjoint(with: Risky.sending) || works && !label.isDisjoint(with: Self.workButtons)
+            if sends && !label.isDisjoint(with: Risky.sending) || works && !label.isDisjoint(with: Self.workButtons) { return true }
+            // "Write a commit message" names the button, but does not mean it.
+            guard label.isDisjoint(with: Self.workButtons) else { return naming.isOrdered(place.spot.label) }
+            return (!Risky.names(place.spot.label) || PageNames.isInnocent(place)) && !Risky.isRisky(dialog: place.dialog) && naming.covers(place.spot.label)
         case .key(let chord) where chord.key == "return":
             if AppHabits.isTerminal(place.app) { return typed.isEmpty ? works : (works || commands) && !ShellRisk.isRisky(typed) }
             if place.spot.sort == .control, !place.spot.isField { return covers(.press("click"), at: place, typed: typed) }
@@ -43,6 +49,13 @@ struct Order: Equatable {
         case .key(let chord): return chord.key == "q" && closes
         case .write, .drop: return false
         }
+    }
+
+    /// Whether the user said to do just this, so that even a risky name needs no question: "click Post", "delete the
+    /// task print the posters". Not for money, nor when a dialog says that more hangs on it.
+    func names(_ deed: Deed, at place: Place) -> Bool {
+        guard case .press("click") = deed, place.spot.sort == .control, !place.spot.isSecure, !Risky.isRisky(dialog: place.dialog), !Risky.isAboutMoney(place.spot.label) else { return false }
+        return naming.isOrdered(place.spot.label) || naming.deletes(place.spot.label)
     }
 
     /// Speech recognition writes "andpush".

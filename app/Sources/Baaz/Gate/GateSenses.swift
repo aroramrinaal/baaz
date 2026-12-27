@@ -22,4 +22,6 @@ struct GateSenses: Sendable {
     var hold: @Sendable (_ act: Int) -> Void
     var resume: @Sendable (_ act: Int, _ letGo: Bool) -> Void
     var pause: @Sendable (_ milliseconds: Int) async -> Void
+    /// Whether the browser has written something of its own behind what was typed.
+    var hasAddition: @Sendable (Place) async -> Bool = { _ in false }
 }

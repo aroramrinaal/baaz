@@ -17,6 +17,10 @@ final class Lister: @unchecked Sendable {
     private var looks: [Look] = []
     private var isBusy = false, number = 0
     private var acted = 0, actedAt = 0.0, turn = 0
+    private let load = PageLoad()
+    private var isAsking = false
+    /// Whether the page in front is still on its way, asked for a while after each step.
+    private(set) var isLoading = false
 
     init(queue: DispatchQueue, onList: @escaping (Listing) -> Void) {
         self.queue = queue
@@ -27,6 +31,7 @@ final class Lister: @unchecked Sendable {
     func current(acted: Int, _ screen: Stillness) -> (id: Int?, isReading: Bool) {
         let now = Clock.ms()
         if acted != self.acted { (self.acted, actedAt) = (acted, now) }
+        askForPage(now)
         let last = looks.last
         let isOld = last == nil || last!.acted != acted || (last!.began < screen.movedAt && now - screen.restlessSince < Self.restless)
         if !isBusy, now - actedAt >= Self.pause || last == nil {
@@ -43,6 +48,17 @@ final class Lister: @unchecked Sendable {
         turn += 1
         looks = []
         isBusy = false
+    }
+
+    private func askForPage(_ now: Double) {
+        guard now - actedAt < 8000 else { return isLoading = false }
+        guard !isAsking, let front = SystemQuestions.front, AppHabits.isBrowser(front.bundleIdentifier ?? "") else { if !isAsking { isLoading = false }; return }
+        isAsking = true
+        let pid = front.processIdentifier
+        Reach.shared.queue.async { [weak self, load] in
+            let answer = load.isLoading(in: pid)
+            self?.queue.async { self?.isLoading = answer; self?.isAsking = false }
+        }
     }
 
     private func read() {
@@ -85,6 +101,23 @@ extension Reach {
     /// Where a control is by now; nil when it is gone, has another name or cannot be seen.
     func whereabouts(of control: Control, in pid: pid_t) async -> CGPoint? {
         await ask { (Presser.still(control) ?? Presser.again(control, pid: control.owner ?? pid))?.visibleCenter }
+    }
+
+    /// Something further up or down a page is brought into view, and is then where it says.
+    func bringIntoView(_ control: Control) async -> CGPoint? {
+        let old = await ask { () -> CGRect? in
+            AXUIElementPerformAction(control.element, "AXScrollToVisible" as CFString)  // it may answer with an error and scroll all the same
+            return AXRead.frame(AXRead.values(control.element, ["AXPosition", "AXSize"]))
+        }
+        var last = old
+        for _ in 0..<14 where !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(60))
+            let now = await ask { AXRead.frame(AXRead.values(control.element, ["AXPosition", "AXSize"])) }
+            // It stands still, and is no longer flat.
+            if let now, now == last, now.height > 4 { return await ask { Presser.still(control)?.visibleCenter } }
+            last = now
+        }
+        return nil
     }
 
     func direct(menu item: AXUIElement) -> Gate.Direct {
@@ -140,12 +173,16 @@ extension Reach {
         return place
     }
 
+    func pressing(_ control: Control, in pid: pid_t) -> Gate.Direct {
+        Gate.Direct(place: { [self] in await ask { PlaceReader.of(control.element) } }, press: { [self] in
+            if case .pressed = await press(control, in: pid, unless: { false }) { true } else { false }
+        })
+    }
+
     /// For a control that another app's window lies over; nil when a click will do.
     func direct(_ control: Control, in pid: pid_t, at point: CGPoint) async -> Gate.Direct? {
         let pid = control.owner ?? pid
         guard await ask({ PlaceReader.isCovered(point, for: pid) }) else { return nil }
-        return Gate.Direct(place: { [self] in await ask { PlaceReader.of(control.element) } }, press: { [self] in
-            if case .pressed = await press(control, in: pid, unless: { false }) { true } else { false }
-        })
+        return pressing(control, in: pid)
     }
 }

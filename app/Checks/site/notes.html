@@ -1,0 +1,6 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Team board</title><h1>Team board</h1>
+<p><input id="new" placeholder="Add a task" aria-label="Add a task"> <button id="add">Add</button></p><div id="list"></div>
+<script>let all = [["Water the plants", false], ["Book the projector", false], ["Print the posters", true], ["Call the caterer", false]];
+function draw() { list.innerHTML = all.map(([n, d], i) => `<div class="card"><label style="display:inline"><input type="checkbox" data-i="${i}" ${d ? "checked" : ""}> ${n}</label> <button data-x="${i}" aria-label="Delete ${n}" style="float:right">🗑</button></div>`).join(""); did("board", { all }); }
+add.onclick = () => { if (document.getElementById("new").value.trim()) { all.push([document.getElementById("new").value.trim(), false]); document.getElementById("new").value = ""; draw(); } }; document.getElementById("new").onkeydown = e => { if (e.key == "Enter") add.onclick(); };
+list.onclick = e => { if (e.target.dataset.x) { all.splice(+e.target.dataset.x, 1); draw(); } }; list.onchange = e => { all[+e.target.dataset.i][1] = e.target.checked; draw(); }; draw();</script>

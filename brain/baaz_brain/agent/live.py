@@ -76,6 +76,7 @@ class LiveOptions:
     key_ms: float = 500  # the same after a key, which works at once or not at all
     quiet_ms: float = 150  # it is at rest when nothing has moved for this long
     typed_ms: float = 700  # suggestions open a moment after the letters are there
+    load_ms: float = 3500  # a page on its way; some never say that they have come
     plain_ms: float = 200  # but not in a plain text
     list_ms: float = 1500  # how long to wait for the controls to be read
     most_checks: int = 5  # second looks for one thing the user said
@@ -95,6 +96,7 @@ class Frame:
     moving: bool = False
     controls: int | None = None  # which list belongs to it
     reading: bool = False  # the app is still reading the controls
+    loading: bool = False  # a page in the browser is still on its way
     copied: bool | None = None  # whether something was put on the clipboard since the user asked, when the app knows
 
 
@@ -201,7 +203,7 @@ class LiveSession:
 
     def tell(self, act: int, text: str) -> None:
         """What came of an action that does not show on the screen."""
-        self.told = {act: " ".join(text.split())}
+        self.told = {act: "\n".join(" ".join(line.split()) for line in text.splitlines())}
 
     def wait(self, act: int) -> None:
         """The app is checking an action, or asking the user about it: no new turn until it is done."""
@@ -269,6 +271,8 @@ class LiveSession:
         if not self.need or frame.changed is None or self.repeats.in_field or self.errors.get(self.need) or self.need in self.told:
             return True
         age = now() - self.need_at
+        if frame.loading and age < self.options.load_ms:
+            return False
         if self.typed and age < (self.options.plain_ms if self.plain else self.options.typed_ms):
             return False
         if frame.changed:
@@ -555,7 +559,7 @@ class LiveSession:
             if self.surely:  # what the Mac itself says about an app needs no second look
                 self.worked, self.surely = self.worked - 1, False
             if self.steps:
-                self.steps[-1] += f" → the Mac says: {told}"
+                self.steps[-1] += f" → the Mac says: {told[:4000]}"
             self.seen = controls
             return f"The Mac says about it: {told}"
         if not self.need or frame.acted < self.need:

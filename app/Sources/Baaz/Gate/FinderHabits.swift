@@ -21,6 +21,17 @@ enum FinderHabits {
         return name.count >= 3 && Spelling.key(request).contains(name)
     }
 
+    /// Into the bin, when the user said to delete it: it can be taken out again. Emptying the bin still asks.
+    static func isOrderedAway(_ deed: Deed, at place: Place, _ naming: Naming) -> Bool {
+        guard naming.throwsAway, place.dialog.isEmpty else { return false }
+        switch deed {
+        case .press("click"): return AppHabits.isFinder(place.app) && place.spot.isMenuItem && ["move to trash", "move to bin"].contains(place.spot.label.lowercased())
+        case .drop(let from): return AppHabits.isFinder(from.app) && Risky.namesBin(place.spot.label) && naming.throwsAway(from.spot.label)
+        case .key(let chord): return AppHabits.isFinder(place.app) && chord.key == "backspace" && chord.held == ["cmd"] && naming.throwsAway(place.spot.label)
+        default: return false
+        }
+    }
+
     static let uncalled = "the user did not ask for anything to be deleted, so leave it as it is"
 
     /// Throwing a file away that nobody spoke of: once the model took its own result for one too many.

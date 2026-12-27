@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Railway planner</title>
+<h1>Railway planner</h1>
+<div style="display:flex;gap:16px"><div><label for="from">From</label><input id="from" role="combobox" aria-expanded="false" autocomplete="off"><div id="from-list"></div></div>
+<div><label for="to">To</label><input id="to" role="combobox" aria-expanded="false" autocomplete="off"><div id="to-list"></div></div>
+<div><label for="day">Date</label><button id="day" aria-haspopup="dialog">Pick a date</button><div id="cal" hidden role="dialog" aria-label="Calendar" class="card" style="position:absolute;background:white"></div></div></div>
+<p><button id="seek">Search trains</button></p><div id="out"></div>
+<script>
+const towns = ["Bengaluru City (SBC)", "Bengaluru Cantonment (BNC)", "Mysuru Junction (MYS)", "Chennai Central (MAS)", "Chennai Egmore (MS)", "Hubballi Junction (UBL)", "Mangaluru Central (MAQ)", "Hyderabad Deccan (HYB)"];
+const picked = {};
+for (const side of ["from", "to"]) { const box = document.getElementById(side), list = document.getElementById(side + "-list"); let t;
+  box.oninput = () => { delete picked[side]; clearTimeout(t); t = setTimeout(() => { const some = towns.filter(x => x.toLowerCase().includes(box.value.toLowerCase().trim())); box.setAttribute("aria-expanded", some.length > 0);
+    list.innerHTML = box.value && some.length ? '<ul class="menu" role="listbox">' + some.map(x => `<li role="option">${x}</li>`).join("") + "</ul>" : ""; }, 350); };
+  list.onclick = e => { if (e.target.tagName != "LI") return; box.value = picked[side] = e.target.textContent; list.innerHTML = ""; box.setAttribute("aria-expanded", false); did("picked", { side, town: box.value }); }; }
+let month = new Date(2026, 11, 1), date = null; const names = "January February March April May June July August September October November December".split(" ");
+function calendar() { const y = month.getFullYear(), m = month.getMonth(), days = new Date(y, m + 1, 0).getDate(), lead = new Date(y, m, 1).getDay();
+  cal.innerHTML = `<p><button aria-label="Previous month" data-s="-1">‹</button> <b>${names[m]} ${y}</b> <button aria-label="Next month" data-s="1">›</button></p><table>` + Array.from({ length: Math.ceil((lead + days) / 7) }, (_, w) => "<tr>" + Array.from({ length: 7 }, (_, d) => { const n = w * 7 + d - lead + 1; return `<td>${n > 0 && n <= days ? `<button data-d="${n}">${n}</button>` : ""}</td>`; }).join("") + "</tr>").join("") + "</table>"; }
+day.onclick = () => { calendar(); cal.hidden = !cal.hidden; };
+cal.onclick = e => { e.stopPropagation(); const s = e.target.dataset.s, d = e.target.dataset.d; if (s) { month = new Date(month.getFullYear(), month.getMonth() + +s, 1); calendar(); } if (d) { date = `${d} ${names[month.getMonth()]} ${month.getFullYear()}`; day.textContent = date; cal.hidden = true; did("dated", { date }); } };
+seek.onclick = () => { if (!picked.from || !picked.to || !date) { out.innerHTML = '<p role="alert" style="color:#b00">Choose both stations from the list, and a date.</p>'; return did("refused"); }
+  did("search", { from: picked.from, to: picked.to, date }); out.innerHTML = "<p>Looking for trains…</p>"; setTimeout(() => out.innerHTML = "<h2>3 trains on " + date + "</h2>" + [["Shatabdi Express", "06:00", "08:00", 710], ["Kaveri Express", "10:15", "12:50", 240], ["Tippu Superfast", "15:15", "17:40", 385]].map(([n, a, b, p]) => `<div class="card"><b>${n}</b> ${a} to ${b}, ₹${p} <a href="#" onclick="did('details',{n:'${n}'})">Details of ${n}</a></div>`).join(""), 1200); };
+</script>

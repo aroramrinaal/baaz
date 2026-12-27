@@ -21,6 +21,8 @@ struct Control {
     var hint = ""
     /// What it is for, when its own name does not say so, and that it is a file rather than a button.
     var called = "", isFile = false
+    /// In a web page, and which of several of its name it is, by what stands beside it.
+    var isInPage = false, about = ""
     /// How the model and the user hear of it.
     var title: String { [called, label, hint].first { !$0.isEmpty } ?? "" }
     /// The app it belongs to, when that is not the one in front.
@@ -90,4 +92,8 @@ struct Scene {
     var caret = ""
     var isCut = false
     var scrolls: [ScrollState] = []
+    /// About the page in it, when there is one.
+    var page: PageNews?
 }
+
+struct PageNews { let address: String, headings: [String], isLoaded: Bool }

@@ -5,7 +5,8 @@ import Foundation
 
 enum GateDrill {
     private static let send = Place(pid: 1, app: "com.apple.mail", appName: "Mail", window: "New Message", spot: Spot(sort: .control, role: "AXButton", label: "Send", identity: 1))
-    private static let next = Place(pid: 1, app: "com.apple.Safari", appName: "Safari", window: "News", spot: Spot(sort: .control, role: "AXButton", label: "Next", identity: 2))
+    private static let next = Place(pid: 1, app: "com.apple.Safari", appName: "Safari", window: "News", spot: Spot(sort: .control, role: "AXButton", label: "Enroll", identity: 2))
+    private static let post = Place(pid: 1, app: "com.apple.Safari", appName: "Safari", window: "News", spot: Spot(sort: .control, role: "AXButton", label: "Delete", identity: 12))
     private static let icon = Place(pid: 1, app: "com.apple.Safari", appName: "Safari", window: "News")
     private static let chat = Place(pid: 1, app: "com.google.Chrome", appName: "Chrome", window: "WhatsApp", sites: ["web.whatsapp.com"], spot: Spot(sort: .control, role: "AXTextArea", label: "Type a message", inPage: true, identity: 3))
     private static let note = Place(pid: 1, app: "com.apple.Notes", appName: "Notes", window: "Note", spot: Spot(sort: .control, role: "AXTextArea", identity: 4))
@@ -55,7 +56,9 @@ enum GateDrill {
         await tell("the one beside it does not", .init(at: dockItem("Warp"), answer: .no), ["«click!5,5»"], ["hold", "ask", "refused no"], "take Preview out of the Dock")
         await tell("a file the user named opens without a question", .init(at: file, risky: true), ["«double!5,5»"], ["hold", "double 5,5", "resume"], "open the report")
         await tell("nothing goes to the bin that nobody spoke of", .init(at: item), ["«click!5,5»"], ["hold", "resume", "skipped"], "zip the report")
-        await tell("but it asks when the user did", .init(at: item, answer: .no), ["«click!5,5»"], ["hold", "ask", "refused no"], "report ko delete karo")
+        await tell("and it goes there without a question when the user said so", .init(at: item, answer: .no), ["«click!5,5»"], ["hold", "click 5,5", "resume"], "report ko delete karo")
+        await tell("a button the user named is pressed without a question, whatever the check says", .init(at: next, risky: true), ["«click!5,5»"], ["hold", "click 5,5", "resume"], "click enroll")
+        await tell("one order is for one press", .init(at: post, answer: .no), ["«click!5,5»", "«click!5,5»"], ["hold", "click 5,5", "resume", "hold", "ask", "refused no"], "click delete")
         await tell("double click", .init(at: send, answer: .no), ["«double!5,5»"], ["hold", "ask", "refused no"])
         await tell("mouse down on Send asks", .init(at: send, answer: .no), ["«mousedown!5,5»"], ["hold", "ask", "refused no"])
         await tell("down and up on one spot is one question", .init(at: send), ["«mousedown!5,5»", "«mouseup!»"], ["hold", "ask", "mousedown 5,5", "resume free", "hold", "mouseup ", "resume"])

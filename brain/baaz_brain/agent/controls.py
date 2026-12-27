@@ -14,8 +14,8 @@ from pydantic import BaseModel, Field
 from .repeats import AGENDA
 from .tips import tip
 
-MOST = 260
-DOCK, DESKTOP = "Dock", "desktop"
+MOST = 400
+DOCK, DESKTOP, TABS = "Dock", "desktop", "tabs"
 SHOWN_CHANGES = 8
 _PLAIN = str.maketrans({'"': "'", "«": "<", "»": ">"})
 NUMBER = re.compile(r"#(\d+)")
@@ -38,6 +38,7 @@ class Control(BaseModel):
     value: str = Field(default="", max_length=200)
     on: bool | None = None
     greyed: bool = False  # it may not be changed now
+    about: str = Field(default="", max_length=200)  # which thing it belongs to, when several have its name
     note: str = Field(default="", max_length=200)  # what stands beside a switch, such as why it is greyed out
     focused: bool = False
     caret: str = Field(default="", max_length=40)
@@ -48,13 +49,16 @@ class Control(BaseModel):
 
     @property
     def title(self) -> str:
-        return f"{self.kind} {quoted(self.name)}" if self.name else self.kind
+        own = f"{self.kind} {quoted(self.name)}" if self.name else self.kind
+        return f"{own} of {quoted(self.about, 120)}" if self.about else own
 
     @property
     def state(self) -> str:
+        if self.kind == "tab":
+            return " (the one that shows)" if self.on else ""
         on = "" if self.on is None else " is on" if self.on else " is off"
         held = f" = {quoted(self.value, 200)}" if self.value or self.kind == "text field" else ""
-        greyed = ", greyed out: nobody can change it here" if self.greyed else ""
+        greyed = "" if not self.greyed else ", greyed out" if self.kind == "button" else ", greyed out: nobody can change it here"
         return on + greyed + held + (f", {self.caret}" if self.caret else "")
 
 
@@ -76,6 +80,14 @@ class Scroll(BaseModel):
         return f"what is around {self.x},{self.y} is {where}"
 
 
+class Page(BaseModel):
+    """The web page in front."""
+
+    address: str = Field(default="", max_length=200)
+    headings: list[str] = Field(default=[], max_length=40)
+    loaded: bool = True
+
+
 class ControlList(BaseModel):
     id: int = Field(ge=0)
     app: str = Field(default="", max_length=200)
@@ -84,6 +96,7 @@ class ControlList(BaseModel):
     items: list[Control] = Field(max_length=MOST)
     apps: list[App] = Field(default=[], max_length=100)
     scrolls: list[Scroll] = Field(default=[], max_length=10)
+    page: Page = Page()
     asking: bool = False  # macOS has a question for the user on the screen
 
     @cached_property
@@ -108,9 +121,14 @@ class ControlList(BaseModel):
         yield INTRO
         if self.app:
             yield f"In front: {self.app}" + (f", window {quoted(self.window)}" if self.window else "")
-        far = [item for item in self._here if item.away and item.kind == "switch"]
+        if self.page.address:
+            yield f"The page: {self.page.address}" + ("" if self.page.loaded else " (still loading)")
+        if tabs := [item for item in self._here if item.layer == TABS]:
+            yield f"Tabs of this window, from left to right: {', '.join(f'#{tab.n} {quoted(tab.name)}{tab.state}' for tab in tabs)}."
+        far = [item for item in self._here if item.away and item.kind == "switch" and not item.n]
+        further = [item for item in self._here if item.away and item.n]
         for item in self._here:
-            if item in far:
+            if item in far or item in further or item.layer == TABS:
                 continue
             if item.away:
                 yield f"- {item.title}{item.state}: out of view, scroll {item.away} to reach it"
@@ -124,6 +142,11 @@ class ControlList(BaseModel):
                 line += f" (beside it: {quoted(item.note)})"
             yield line
         yield from _out_of_view(far)
+        for way, where in (("up", "further up"), ("down", "further down")):
+            if some := [item for item in further if item.away == way]:
+                yield f"Out of view, {where} on this page; their numbers work all the same: {', '.join(f'#{item.n} {self._title(item)}{item.state}' for item in some)}."
+        if self.page.headings:
+            yield f"Headings on the whole page: {', '.join(quoted(heading, 70) for heading in self.page.headings)}."
         if self.more:
             yield "There is more than is listed here; use the screenshot for the rest."
         if self.asking:
@@ -150,13 +173,15 @@ class ControlList(BaseModel):
         event = body.partition("!")[0].strip()
         if event in ("fill", "rename", "select", "replace", "choose"):  # what is typed stays as it is
             return head + mark + NUMBER.sub(name, body, count=1)
-        return act if event in ("type", "open", "done", "fail", "answer", "note", "menu", "copy", "save", "pick", "folder", *AGENDA) else head + mark + NUMBER.sub(name, body)
+        return act if event in ("type", "open", "done", "fail", "answer", "note", "menu", "copy", "save", "pick", "folder", "find", "read", *AGENDA) else head + mark + NUMBER.sub(name, body)
 
     def news(self, old: "ControlList | None") -> str:
         """What is different from an older list, in a few words; empty when nothing is."""
         if old is None:
             return ""
         parts = []
+        if self.page.address != old.page.address and self.page.address:
+            parts.append(f"the page is now {self.page.address}")
         if (self.app, self.window) != (old.app, old.window):
             parts.append(f"now in front: {self.app}, window {quoted(self.window)}")
         was, are = ({app.n: app.name for app in one.apps} for one in (old, self))

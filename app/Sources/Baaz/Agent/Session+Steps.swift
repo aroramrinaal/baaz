@@ -5,7 +5,7 @@ import CoreGraphics
 import Foundation
 
 extension Session {
-    static let wholeSteps = AppStep.names.union(["copy", "rename", "jump", "select", "replace", "save", "pick", "choose", "folder", "into"])
+    static let wholeSteps = AppStep.names.union(["copy", "rename", "jump", "select", "replace", "save", "pick", "choose", "folder", "into"]).union(webSteps)
 
     static func problem(_ name: String, _ given: [String]) -> String? {
         switch name {
@@ -16,6 +16,8 @@ extension Session {
         case "choose": given.count == 2 && Numbers.read(given[0]) != nil ? nil : "choose takes the number of a menu button and the entry in it: choose!#5,\"JPEG\""
         case "folder", "into": folderProblem(name, given)
         case "save", "pick": fileProblem(name, given)
+        case "read": given.count <= 1 ? nil : "read takes nothing, or some words in quotes: read!\"ticket price\""
+        case "find": given.count == 1 && !given[0].isEmpty ? nil : "find takes words that stand on the page, in quotes: find!\"Opening hours\""
         case "jump":
             ["top", "bottom"].contains(given.first ?? "") && (given.count == 1 || given.count == 2 && Numbers.read(given[1]) != nil || given.count == 3 && Double(given[1]) != nil && Double(given[2]) != nil)
                 ? nil : "jump takes \"top\" or \"bottom\" and where: jump!\"bottom\",120,500"
@@ -30,8 +32,16 @@ extension Session {
             if let words { tell(act, words) }
             report(outcome, act: act, since: start, gate)
         }
+        if name == "close", let tabs = Self.tabs(given, on: list) {
+            let (outcome, words) = await closeTabs(tabs)
+            return end(outcome, words)
+        }
         if let problem = Self.problem(name, given) { return end(.skipped(problem)) }
         switch name {
+        case "read", "find":
+            guard let list else { return end(.skipped("there is no page in front")) }
+            let (outcome, words) = await web(name, given, in: list.pid)
+            end(outcome, words)
         case "copy": end(Clipboard.put(given[0]) ? .done(Clock.ms()) : .skipped("the clipboard did not take it"), "It is on the clipboard now.")
         case "jump":
             guard let point = await place(for: Array(given.dropFirst()), on: list) else { return end(.skipped("that place cannot be seen")) }
@@ -64,7 +74,12 @@ extension Session {
         guard await Reach.shared.ask({ Dropdown.open(button.element) }) else { return end(.skipped("its menu did not open; click it and look"), nil) }
         switch await Reach.shared.ask({ Dropdown.find(given[1], in: button.element) }) {
         case .trouble(let why): end(.skipped(why), nil)
-        case .entry(let entry): end(await gate.pass(Reach.shared.direct(menu: entry), at: button.center, act: act, ticket: ticket), nil)
+        case .entry(let entry):
+            let outcome = await gate.pass(Reach.shared.direct(menu: entry), at: button.center, act: act, ticket: ticket)
+            // While it closes, the menu still takes the next click for itself.
+            for _ in 0..<12 where await Reach.shared.ask({ Dropdown.isOpen(button.element) }) { try? await Task.sleep(for: .milliseconds(50)) }
+            try? await Task.sleep(for: .milliseconds(120))
+            end(outcome, nil)
         }
     }
 

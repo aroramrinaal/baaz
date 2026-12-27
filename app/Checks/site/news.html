@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Morning Post</title>
+<h1>Morning Post</h1><p id="list"></p>
+<div class="veil" id="cookies"><div class="box" role="dialog" aria-label="Cookies"><h2>We value your privacy</h2><p>We and our 214 partners store cookies on your device.</p><button id="yes">Accept all</button> <button id="no">Reject all</button> <button>Manage choices</button></div></div>
+<script>
+const news = ["Metro line opens to the airport", "Rain expected through Thursday", "Village school wins robotics prize", "Mango crop earlier than usual", "New reading room for the city library", "Lake clean-up draws thousands"];
+list.innerHTML = news.map((n, i) => `<p class="card"><a href="story.html?n=${i}" ${i == 2 ? 'target="_blank"' : ""}>${n}</a><br><small>${i + 2} hours ago · ${[12, 48, 103, 7, 31, 66][i]} comments</small></p>`).join("");
+yes.onclick = () => { did("cookies", { all: true }); cookies.remove(); later(); }; no.onclick = () => { did("cookies", { all: false }); cookies.remove(); later(); };
+function later() { setTimeout(() => { const v = document.createElement("div"); v.className = "veil"; v.innerHTML = '<div class="box" role="dialog" aria-label="Newsletter"><button aria-label="Close" style="float:right">×</button><h2>Never miss a story</h2><p>Get the Morning Post by mail.</p><input placeholder="Your email" aria-label="Your email"> <button>Sign up</button></div>'; v.onclick = e => { if (e.target.ariaLabel == "Close") { did("closed-letter"); v.remove(); } }; document.body.append(v); }, 1500); }
+</script>

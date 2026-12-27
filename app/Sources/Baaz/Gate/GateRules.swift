@@ -41,11 +41,12 @@ enum GateRules {
         case .control: break
         }
         if place.hasOneButton, spot.role == "AXButton", ["ok", "close", "got it", "done", "ठीक है"].contains(spot.label.lowercased()) { return .pass }
-        if spot.isField || quiet.contains(spot.role) || quiet.contains(spot.subrole) { return .pass }
+        if spot.isField || spot.role == "AXDateField" || spot.role == "AXTimeField" || quiet.contains(spot.role) || quiet.contains(spot.subrole) { return .pass }
         if spot.label.isEmpty { return Risky.isRisky(dialog: place.dialog) ? .ask : .unclear }
         // Over a file that is there already; in a text "Replace" has no dialog, and ⌘Z brings it back.
         if !place.dialog.isEmpty, !Set(Spelling.words(spot.label)).isDisjoint(with: ["replace", "overwrite", "revert"]) { return .ask }
         if spot.isContent, !Risky.isRisky(dialog: place.dialog) { return .unclear }
+        if PageNames.isInnocent(place) { return .unclear }
         // The little cross at the end of a field empties only that field.
         if spot.emptiesField, !Risky.isRisky(dialog: place.dialog) { return .unclear }
         return Risky.needsYes(label: spot.label, called: spot.label, role: spot.role, isField: false, dialog: place.dialog) ? .ask : .unclear
@@ -126,6 +127,8 @@ enum GateRules {
 
     private static func write(_ place: Place) -> Verdict {
         if place.spot.isSecure { return .ask }
+        // The day, month or year in a date box takes only digits.
+        if place.spot.inPage, ["AXIncrementor", "AXDateField", "AXTimeField", "AXDateTimeArea"].contains(place.spot.role) { return .pass }
         return place.spot.isField ? .pass : .unclear  // letters are shortcuts there
     }
 }

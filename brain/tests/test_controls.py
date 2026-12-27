@@ -81,3 +81,38 @@ def test_a_list_from_the_app():
     assert message.items[0].name == "Save"
     with pytest.raises(ValidationError):
         Incoming.validate_python({"type": "controls", "id": 4, "items": [{**SAVE, "n": -1}]})
+
+
+def page(*items: dict, **about) -> ControlList:
+    return ControlList(id=1, app="Google Chrome", window="Shop", items=list(items), page=about)
+
+
+def test_the_tabs_the_page_and_what_is_further_down():
+    text = page(
+        {"n": 4, "kind": "tab", "name": "Shop", "on": True, "layer": "tabs"},
+        {"n": 5, "kind": "tab", "name": "Notes", "on": False, "layer": "tabs"},
+        {"n": 6, "kind": "button", "name": "Add to cart", "about": "White Mug, ₹473", "x": 5, "y": 5},
+        {"n": 7, "kind": "button", "name": "Add to cart", "about": "Red Mug, ₹610", "x": 9, "y": 5},
+        {"n": 8, "kind": "button", "name": "Page 3", "away": "down"},
+        address="shop.example/all",
+        headings=["Mugs"],
+        loaded=False,
+    ).text
+    assert "The page: shop.example/all (still loading)" in text
+    assert 'from left to right: #4 "Shop" (the one that shows), #5 "Notes".' in text
+    assert '#6 button "Add to cart" of "White Mug, ₹473"\n' in text and '#7 button "Add to cart" of "Red Mug, ₹610"\n' in text
+    assert 'further down on this page; their numbers work all the same: #8 button "Page 3".' in text
+    assert 'Headings on the whole page: "Mugs".' in text
+
+
+def test_what_an_action_was_about_is_remembered_by_name():
+    shop = page({"n": 6, "kind": "button", "name": "Add to cart", "about": "White Mug, ₹473"})
+    assert shop.named("«click!#6»") == '«click!#button "Add to cart" of "White Mug, ₹473"»'
+    assert shop.named('«find!"room #6"»') == '«find!"room #6"»'
+
+
+def test_a_number_that_changes_out_of_view_is_news():
+    old = page({"n": 3, "kind": "link", "name": "Cart (0)", "away": "up"}, address="a.example")
+    new = page({"n": 4, "kind": "link", "name": "Cart (1)", "away": "up"}, address="b.example")
+    news = new.news(old)
+    assert 'new: link "Cart (1)"' in news and "the page is now b.example" in news

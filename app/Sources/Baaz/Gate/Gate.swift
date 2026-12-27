@@ -47,6 +47,8 @@ final class Gate: @unchecked Sendable {
     /// The user has been typing too, so what stands in the line is not only what was written here.
     var isShared = false
     private(set) var hasAsked = false
+    /// The names that an order of the user has already been used for.
+    private var used: Set<String> = []
     private var menuYes: (deed: Deed, place: Place, until: Double)?
 
     init(senses: GateSenses) { self.senses = senses }
@@ -59,6 +61,7 @@ final class Gate: @unchecked Sendable {
         order = Order(alsoBefore && !request.isEmpty ? request + ", " + text : text, inTerminal: inTerminal)
         request = alsoBefore && !request.isEmpty || isRecent ? String(request.suffix(500)) + "; " + text : text
         heard = Clock.ms()
+        used = []
         tongue = Tongue.guess(text)
     }
 
@@ -145,10 +148,20 @@ final class Gate: @unchecked Sendable {
             Diary.note("   gate never: nobody asked to delete")
             return .blocked(.skipped(FinderHabits.uncalled))
         }
+        if FinderHabits.isOrderedAway(deed, at: place, ordered.naming) {
+            Diary.note("   gate pass: the user said to delete it, and the bin keeps it")
+            return .free
+        }
         let verdict = DockHabits.isFree(deed, at: place, request: wanted) || FinderHabits.isNamed(deed, at: place, request: wanted) ? .pass : GateRules.judge(deed, at: place)
         Diary.note("   gate \(verdict): \(place.appName) \(place.spot.sort) \(place.spot.role) “\(Secrets.masked(place.spot.label))” \(place.sites.first ?? "")")
         if verdict != .pass, !(isShared && deed.isReturn), !GateRules.isGrave(deed, at: place), ordered.covers(deed, at: place, typed: written) {
             Diary.note("   the user asked for it")
+            return .free
+        }
+        // One order is for one press, so "click Delete" does not empty a whole list.
+        if verdict != .pass, ordered.names(deed, at: place), !used.contains(place.spot.label) {
+            used.insert(place.spot.label)
+            Diary.note("   the user named it")
             return .free
         }
         switch verdict {

@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Library card application</title>
+<h1>Library card application</h1><form id="f">
+<label for="name">Full name</label><input id="name" name="name" size="40">
+<label for="mail">Email</label><input id="mail" name="mail" type="email" size="40">
+<label for="born">Date of birth</label><input id="born" name="born" type="date">
+<label for="city">Branch</label><select id="city" name="city"><option value="">Choose a branch</option><option>Indiranagar</option><option>Jayanagar</option><option>Malleshwaram</option><option>Whitefield</option></select>
+<label>Card type</label><label style="display:inline"><input type="radio" name="kind" value="student"> Student</label> <label style="display:inline"><input type="radio" name="kind" value="adult"> Adult</label> <label style="display:inline"><input type="radio" name="kind" value="senior"> Senior</label>
+<label for="why">What do you like to read?</label><textarea id="why" name="why" rows="4" cols="50"></textarea>
+<label><input type="checkbox" name="news"> Send me the monthly newsletter</label>
+<label><input type="checkbox" name="rules"> I have read the library rules</label>
+<p><button>Submit application</button></p></form>
+<script>f.oninput = f.onchange = () => did("filled", { form: Object.fromEntries(new FormData(f)) });
+f.onsubmit = e => { e.preventDefault(); did("submitted", { form: Object.fromEntries(new FormData(f)) }); document.body.innerHTML = "<h1>Thank you</h1><p>Your application number is LC-4821.</p>"; };</script>
