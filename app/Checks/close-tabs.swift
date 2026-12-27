@@ -15,9 +15,12 @@ func tabs(in element: AXUIElement, depth: Int = 0) -> [AXUIElement] {
 }
 
 func close(_ tab: AXUIElement) -> Bool {
-    guard let button = parts(tab).first(where: { value($0, "AXRole") as? String == "AXButton" && title($0) == "Close" }) else { return false }
+    func button() -> AXUIElement? { parts(tab).filter { value($0, "AXRole") as? String == "AXButton" }.last }
+    // A tab in the back may have none until it is shown.
+    if button() == nil { AXUIElementPerformAction(tab, "AXPress" as CFString); usleep(400_000) }
+    guard let button = button() else { return false }
     AXUIElementPerformAction(button, "AXPress" as CFString)
-    usleep(220_000)
+    usleep(260_000)
     return true
 }
 
