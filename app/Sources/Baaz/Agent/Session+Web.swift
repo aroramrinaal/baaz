@@ -53,7 +53,10 @@ extension Session {
         let words = given.first ?? ""
         if name == "find" {
             switch await PageFinder.show(words, in: pid) {
-            case .shown(let what): return (.done(Clock.ms()), what)
+            case .shown(let what, let place):
+                // With the pointer on it a menu that opens by itself does, and a click needs no place.
+                guard let place, let move = hands.aim("move", at: place), await hands.carry(move, ticket: hands.ticket) != nil else { return (.done(Clock.ms()), what + ". Take its number from the list.") }
+                return (.done(Clock.ms()), what + ", and the pointer is on it: click! alone presses it. If it is a menu that opens by itself, it is open now.")
             case .trouble(let why): return (.skipped(why), nil)
             }
         }

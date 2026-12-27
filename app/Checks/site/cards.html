@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Festival plan</title><h1>Festival plan</h1>
+<style>.col { border: 1px solid #ccc; border-radius: 10px; min-height: 340px; padding: 10px; background: #fafafa; } .col div { background: white; border: 1px solid #ddd; padding: 12px; margin: 8px 0; border-radius: 8px; cursor: grab; user-select: none; }</style>
+<div class="grid" id="all"></div><script>
+const now = { "To do": ["Hire the band", "Paint the stage", "Order flowers"], "Doing": ["Print tickets"], "Done": ["Find a date"] };
+function draw() { all.innerHTML = Object.keys(now).map(c => `<section class="col" data-c="${c}" aria-label="${c}"><h2>${c}</h2>${now[c].map(t => `<div draggable="true" data-t="${t}">${t}</div>`).join("")}</section>`).join(""); did("cards", { now }); }
+let held = null; all.ondragstart = e => { held = e.target.dataset.t; e.dataTransfer.setData("text", held); }; all.ondragover = e => e.preventDefault();
+all.ondrop = e => { e.preventDefault(); const c = e.target.closest(".col")?.dataset.c; if (!c || !held) return; for (const k in now) now[k] = now[k].filter(t => t !== held); now[c].push(held); held = null; draw(); }; draw();
+</script>

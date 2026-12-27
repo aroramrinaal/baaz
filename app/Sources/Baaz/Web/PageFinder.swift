@@ -5,16 +5,14 @@ import ApplicationServices
 import Foundation
 
 enum PageFinder {
-    enum Found { case shown(String), trouble(String) }
+    enum Found { case shown(String, at: CGPoint?), trouble(String) }
     private static let kinds = ["AXHeading": 1, "AXLink": 0, "AXButton": 0, "AXCheckBox": 0, "AXRadioButton": 0, "AXPopUpButton": 0, "AXTextField": 0, "AXTextArea": 0, "AXComboBox": 0]
 
     static func show(_ words: String, in pid: pid_t) async -> Found {
         guard await Reach.shared.ask({ WebPage.inFront(of: pid) != nil }) else { return .trouble("there is no page in front; use scroll! or jump!") }
         var length = -1
         for round in 0..<12 where !Task.isCancelled {
-            if let name = await Reach.shared.ask({ bringUp(words, in: pid) }) {
-                return .shown("\(name) is in view now. Take its number from the list.")
-            }
+            if let (name, place) = await Reach.shared.ask({ bringUp(words, in: pid) }) { return .shown("\(name) is in view now", at: place) }
             // Further down there may be more that is loaded only once one gets there.
             let grown = await Reach.shared.ask { goDown(in: pid) }
             guard grown != length || round < 2 else { break }
@@ -24,11 +22,19 @@ enum PageFinder {
         return .trouble("“\(words)” does not stand on this page. Use fewer or other words, as they may be written there, or look for a search field, a menu or a next page")
     }
 
-    private static func bringUp(_ words: String, in pid: pid_t) -> String? {
+    private static func bringUp(_ words: String, in pid: pid_t) -> (String, CGPoint?)? {
         guard let page = WebPage.inFront(of: pid), let best = best(words, on: page) else { return nil }
         AXUIElementPerformAction(best.element, "AXScrollToVisible" as CFString)  // it may answer with an error and scroll all the same
-        usleep(120_000)
-        return "\(Control.kind(role: best.role, isSecure: false)) “\(best.name.prefix(100))”"
+        var last: CGRect?
+        for _ in 0..<8 {
+            usleep(60_000)
+            let now = AXRead.frame(AXRead.values(best.element, ["AXPosition", "AXSize"]))
+            if now == last { break }
+            last = now
+        }
+        // Text may be wider than its words; its beginning is surely on them.
+        let place = last.flatMap { $0.height > 4 && $0.width > 2 ? CGPoint(x: $0.minX + min($0.width / 2, 60), y: $0.midY) : nil }
+        return ("\(Control.kind(role: best.role, isSecure: false)) “\(best.name.prefix(100))”", place)
     }
 
     /// What can be pressed comes before a heading, and that before a passing word in a text; the whole name before a part of one.

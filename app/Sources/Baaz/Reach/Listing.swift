@@ -69,7 +69,7 @@ struct Listing: Sendable {
             let isFocused = focused.map { CFEqual($0, control.element) } ?? false
             return Self.item(control, numbers[index]).merging(["x": x, "y": y, "focused": isFocused, "caret": isFocused ? caret : ""]) { $1 }
         }
-        let page: [String: Any] = page.map { ["address": $0.address, "headings": $0.headings, "loaded": $0.isLoaded] } ?? [:]
+        let page: [String: Any] = page.map { ["address": $0.address, "headings": $0.headings, "loaded": $0.isLoaded, "texts": $0.texts] } ?? [:]
         return ["type": "controls", "id": id, "page": page, "app": String(app.prefix(200)), "window": String(window.prefix(300)), "more": isCut,
                 "apps": around.message, "asking": !around.asking.isEmpty, "scrolls": scrolls.map { state in let (x, y) = place(state.center); return ["x": x, "y": y, "at": state.percent] },
                 "items": here + away.map { Self.item($0, 0) }]

@@ -116,3 +116,10 @@ def test_a_number_that_changes_out_of_view_is_news():
     new = page({"n": 4, "kind": "link", "name": "Cart (1)", "away": "up"}, address="b.example")
     news = new.news(old)
     assert 'new: link "Cart (1)"' in news and "the page is now b.example" in news
+
+
+def test_new_words_on_the_same_page_are_news():
+    old = page(address="trip.example", texts=["People", "1"])
+    new = page(address="trip.example", texts=["People", "2", "2 people: ₹700"])
+    assert new.news(old) == 'these words are new on the page: "2", "2 people: ₹700"'
+    assert "new on the page" not in page(address="other.example", texts=["Hello"]).news(old)

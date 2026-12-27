@@ -29,7 +29,7 @@ struct ControlWalk {
     /// In a page they can be pressed all the same, since the page scrolls to them.
     private static let mostAwayInPage = 90
     private let hasSwitchRows: Bool
-    private var twins = Twins(), inPage = false
+    private var twins = Twins(), inPage = false, shown: [String] = []
     /// In the suggestions under a field of a page, whose entries do not always say that they can be pressed.
     private var inOptions = false
 
@@ -60,7 +60,7 @@ struct ControlWalk {
             walk.scene.caret = walk.scene.focused.map(caret) ?? ""
         }
         walk.scene.isCut = walk.isOver
-        if detailed, walk.scene.hasPage, let page = WebPage.inFront(of: pid) { walk.scene.page = PageNews(address: page.address, headings: page.headings(), isLoaded: page.isLoaded) }
+        if detailed, walk.scene.hasPage, let page = WebPage.inFront(of: pid) { walk.scene.page = PageNews(address: page.address, headings: page.headings(), isLoaded: page.isLoaded, texts: walk.shown) }
         if detailed { walk.nameNameless() }
         walk.scene.dialog = walk.said.joined(separator: " ")
         return walk.scene
@@ -97,7 +97,10 @@ struct ControlWalk {
         if inDialog, said.count < 30, role == "AXStaticText" || role == "AXHeading", let text = Self.ownText(element, values) { said.append(String(text.prefix(300))) }
 
         let children = AXRead.elements(values["AXChildren"])
-        if detailed, inPage, role == "AXStaticText" || role == "AXHeading", let words = Self.ownText(element, values) { twins.meet(Self.short(words)) }
+        if detailed, inPage, role == "AXStaticText" || role == "AXHeading", let words = Self.ownText(element, values) {
+            twins.meet(Self.short(words))
+            if shown.count < 160, let frame, Self.shows(frame, in: clip) { shown.append(String(Self.short(words).prefix(110))) }
+        }
         if detailed, role == "AXStaticText" || role == "AXHeading", texts.count < 400, let frame, Self.shows(frame, in: clip), let words = Self.ownText(element, values), words.count <= 60 {
             texts.append(Captions.Text(words: Self.short(words), frame: frame, layer: layer))
         }

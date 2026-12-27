@@ -96,4 +96,8 @@ struct Scene {
     var page: PageNews?
 }
 
-struct PageNews { let address: String, headings: [String], isLoaded: Bool }
+struct PageNews {
+    let address: String, headings: [String], isLoaded: Bool
+    /// The words that show, so that a new total or an error message is noticed without looking at the picture.
+    var texts: [String] = []
+}

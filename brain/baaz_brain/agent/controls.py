@@ -17,6 +17,7 @@ from .tips import tip
 MOST = 400
 DOCK, DESKTOP, TABS = "Dock", "desktop", "tabs"
 SHOWN_CHANGES = 8
+SHOWN_TEXTS = 7
 _PLAIN = str.maketrans({'"': "'", "«": "<", "»": ">"})
 NUMBER = re.compile(r"#(\d+)")
 
@@ -86,6 +87,7 @@ class Page(BaseModel):
     address: str = Field(default="", max_length=200)
     headings: list[str] = Field(default=[], max_length=40)
     loaded: bool = True
+    texts: list[str] = Field(default=[], max_length=300)  # what shows on it, to notice what is new
 
 
 class ControlList(BaseModel):
@@ -196,7 +198,11 @@ class ControlList(BaseModel):
             if titles:
                 extra = f" and {len(titles) - SHOWN_CHANGES} more" if len(titles) > SHOWN_CHANGES else ""
                 parts.append(f"{word}: {', '.join(titles[:SHOWN_CHANGES])}{extra}")
-        return "; ".join(parts[: SHOWN_CHANGES + 3])
+        words = "; ".join(parts[: SHOWN_CHANGES + 3])
+        if self.page.address == old.page.address and (fresh := list((Counter(self.page.texts) - Counter(old.page.texts)).keys())):
+            said = ", ".join(quoted(text, 110) for text in fresh[:SHOWN_TEXTS])
+            words += f"{'; ' if words else ''}these words are new on the page: {said}"
+        return words
 
     @cached_property
     def _states(self) -> dict[str, str]:
