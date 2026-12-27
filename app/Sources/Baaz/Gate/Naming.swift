@@ -39,6 +39,8 @@ struct Naming: Equatable {
         // Agreeing to something counts only when that very word was said.
         guard careful.allSatisfy(has) else { return false }
         if named.count == words.count { return true }
+        // "Open the second result" says nothing about "Create account".
+        if CalmPages.commits(Spelling.words(label)) { return false }
         if trusts { return true }
         guard presses else { return false }
         // Speech recognition hears "open Claude" as "open cloud".
@@ -59,7 +61,7 @@ struct Naming: Equatable {
     /// "Delete Print the posters", when the user said to delete just that. A bare "Delete" says too little.
     func deletes(_ label: String) -> Bool {
         let words = Self.words(label), things = words.filter { !Self.throwing.contains($0) }
-        guard throwsAway, things.count < words.count, !things.isEmpty, Self.words(label, all: true).count <= 14 else { return false }
+        guard throwsAway, things.count < words.count, things.contains(where: { !Self.sweeping.contains($0) }), Self.weighty.isDisjoint(with: things), Self.words(label, all: true).count <= 14 else { return false }
         return things.allSatisfy(has) && !Risky.names(things.joined(separator: " "))
     }
 
@@ -82,6 +84,9 @@ struct Naming: Equatable {
     private static func plain(_ words: String) -> Set<String> { Set(words.split(separator: " ").map { Spelling.plain(String($0)) }) }
     private static let small = plain("the a an to of in on and or for with your my this that it is button link")
     private static let pressing = plain("press click tap hit push select choose pick open go dabao daba dabaao dabaiye dabaen dabaye chuno chun kholo khol kholiye chalo दबाओ दबा दबाइए दबाएं दबाएँ क्लिक टैप चुनो चुनें खोलो खोल खोलें प्रेस")
+    /// These name nothing in particular, and those too much for a passing word.
+    private static let sweeping = plain("all everything selected item items these them here now yes sab sabhi सब सभी")
+    private static let weighty = plain("account accounts permanently forever history data profile repository repo workspace project site page channel group database organization organisation team everyone")
     private static let linking = plain("ko par pe pr wala waala waali wali को पर पे वाला वाली")
     private static let pointing = plain("first second third fourth fifth last next it that this one these those pehla pehle pehli doosra dusra doosre dusre doosri dusri teesra tisra teesre aakhri akhri isko usko ise use yeh ye woh wo wala waala waali wali पहला पहले पहली दूसरा दूसरे दूसरी तीसरा तीसरे आखिरी इसको उसको इसे उसे यह ये वह वो वाला वाली")
     private static let throwing = plain("delete remove trash bin discard erase throw hatao hata hataen hatado mitao mita mitaen fenko phenko हटाओ हटा हटाएं हटाएँ मिटाओ मिटा मिटाएं डिलीट फेंको")

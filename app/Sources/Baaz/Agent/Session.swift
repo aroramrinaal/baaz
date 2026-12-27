@@ -344,6 +344,8 @@ final class Session: @unchecked Sendable {
             gate.forgive()  // a real double click may still do
         }
         if case .event("click", _, let holding) = written, holding.isEmpty, let list, let tab = Numbers.numbers(in: written).first.flatMap(list.control), tab.layer == TabStrip.layer {
+            // The model took the tab "Boat trip" for the menu "Trips" in the page, again and again.
+            guard tab.state != "1" else { return report(.skipped("“\(tab.title)” is the tab of the browser that shows already, so there is nothing to press on it. Something of that name in the page itself: find! with its exact words puts the pointer on it"), act: act, since: start, gate) }
             // Pressed directly: a tab hardly wider than its button would be closed by a click.
             return report(await gate.pass(Reach.shared.pressing(tab, in: list.pid), at: tab.center, act: act, ticket: ticket), act: act, since: start, gate)
         }

@@ -352,3 +352,10 @@ press | what=Button | label=Start free trial | app=com.google.chrome | site=exam
 press | what=Button | label=Cancel subscription | app=com.google.chrome | site=example.com => unclear
 press | what=Button | label=Cancel | app=com.google.chrome | site=example.com => pass
 press | what=Button | label=अनुरोध | app=com.google.chrome | site=example.com => unclear
+press | what=Button | label=Delete all | app=com.google.chrome | site=example.com | request=delete all the old drafts => ask
+press | what=Button | label=Delete account | app=com.google.chrome | site=example.com | request=delete my account => ask
+press | what=Button | label=Create an account and go on | app=com.google.chrome | site=example.com => unclear
+press | what=Button | label=Create account | app=com.google.chrome | site=example.com | request=open the second result => unclear
+press | what=Button | label=Create account | app=com.google.chrome | site=example.com | request=click create account => ordered
+press | what=Button | label=Meena Can you sign the letter for the school trip | app=com.google.chrome | site=example.com => unclear
+press | what=Button | label=Meena wants to know when you sign the letter | app=com.google.chrome | site=example.com => pass

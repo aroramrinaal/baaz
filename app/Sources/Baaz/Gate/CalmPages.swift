@@ -26,11 +26,15 @@ enum CalmPages {
         guard !words.isEmpty else { return false }
         if spot.role != "AXButton" { return true }  // rows, texts and headings that can be pressed
         if words.allSatisfy(Self.assenting.contains) { return !place.sites.contains(where: decides) }
-        // In a script it does not know, or a long one, which is a card or a row with a text in it.
-        if words.count >= 5 { return true }
-        let line = " " + words.joined(separator: " ") + " "
-        guard Self.committing.isDisjoint(with: words), !Self.commitments.contains(where: { line.contains(" \($0) ") }) else { return false }
-        return !spot.label.unicodeScalars.contains { $0.properties.isAlphabetic && $0.value > 0x24F } || words.allSatisfy { $0.allSatisfy(\.isNumber) }
+        if commits(words) { return false }
+        // A long one is a card or a row with a text in it; a short one in a script it does not know may mean anything.
+        return words.count >= 5 || !spot.label.unicodeScalars.contains { $0.properties.isAlphabetic && $0.value > 0x24F } || words.allSatisfy { $0.allSatisfy(\.isNumber) }
+    }
+
+    /// Whether a button commits the user to something. In a long name only its beginning says what it does.
+    static func commits(_ words: [String]) -> Bool {
+        let head = words.count >= 5 ? Array(words.prefix(4)) : words, line = " " + head.joined(separator: " ") + " "
+        return !committing.isDisjoint(with: head) || commitments.contains { line.contains(" \($0) ") }
     }
 
     /// "Accept all" in a banner about cookies agrees to nothing that matters.

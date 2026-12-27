@@ -12,7 +12,7 @@ enum PageNames {
         let words = Spelling.words(spot.label), line = " " + words.joined(separator: " ") + " "
         if harmless.contains(where: { line.contains(" \($0) ") }) { return !Risky.names(harmless.reduce(line) { $0.replacingOccurrences(of: " \($1) ", with: " ") }) }
         // Ticking a box sends nothing, whatever stands beside it.
-        if Control.toggles.contains(spot.role) { return true }
+        if Control.toggles.contains(spot.role), spot.subrole != "AXToggleButton" { return true }
         let risky = words.filter(Risky.names)
         guard !risky.isEmpty, risky.allSatisfy(double.contains) else { return false }
         switch spot.role {
