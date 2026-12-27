@@ -47,6 +47,20 @@ TASKS = {
     "two-tabs": ("Open wikipedia.org and python.org in two tabs, then close the Wikipedia one", lambda said, titles: any("python" in t.lower() for t in titles) and not any("wikipedia" in t.lower() for t in titles)),
     "amazon": ("Search Amazon for a wireless mouse, sort by price from low to high and tell me the first result", says(r"₹|rs|rupee|\d")),
     "compare": ("Compare the populations of Mysuru and Mangaluru from their Wikipedia pages and tell me which city is bigger", says(r"Mys")),
+    # Longer ones
+    "goa": ("Find a one-way nonstop flight from Bengaluru to Goa on 10 January on Google Flights and tell me the airline and the price of the cheapest", says(r"IndiGo|Air India|Akasa|SpiceJet|Star", r"\d")),
+    "two-shops": ("What does a Kindle Paperwhite cost on Amazon and on Flipkart? Tell me where it is cheaper", says(r"amazon", r"flipkart", r"\d")),
+    "states": ("On Wikipedia open the list of Indian states by population and tell me the fifth one", says(r"Madhya Pradesh")),
+    "repos": ("Search GitHub for computer use agent in Swift, sort by most stars and open the first repository", shows(r"github|/")),
+    "sort-docs": ("Look in the Python docs what the reverse parameter of list.sort is by default", says(r"False")),
+    "to-textedit": ("Look up the boiling point of ethanol on Wikipedia and write it into a new TextEdit document", says(r"78")),
+    "spoken": ("wikipedia dot org pe jao aur see vee raman search karo, unko nobel prize kis saal mila tha", says(r"1930")),
+    "back": ("Open python.org, go to its About page and then go back to the home page", shows(r"Welcome to Python")),
+    "top-story": ("Open the top story on Hacker News and tell me in one sentence what it is about", says(r"\w+ \w+ \w+")),
+    "reopen": ("Open python.org, close that tab, and then bring the closed tab back", shows(r"Python")),
+    "translate": ("Open Google Translate and translate good morning into Kannada", says(r"ಶುಭೋದಯ|ಶುಭ|Shubh")),
+    "climate": ("Open the Wikipedia article on India, go to the part about its climate and tell me which two things influence it", says(r"Himalaya", r"Thar")),
+    "hotel": ("Search Google Maps for vegetarian restaurants near Cubbon Park and tell me the best rated one", says(r"\d\.\d|star|rat")),
 }
 
 
@@ -71,8 +85,10 @@ def main() -> None:
         good, spent, questions = good + done, spent + seconds, questions + asked
         (LOG.parent / f"Baaz-task-{name}.log").write_text(LOG.read_text())
         print(f"{'ok   ' if done else 'WRONG'} {name:13} {seconds:5.1f} s {steps:3} steps {asked} questions  {said[:230]}\n       {titles}", flush=True)
-        subprocess.run([str(CLOSER), "--window", "Baaz test"])
-        time.sleep(0.3)
+        for _ in range(3):
+            if window():
+                subprocess.run([str(CLOSER), "--window", "Baaz test"])
+                time.sleep(0.3)
     print(f"{good} of {len(names)} done, {spent / len(names):.1f} s each, {questions} questions")
 
 

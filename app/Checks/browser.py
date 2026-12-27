@@ -95,6 +95,8 @@ TASKS = {
     "close-two": (["shop.html", "notes.html", "article.html"], "Close the library card tab if there is one, and the lighthouse and the kettle tabs", lambda said: tabs() == ["notes.html"]),
     "switch": (["article.html", "notes.html", "shop.html"], "Go to the tab about the lighthouse", lambda said: shown() == "article.html" and len(tabs()) == 3),
     "switch-hi": (["article.html", "notes.html", "shop.html"], "Team board waala tab kholo", lambda said: shown() == "notes.html" and len(tabs()) == 3),
+    "close-named": (["shop.html", "notes.html", "article.html"], "Close the Team board tab", lambda said: tabs() == ["article.html", "shop.html"]),
+    "second-tab": (["article.html", "notes.html", "shop.html"], "Go to the second tab", lambda said: shown() == "notes.html" and len(tabs()) == 3),
     "tab-tour": (["shop.html", "notes.html"], "On the team board tick off call the caterer, then go back to the shop tab and add a white mug to the cart", lambda said: board().get("Call the caterer") and did("added", n="White Mug") and count("added") == 1),
     # Reading
     "deep-fact": (["article.html"], "What does a ticket for adults cost, and on which day is it closed?", lambda said: "60" in said and "monday" in said.lower()),

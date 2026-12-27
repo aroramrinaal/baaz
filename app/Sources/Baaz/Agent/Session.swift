@@ -92,6 +92,7 @@ final class Session: @unchecked Sendable {
 
     /// `request` is all that the user asked for, when `text` is only what is left of it.
     func say(_ text: String, request: String) {
+        SystemQuestions.stepBack()
         Reach.shared.wakeFront()
         let inTerminal = AppHabits.isTerminal(SystemQuestions.front?.bundleIdentifier ?? "")
         queue.async {

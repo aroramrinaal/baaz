@@ -9,6 +9,8 @@ enum Command: Equatable {
     case scroll(Scroll)
     case shortcut(Shortcut)
     case closeWindow
+    /// A tab of the browser, by its name or its place.
+    case tab(String, close: Bool)
     case findText(String)
     case key([String])
     case type(String)

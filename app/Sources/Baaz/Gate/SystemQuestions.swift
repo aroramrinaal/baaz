@@ -19,10 +19,19 @@ enum SystemQuestions {
         return Set(all.compactMap { $0[kCGWindowOwnerPID as String] as? pid_t }).filter { NSRunningApplication(processIdentifier: $0).map(owns) ?? false }
     }
 
-    /// The app in front, as if macOS were not asking anything.
+    /// The app in front, as if macOS were not asking anything, and as if Baaz's own menu or window were not there.
     static var front: NSRunningApplication? {
+        guard let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != getpid(), !owns(front) else { return appBelow() }
+        return front
+    }
+
+    /// Baaz may have come to the front itself, by its menu, or nothing may be there after a window was closed. Then keys
+    /// went nowhere and the model was told of no controls at all, so the app the user was in comes back first.
+    static func stepBack() {
         let front = NSWorkspace.shared.frontmostApplication
-        return front.map(owns) == true ? appBelow() : front
+        guard front == nil || front?.processIdentifier == getpid(), let app = appBelow() else { return }
+        Diary.note("   nobody was in front, so \(app.localizedName ?? "") comes back")
+        app.activate()
     }
 
     /// The app the user was in before macOS put its question in front.

@@ -35,6 +35,8 @@ struct Replies {
     var notCopied: String { say("Nothing was copied. Is something selected?", "Kuch copy nahi hua. Kya kuch select kiya hua hai?", "कुछ कॉपी नहीं हुआ। क्या कुछ सेलेक्ट किया हुआ है?") }
     var didNotScroll: String { say("It did not move. This may be the end.", "Page hila nahi. Shayad yahin tak hai.", "पेज हिला नहीं। शायद यहीं तक है।") }
     var scrolled: String { say("Scrolled.", "Scroll kar diya.", "स्क्रॉल कर दिया।") }
+    func tabClosed(_ title: String) -> String { say("Closed the tab “\(title)”.", "“\(title)” tab band kar diya.", "“\(title)” टैब बंद कर दिया।") }
+    func tabShown(_ title: String) -> String { say("“\(title)” is in front.", "“\(title)” saamne hai.", "“\(title)” सामने है।") }
     var windowClosed: String { say("The window is closed.", "Window band ho gayi.", "विंडो बंद हो गई।") }
     var windowStays: String { say("I pressed the close button, but the window is still there. It may be asking you something.", "Close button dabaya, par window abhi bhi hai. Shayad kuch pooch rahi hai.", "क्लोज़ बटन दबाया, पर विंडो अभी भी है। शायद कुछ पूछ रही है।") }
 

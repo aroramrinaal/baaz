@@ -57,6 +57,7 @@ import AppKit
         case .scroll(let scroll): await self.scroll(scroll)
         case .shortcut(let shortcut): await press(shortcut)
         case .closeWindow: await closeWindow()
+        case .tab(let name, let close): await tab(name, close: close)
         case .findText(let text): await find(text)
         case .key(let keys): await press(keys: keys)
         case .type(let text): await type(text)

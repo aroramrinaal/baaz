@@ -403,3 +403,15 @@ Keep on scrolling => keep scrolling
 scroll karte raho => keep scrolling
 Scroll down in the left list => model
 type again => type “again”
+
+# Tabs by name
+close the Wikipedia tab => close tab “Wikipedia”
+switch to the Team board tab => tab “Team board”
+go to the second tab => tab “second”
+Wikipedia waala tab kholo => tab “Wikipedia”
+Team board tab band karo => close tab “Team board”
+close both tabs => model
+close the other tab => model
+close all the tabs => model
+Wikipedia tab mat band karo => model
+close the shop and notes tabs => model
