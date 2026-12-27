@@ -1,4 +1,4 @@
-// Entry point for Baaz: the app, its preview, the RIL reader, the rules, the gate, the voice, the overlay preview and the capture check.
+// Entry point for Baaz: the app, its preview, the RIL reader, the rules, the gate, the voice, the menu bar's icon, the overlay preview and the capture check.
 // NSApplication.shared is needed for the window server connection capture needs.
 // Baaz ril prints each parser step; Baaz rules prints how a sentence is understood; Baaz gate checks what is asked first;
 // Baaz voice checks hold-to-talk without a microphone; Baaz overlay runs with dry hands; Baaz look captures;
@@ -30,6 +30,9 @@ case "gate":
 case "voice":
     MainActor.assumeIsolated { VoiceCommand.run() }
 
+case "icon":
+    MainActor.assumeIsolated { IconCommand.run() }
+
 case "overlay":
     MainActor.assumeIsolated { OverlayCommand.run() }
 
@@ -40,5 +43,5 @@ case "look":
     LookCommand.run()
 
 default:
-    fail("Baaz [app | preview | ril | rules | gate | voice | overlay | controls | look]")
+    fail("Baaz [app | preview | ril | rules | gate | voice | icon | overlay | controls | look]")
 }
