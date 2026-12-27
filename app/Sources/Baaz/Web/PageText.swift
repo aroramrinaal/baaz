@@ -5,12 +5,13 @@ import ApplicationServices
 import Foundation
 
 struct PageText {
-    struct Block { var heading: String, text: String }
+    /// A line of the page, the heading it stands under, and which table it is a row of.
+    struct Block { var heading: String, text: String, table = 0 }
     static let most = 8000
     private(set) var blocks: [Block] = []
     private var line = "", heading = ""
     private let deadline = Clock.ms() + 900
-    private var places = 0
+    private var places = 0, table = 0, tables = 0, isInCell = false
     private(set) var isCut = false
 
     /// Only on Reach's queue.
@@ -33,7 +34,12 @@ struct PageText {
         case "AXStaticText":
             if let words = AXRead.text(values["AXValue"]) { line += (line.isEmpty || line.hasSuffix(" ") ? "" : " ") + words }
             return
+        case "AXImage":
+            // Stars are often a picture that says "4.7 stars, 527 reviews".
+            if let name = AXRead.text(values["AXDescription"]) ?? AXRead.text(values["AXTitle"]), name.count > 2, !name.contains("/") { line += " (\(ControlWalk.short(name).prefix(80)))" }
+            return
         case "AXHeading":
+            if isInCell { line += " " + (AXRead.text(values["AXTitle"]) ?? ""); return }
             end()
             heading = AXRead.text(values["AXTitle"]) ?? ControlWalk.innerText(AXRead.elements(values["AXChildren"])) ?? ""
             blocks.append(Block(heading: heading, text: ""))
@@ -50,17 +56,32 @@ struct PageText {
             return
         default: break
         }
+        // A table also has its columns among its children, where every cell comes once more.
+        if role == "AXColumn" || role == "AXTableHeaderContainer" { return }
         let children = AXRead.elements(values["AXChildren"])
         if children.isEmpty { return }
-        let isInline = Self.inline.contains(role), isCell = role == "AXCell"
+        if role == "AXTable", table == 0 {
+            end()
+            tables += 1
+            table = tables
+            for child in children { visit(child, depth: depth + 1) }
+            end()
+            table = 0
+            return
+        }
+        // A part in the middle of a line, such as "27.8 percent" with its unit apart, and all that is in one cell, stays in it.
+        let isCell = role == "AXCell", isInline = Self.inline.contains(role) || isInCell || role == "AXGroup" && !line.isEmpty
         if !isInline, !isCell { end() }
+        let wasInCell = isInCell
+        isInCell = isInCell || isCell
         for child in children { visit(child, depth: depth + 1) }
+        isInCell = wasInCell
         if isCell { line += " |" } else if !isInline { end() }
     }
 
     private mutating func end() {
         let words = line.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        if words.count > 1 { blocks.append(Block(heading: heading, text: words)) }
+        if words.count > 1 { blocks.append(Block(heading: heading, text: words, table: table)) }
         line = ""
     }
 
@@ -80,10 +101,17 @@ struct PageText {
         }
         let best = scored.filter { $0.score > 0 }.sorted { ($1.score, $0.place) < ($0.score, $1.place) }.prefix(14).map(\.place)
         guard !best.isEmpty else { return "" }
-        var kept: [Block] = [], length = 0
-        for place in best where length < Self.most * 2 / 3 { kept.append(blocks[place]); length += blocks[place].text.count }
-        let order = best.prefix(kept.count).sorted()
-        return written(order.map { blocks[$0] })
+        var kept: Set<Int> = [], length = 0
+        func keep(_ place: Int) { if kept.insert(place).inserted { length += min(blocks[place].text.count, 1500) } }
+        for place in best where length < Self.most * 2 / 3 {
+            keep(place)
+            // A row says little without the head of its table, and the head nothing without the rows.
+            guard blocks[place].table > 0 else { continue }
+            let rows = blocks.indices.filter { blocks[$0].table == blocks[place].table }
+            keep(rows[0])
+            if place == rows[0] || place == rows.dropFirst().first { for row in rows.prefix(40) where length < Self.most * 2 / 3 { keep(row) } }
+        }
+        return written(kept.sorted().map { blocks[$0] })
     }
 
     private func written(_ blocks: [Block]) -> String {

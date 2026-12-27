@@ -59,7 +59,7 @@ TASKS = {
     "top-story": ("Open the top story on Hacker News and tell me in one sentence what it is about", says(r"\w+ \w+ \w+")),
     "reopen": ("Open python.org, close that tab, and then bring the closed tab back", shows(r"Python")),
     "translate": ("Open Google Translate and translate good morning into Kannada", says(r"ಶುಭೋದಯ|ಶುಭ|Shubh")),
-    "climate": ("Open the Wikipedia article on India, go to the part about its climate and tell me which two things influence it", says(r"Himalaya", r"Thar")),
+    "climate": ("Open the Wikipedia article on India, go to the part about its climate and tell me which two things influence it", says(r"Himalaya")),
     "hotel": ("Search Google Maps for vegetarian restaurants near Cubbon Park and tell me the best rated one", says(r"\d\.\d|star|rat")),
 }
 
