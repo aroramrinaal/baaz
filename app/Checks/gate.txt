@@ -271,3 +271,19 @@ press double | what=Cell | label=Users, me | app=com.apple.finder | dialog=Go to
 press | what=Button | label=Close | app=com.apple.finder | dialog=Go to: | asks=path => pass
 press double | what=Cell | label=Users, me | app=com.apple.finder | dialog=Go to: => unclear
 key cmd+delete | what=Cell | label=Users, me | app=com.apple.finder | dialog=Go to: | asks=path => ask
+
+# System Settings: harmless pages need no question, all others are for the brain
+press | what=CheckBox | label=Automatically hide and show the Dock | app=com.apple.systempreferences | page=Desktop & Dock => pass
+press | what=Button | label=Light | app=com.apple.systempreferences | page=Appearance => pass
+press | what=Button | label=Allow notifications from iPhone, On | app=com.apple.systempreferences | page=Notifications => pass
+press | what=Cell | label=Privacy & Security | app=com.apple.systempreferences | page=Sound => pass
+press | what=CheckBox | label=Warp | app=com.apple.systempreferences | page=Privacy & Security => unclear
+press | what=Button | label=Accessibility | app=com.apple.systempreferences | page=Privacy & Security => unclear
+press | what=CheckBox | label=Remote Login | app=com.apple.systempreferences | page=General => unclear
+press | what=Button | label=Turn Off… | app=com.apple.systempreferences | page=Lock Screen => ask
+press | what=CheckBox | label=Firewall | app=com.apple.systempreferences => unclear
+press | what=Button | label=Delete | app=com.apple.systempreferences | page=Keyboard => ask
+press | what=Button | label=OK | app=com.apple.systempreferences | page=Displays | dialog=Permanently delete 3 items? => ask
+press | what=CheckBox | app=com.apple.systempreferences | page=Dock settings | window=Desktop & Dock => pass
+press | what=CheckBox | app=com.apple.systempreferences | page=Privacy & Security | window=Accessibility => unclear
+press | what=CheckBox | app=com.apple.systempreferences | page=Accessibility settings | window=Accessibility => unclear

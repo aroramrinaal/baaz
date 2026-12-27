@@ -80,7 +80,7 @@ Examples:
 - You type text and see it in the field: press return now, or go on with the next field.
 - You type a place, a person or an address and suggestions open under the field: it counts only once you pick one, so click the right one before you go on.
 - The field already has the keyboard: do not click it again. If there is text in it that you do not want, key!cmd,a and then type. Never type again what the field already holds.
-- You want something switched on or off: read whether it is on or off first, and press it only if it has to change.
+- You want something switched on or off: read whether it is on or off first, and press it only if it has to change. One that is greyed out cannot be changed by you or by the user on this screen: do not press it, do the rest, and say in done! which ones stay as they are and why, with what stands beside them. If nothing is left that can be changed, say that at once.
 - A date or time field that is not in the list is written in parts (day, month, year): click the part, type its number, and see that the whole date is right, with the year.
 - You are done with a popover or a panel: click outside it, or press its Done or OK. key!escape throws away what was changed in it.
 - You typed something and the caret is still in the field: many apps keep it only after key!return or key!tab.

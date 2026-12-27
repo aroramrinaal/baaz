@@ -327,6 +327,10 @@ final class Session: @unchecked Sendable {
             report(.skipped("that place is the icon of \(icon) in the Dock. If you mean something in the Dock, use its number from the list; for an app use open! or quit!"), act: act, since: start, gate)
             return
         }
+        if case .event("click", _, _) = written, let control = Numbers.numbers(in: written).first.flatMap({ list?.control($0) }), control.isGreyed {
+            let why = control.note.isEmpty ? "" : " It says: “\(control.note)”"
+            return report(.skipped("“\(control.title)” is greyed out, so it cannot be changed here.\(why) Go on with the rest, and tell the user in the end"), act: act, since: start, gate)
+        }
         if case .event(let name, _, let holding) = written, name == "double" || name == "click", holding.isEmpty, let list, let file = Numbers.numbers(in: written).first.flatMap(list.control), file.isFile {
             if name == "click" {
                 let outcome = await choose(file, in: list.pid, act: act, through: gate, ticket: ticket)
@@ -352,9 +356,11 @@ final class Session: @unchecked Sendable {
         if case .event("click", _, _) = step, let button = Numbers.numbers(in: written).first.flatMap({ list?.control($0) }), button.role == "AXButton" {
             saved = await Reach.shared.ask { FilePanel.nameSaved(by: button.element) }
         }
+        let wasChosen: Bool = if case .event("click", _, _) = step, let row = Numbers.numbers(in: written).first.flatMap({ list?.control($0) }), row.role == "AXRow" { await Reach.shared.ask { CalmSettings.isChosen(row) } } else { false }
         let copied = Clipboard.isCopying(step) ? Clipboard.count : nil
         let outcome = await gate.pass(step, act: act, ticket: ticket)
         if case .done = outcome, let copied, !(await Clipboard.changed(since: copied)) { tell(act, "Nothing was copied: the clipboard is as it was.") }
+        if case .done = outcome, wasChosen { tell(act, CalmSettings.chosen) }
         if case .done = outcome, let saved { tell(act, await FilePanel.outcome(of: saved)) }
         report(outcome, act: act, since: start, gate, isWaiting: step == .event("noop", [], []), wasAimed: Numbers.numbers(in: written).isEmpty)
     }

@@ -27,6 +27,20 @@ def test_the_model_reads_numbers_states_and_what_is_out_of_view():
     assert '- text field "PIN code" = "": out of view, scroll down to reach it' in text
 
 
+def test_switches_tell_what_may_not_be_changed_and_why():
+    text = controls(
+        {"n": 1, "kind": "switch", "name": "Blinkit", "on": False, "greyed": True, "note": "Mirroring disabled from your iPhone."},
+        {"n": 0, "kind": "switch", "name": "Chat", "on": True, "away": "down"},
+        {"n": 0, "kind": "switch", "name": "Maps", "on": False, "away": "down"},
+        {"n": 0, "kind": "switch", "name": "Calendar", "on": False, "greyed": True, "note": "Installed on this Mac.", "away": "down"},
+    ).text
+    assert '#1 switch "Blinkit" is off, greyed out: nobody can change it here (beside it: "Mirroring disabled from your iPhone.")' in text
+    assert 'that are on: "Chat"\n' in text and 'that are off: "Maps"\n' in text
+    assert "no use scrolling to them, that are greyed out" in text
+    assert 'greyed out, so nobody can change them here: "Calendar" (Installed on this Mac.)' in text
+    assert "- switch" not in text
+
+
 def test_two_of_a_name_are_told_apart_by_their_place():
     found = controls(SAVE, {**SAVE, "n": 2, "x": 500})
     assert '#2 button "Save" at 500,20' in found.text

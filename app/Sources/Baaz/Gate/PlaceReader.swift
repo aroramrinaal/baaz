@@ -227,6 +227,7 @@ struct PlaceReader {
         guard let window else { return }
         let values = AXRead.values(window, ["AXTitle", "AXSubrole", "AXDefaultButton", "AXChildren"])
         place.window = AXRead.text(values["AXTitle"]) ?? ""
+        if place.app == CalmSettings.app { place.section = CalmSettings.section(of: window) }
         if container == nil, ControlWalk.isDialog(AXRead.text(values["AXSubrole"])) { container = window }
         if container == nil { container = AXRead.elements(values["AXChildren"]).first { AXRead.text(AXRead.value($0, "AXRole")) == "AXSheet" } }
         let button = container.flatMap { AXRead.element(AXRead.value($0, "AXDefaultButton")) } ?? AXRead.element(values["AXDefaultButton"])

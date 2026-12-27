@@ -5,7 +5,7 @@
 import AppKit
 
 struct Listing: Sendable {
-    static let most = 130, mostAway = 16, mostFiles = 30
+    static let most = 130, mostAway = 16, mostSwitches = 60, mostFiles = 30
 
     let id: Int
     let pid: pid_t
@@ -13,7 +13,7 @@ struct Listing: Sendable {
     private let around: Around, scrolls: [ScrollState]
     nonisolated(unsafe) private(set) var numbered: [Control]
     private let numbers: [Int], places: [Int: Int]
-    nonisolated(unsafe) private let away: [Control]
+    private let away: [Control]
     nonisolated(unsafe) private let focused: AXUIElement?
     private let caret: String
     private let isCut: Bool
@@ -38,7 +38,8 @@ struct Listing: Sendable {
         numbered = all.prefix(Self.most) + around.dock.items.filter { screen.contains($0.center) } + around.desktop.filter { screen.contains($0.center) }.prefix(Self.mostFiles)
         numbers = Numbering.shared.numbers(for: numbered, in: pid)
         places = Dictionary(zip(numbers, numbered.indices)) { first, _ in first }
-        self.away = Array(away.filter { !$0.title.isEmpty }.prefix(Self.mostAway))
+        let named = away.filter { !$0.title.isEmpty }
+        self.away = Array(named.filter { $0.role != "AXSwitch" }.prefix(Self.mostAway)) + Array(named.filter { $0.role == "AXSwitch" }.prefix(Self.mostSwitches))
         isCut = scene.isCut || all.count > Self.most
     }
 
@@ -72,6 +73,8 @@ struct Listing: Sendable {
         var item: [String: Any] = ["n": number, "kind": control.kind, "name": control.title]
         if !control.value.isEmpty, control.value != control.label { item["value"] = control.value }
         if !control.state.isEmpty { item["on"] = control.state != "0" }
+        if control.isGreyed { item["greyed"] = true }
+        if !control.note.isEmpty { item["note"] = String(control.note.prefix(200)) }
         if !control.layer.isEmpty { item["layer"] = control.layer }
         if !control.away.isEmpty { item["away"] = control.away }
         return item

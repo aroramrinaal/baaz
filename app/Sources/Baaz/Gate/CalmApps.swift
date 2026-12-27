@@ -18,7 +18,7 @@ enum CalmApps {
     static func settles(_ verdict: GateRules.Verdict, _ deed: Deed, at place: Place) -> GateRules.Verdict {
         let app = place.app.lowercased()
         guard verdict != .pass, !place.spot.isSecure, place.sites.isEmpty, !Risky.isRisky(dialog: place.dialog) else { return verdict }
-        if verdict == .unclear { return toys.contains(app) || calm.contains(app) ? .pass : .unclear }
+        if verdict == .unclear { return toys.contains(app) || calm.contains(app) || CalmSettings.isHarmless(deed, at: place) ? .pass : .unclear }
         guard toys.contains(app), place.dialog.isEmpty else { return verdict }
         switch deed {
         case .press: return emptying.contains(place.spot.label.lowercased()) ? .pass : verdict

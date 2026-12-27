@@ -62,6 +62,8 @@ enum GateCommand {
         var place = Place(pid: 1, app: fields["app"] ?? "com.example.app", appName: "App", dialog: fields["dialog"] ?? "", defaultButton: fields["default"] ?? "")
         place.hasOneButton = fields["buttons"] == "1"
         place.isPathQuestion = fields["asks"] == "path"
+        place.section = fields["page"] ?? ""
+        place.window = fields["window"] ?? ""
         place.sites = fields["site"].map { [$0] } ?? []
         let what = fields[before + "what"] ?? "unknown", label = fields[before + "label"] ?? ""
         switch what {

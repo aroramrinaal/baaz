@@ -18,6 +18,8 @@ struct Place: Equatable {
     var hasOneButton = false
     /// In Finder's question for a path, which only shows a place.
     var isPathQuestion = false
+    /// The page of System Settings, as its sidebar calls it.
+    var section = ""
     /// The Dock icon whose menu this is in.
     var about = ""
 

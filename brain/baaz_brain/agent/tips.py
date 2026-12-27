@@ -7,7 +7,7 @@ TIPS = {
     "notes": 'menu!"File > New Note" makes a note and puts the caret in it; type the title, a new line, and the text in one type!. jump!"bottom" on the list of notes shows the oldest one.',
     "finder": 'a file gets a new name with rename!#N,"new name", never by clicking its name. double!#N opens it, key!cmd,shift,g goes to a path. A new folder: open the folder it belongs in, then folder!"name". To move: into!#file,#folder. A copy: click!#N, key!cmd,d. A zip: click!#N, then menu!"File > Compress". What the user calls something may leave out its ending.',
     "preview": 'menu!"Tools > Rotate Right" turns a picture. To export: menu!"File > Export…", then choose!#N,"JPEG" on the menu button for the format (it starts with the old one), then save!"name","folder". To save changes: key!cmd,s.',
-    "system settings": "type a word into the search field on the left and choose from the results; scrolling through the list takes far longer.",
+    "system settings": "type a word into the search field on the left and choose from the results; scrolling through the list takes far longer. The switches of a list are all named with their state, also those out of view, so when many have to change, press only those that are off (or on) and not greyed out. Settings keeps each change at once.",
     "reminders": "use remind!, change! and agenda!, not the window.",
     "calendar": "use event!, change! and agenda!, not the window.",
     "safari": "key!cmd,l goes to the address bar; type a whole search or address there, then key!return.",

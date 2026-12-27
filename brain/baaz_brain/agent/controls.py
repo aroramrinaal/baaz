@@ -37,6 +37,8 @@ class Control(BaseModel):
     name: str = Field(default="", max_length=200)
     value: str = Field(default="", max_length=200)
     on: bool | None = None
+    greyed: bool = False  # it may not be changed now
+    note: str = Field(default="", max_length=200)  # what stands beside a switch, such as why it is greyed out
     focused: bool = False
     caret: str = Field(default="", max_length=40)
     layer: str = Field(default="", max_length=20)
@@ -52,7 +54,8 @@ class Control(BaseModel):
     def state(self) -> str:
         on = "" if self.on is None else " is on" if self.on else " is off"
         held = f" = {quoted(self.value, 200)}" if self.value or self.kind == "text field" else ""
-        return on + held + (f", {self.caret}" if self.caret else "")
+        greyed = ", greyed out: nobody can change it here" if self.greyed else ""
+        return on + greyed + held + (f", {self.caret}" if self.caret else "")
 
 
 class App(BaseModel):
@@ -105,7 +108,10 @@ class ControlList(BaseModel):
         yield INTRO
         if self.app:
             yield f"In front: {self.app}" + (f", window {quoted(self.window)}" if self.window else "")
+        far = [item for item in self._here if item.away and item.kind == "switch"]
         for item in self._here:
+            if item in far:
+                continue
             if item.away:
                 yield f"- {item.title}{item.state}: out of view, scroll {item.away} to reach it"
                 continue
@@ -114,7 +120,10 @@ class ControlList(BaseModel):
                 line += " (has the keyboard)"
             if item.layer:
                 line += f" (in the open {item.layer})"
+            if item.note:
+                line += f" (beside it: {quoted(item.note)})"
             yield line
+        yield from _out_of_view(far)
         if self.more:
             yield "There is more than is listed here; use the screenshot for the rest."
         if self.asking:
@@ -191,6 +200,21 @@ class Lists:
 
     def get(self, number: int | None) -> ControlList | None:
         return None if number is None else self._all.get(number)
+
+
+def _out_of_view(switches: list[Control]) -> Iterator[str]:
+    """In few words, since a page of settings may have dozens."""
+    for way in ("up", "down"):
+        there = [item for item in switches if item.away == way]
+        for title, some in (
+            ("on", [item for item in there if item.on and not item.greyed]),
+            ("off", [item for item in there if not item.on and not item.greyed]),
+            ("greyed out, so nobody can change them here", [item for item in there if item.greyed]),
+        ):
+            if some:
+                names = ", ".join(quoted(item.name) + (f" ({quoted(item.note)[1:-1]})" if item.note else "") for item in some)
+                reach = "no use scrolling to them" if some[0].greyed else f"scroll {way} to reach them"
+                yield f"- Switches out of view, {reach}, that are {title}: {names}"
 
 
 def _app(app: App) -> str:

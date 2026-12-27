@@ -12,6 +12,8 @@ struct Control {
     var isSecure = false
     /// Whether a checkbox or a switch is on.
     var state = ""
+    /// It is there but may not be changed now, and what stands beside it about that.
+    var isGreyed = false, note = ""
     /// Only from a detailed walk: what a field holds, the open menu or popover it is in, which way to
     /// scroll when it is out of view, and the part of the screen it can show in.
     var value = "", layer = "", away = "", clip = CGRect.infinite
@@ -68,7 +70,7 @@ struct Control {
         case .tab: ["tab", "option", "button", "link"].contains(kind)
         case .checkbox: ["checkbox", "switch"].contains(kind)
         case .menu: ["menu item", "menu button"].contains(kind)
-        case .option: ["option", "menu item", "menu button", "checkbox", "row"].contains(kind)
+        case .option: ["option", "menu item", "menu button", "checkbox", "switch", "row"].contains(kind)
         case .field: isField
         }
     }

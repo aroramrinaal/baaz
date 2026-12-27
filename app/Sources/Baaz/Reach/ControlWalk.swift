@@ -26,13 +26,14 @@ struct ControlWalk {
     private let detailed: Bool
     private var layer = ""
     private static let mostAway = 24
+    private let hasSwitchRows: Bool
 
-    private init(deadline: Double, detailed: Bool) { self.deadline = deadline; self.detailed = detailed }
+    private init(deadline: Double, detailed: Bool, hasSwitchRows: Bool) { (self.deadline, self.detailed, self.hasSwitchRows) = (deadline, detailed, hasSwitchRows) }
 
     static func scene(of pid: pid_t, within milliseconds: Double = 900, detailed: Bool = false) -> Scene? {
         guard AXIsProcessTrusted(), pid != getpid() else { return nil }
         let app = AXRead.app(pid)
-        var walk = ControlWalk(deadline: Clock.ms() + milliseconds, detailed: detailed)
+        var walk = ControlWalk(deadline: Clock.ms() + milliseconds, detailed: detailed, hasSwitchRows: detailed && SwitchRow.isUsed(in: pid))
         if detailed { walk.openMenus(app) }
         if let window = AXRead.window(of: app) {
             let about = AXRead.values(window, ["AXTitle", "AXPosition", "AXSize", "AXSubrole", "AXChildren"])
@@ -88,9 +89,10 @@ struct ControlWalk {
         if detailed, role == "AXStaticText" || role == "AXHeading", texts.count < 400, let frame, Self.shows(frame, in: clip), let words = Self.ownText(element, values), words.count <= 60 {
             texts.append(Captions.Text(words: Self.short(words), frame: frame, layer: layer))
         }
+        if hasSwitchRows, role == "AXRow", let frame, let row = SwitchRow.read(element, cells: children, isInView: Self.shows(frame, in: clip)) { return keep(row, in: frame, clip: clip) }
         // A popover may reach beyond what it is in.
         if role == "AXPopover", let frame { clip = frame }
-        if let frame, frame.width > 1, frame.height > 1, (values["AXEnabled"] as? Bool) != false {
+        if let frame, frame.width > 1, frame.height > 1, (values["AXEnabled"] as? Bool) != false || detailed && Control.toggles.contains(role) {
             if detailed ? Self.shows(frame, in: clip) : clip.contains(CGPoint(x: frame.midX, y: frame.midY)) {
                 keep(element, role: role, subrole: subrole, values: values, frame: frame, clip: clip)
             } else if detailed, away < Self.mostAway, Control.fields.contains(role) || Control.toggles.contains(role) || ["AXButton", "AXPopUpButton"].contains(role) {
@@ -104,6 +106,14 @@ struct ControlWalk {
         }
         guard !Self.whole.contains(role) else { return }
         for child in rows(of: element, role: role) ?? (role == "AXWindow" ? toolbarFirst(children) : children) { visit(child, clip: clip, depth: depth + 1) }
+    }
+
+    private mutating func keep(_ row: SwitchRow, in place: CGRect, clip: CGRect) {
+        let shown = row.frame.flatMap { Self.shows($0, in: clip) ? $0 : nil }
+        var control = Control(element: row.element, role: "AXSwitch", label: "", frame: shown ?? place, state: row.state, isGreyed: row.isGreyed, note: row.note)
+        (control.called, control.layer, control.clip) = (row.name, layer, clip)
+        if shown == nil { control.away = Self.way(to: place, from: clip) }
+        scene.controls.append(control)
     }
 
     private mutating func nameNameless() {
@@ -139,8 +149,9 @@ struct ControlWalk {
             isFile = detailed && actions.contains("AXOpen")
             if !isFile, !actions.contains("AXPress") { return }
         }
-        var control = Control(element: element, role: secure ? "AXSecureTextField" : subrole == "AXTabButton" ? "AXTabButton" : role, label: label, frame: frame, isSecure: secure)
+        var control = Control(element: element, role: secure ? "AXSecureTextField" : subrole == "AXTabButton" || subrole == "AXSwitch" ? subrole! : role, label: label, frame: frame, isSecure: secure)
         if Control.toggles.contains(role), let on = AXRead.value(element, "AXValue") as? NSNumber { control.state = on.stringValue }
+        control.isGreyed = (values["AXEnabled"] as? Bool) == false
         control.isFile = isFile
         if detailed {
             control.called = subrole.flatMap { Self.windowButtons[$0] } ?? ""
@@ -220,7 +231,8 @@ struct ControlWalk {
     /// Long lists tell which rows are in view; walking all of a mailbox would use up the time.
     private func rows(of element: AXUIElement, role: String) -> [AXUIElement]? {
         guard ["AXTable", "AXOutline", "AXList"].contains(role) else { return nil }
-        let rows = AXRead.elements(AXRead.value(element, role == "AXList" ? "AXVisibleChildren" : "AXVisibleRows"))
+        // With their switches, all of them count.
+        let rows = AXRead.elements(AXRead.value(element, hasSwitchRows && role == "AXOutline" ? "AXRows" : role == "AXList" ? "AXVisibleChildren" : "AXVisibleRows"))
         return rows.isEmpty ? nil : rows
     }
 
