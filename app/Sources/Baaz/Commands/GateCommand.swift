@@ -43,7 +43,7 @@ enum GateCommand {
         let words = deed.split(separator: " ").map(String.init), place = place(fields)
         let done: Deed
         switch words[0] {
-        case "press": done = .press("click")
+        case "press": done = .press(words.count > 1 ? words[1] : "click")
         case "write": done = .write
         case "drop": done = .drop(from: self.place(fields, "from "))
         case "key":
@@ -61,6 +61,7 @@ enum GateCommand {
     private static func place(_ fields: [String: String], _ before: String = "") -> Place {
         var place = Place(pid: 1, app: fields["app"] ?? "com.example.app", appName: "App", dialog: fields["dialog"] ?? "", defaultButton: fields["default"] ?? "")
         place.hasOneButton = fields["buttons"] == "1"
+        place.isPathQuestion = fields["asks"] == "path"
         place.sites = fields["site"].map { [$0] } ?? []
         let what = fields[before + "what"] ?? "unknown", label = fields[before + "label"] ?? ""
         switch what {

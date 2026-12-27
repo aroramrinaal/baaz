@@ -35,7 +35,7 @@ extension Session {
             guard await FilePanel.wait(atMost: 800, until: { FilePanel.hasKeyboard(FilePanel.nameField) }) else { return end(.skipped("the name in the dialog cannot be written"), nil) }
             if let bad = await go([.event("key", ["cmd", "a"], []), .text(given[0])]) { return end(bad, nil) }
         }
-        if let path = isSaving ? given.dropFirst().first : given[0], !path.isEmpty {
+        if let path = (isSaving ? given.dropFirst().first : given[0]).map(HomePath.fixed), !path.isEmpty {
             if let bad = await go([.event("key", ["cmd", "shift", "g"], [])]) { return end(bad, nil) }
             guard await FilePanel.wait(atMost: 1500, until: { FilePanel.hasKeyboard(FilePanel.pathField) }) else { return end(.skipped("the field for the path did not open; look at the dialog"), nil) }
             if let bad = await go([.event("key", ["cmd", "a"], []), .text(path)]) { return end(bad, nil) }

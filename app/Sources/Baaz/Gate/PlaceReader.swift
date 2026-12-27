@@ -234,6 +234,7 @@ struct PlaceReader {
         if let container {
             place.dialog = words(in: container)
             place.hasOneButton = Self.buttons(in: container) == 1
+            place.isPathQuestion = AppHabits.isFinder(place.app) && AXRead.text(AXRead.value(container, "AXIdentifier")) == FinderWindow.pathQuestion
         }
     }
 

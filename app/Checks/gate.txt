@@ -265,3 +265,9 @@ key return | app=dev.warp.Warp-Stable | what=TextArea | request=make the photo 1
 key return | app=dev.warp.Warp-Stable | what=TextArea | request=make the photo 150 pixels wide and save it | typed=ls => ask
 key return | app=dev.warp.Warp-Stable | what=TextArea | request=show the files here | from=terminal | typed=ls => ordered
 key return | app=dev.warp.Warp-Stable | what=TextArea | request=list my files with a command | typed=ls => ordered
+
+# Finder's question for a path only shows a place; nothing in it opens or runs
+press double | what=Cell | label=Users, me | app=com.apple.finder | dialog=Go to: | asks=path => pass
+press | what=Button | label=Close | app=com.apple.finder | dialog=Go to: | asks=path => pass
+press double | what=Cell | label=Users, me | app=com.apple.finder | dialog=Go to: => unclear
+key cmd+delete | what=Cell | label=Users, me | app=com.apple.finder | dialog=Go to: | asks=path => ask

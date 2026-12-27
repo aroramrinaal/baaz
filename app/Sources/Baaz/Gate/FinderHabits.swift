@@ -40,7 +40,10 @@ enum FinderHabits {
     static func isDocument(_ name: String) -> Bool { documents.contains((name as NSString).pathExtension.lowercased()) }
 
     static func isHarmless(_ deed: Deed, at place: Place) -> Bool {
-        guard AppHabits.isFinder(place.app), place.dialog.isEmpty else { return false }
+        guard AppHabits.isFinder(place.app) else { return false }
+        // Whatever is chosen there, Finder goes to it and opens nothing.
+        if place.isPathQuestion, case .press(let kind) = deed { return ["click", "double"].contains(kind) && place.spot.sort == .control }
+        guard place.dialog.isEmpty else { return false }
         switch deed {
         case .press("click") where place.spot.sort == .control:
             if files.contains(place.spot.role) { return true }

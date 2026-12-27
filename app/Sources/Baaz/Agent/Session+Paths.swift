@@ -5,6 +5,7 @@ import AppKit
 
 extension Session {
     func open(path: String, act: Int, through gate: Gate, ticket: Int, _ end: (Gate.Outcome) -> Void) async {
+        let path = HomePath.fixed(path)
         var parts = path.split(separator: "/").map(String.init)
         guard let name = parts.last, parts.count > 1 || path.hasPrefix("/") else { return end(.skipped("that is no path of a file")) }
         guard FinderHabits.isDocument(name) || (name as NSString).pathExtension.isEmpty else { return end(.skipped("only documents and folders open by their path; double! it in Finder")) }
@@ -50,12 +51,12 @@ extension Session {
             if place == 3 { try? await Task.sleep(for: .milliseconds(350)) }
             let outcome = await gate.pass(step, act: act, ticket: ticket)
             guard case .done = outcome else {
-                await Reach.shared.ask { FinderWindow.closePathQuestion() }
+                await FinderWindow.closePathQuestion()
                 return outcome
             }
         }
         if await Renaming.isInside(name) { return .done(Clock.ms()) }
-        await Reach.shared.ask { FinderWindow.closePathQuestion() }
+        await FinderWindow.closePathQuestion()
         return .skipped("Finder did not go to \(folder); look for it there")
     }
 
