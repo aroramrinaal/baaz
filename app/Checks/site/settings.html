@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Radio settings</title><h1>Radio settings</h1>
+<style>.sw { width: 44px; height: 24px; border-radius: 12px; background: #bbb; float: right; cursor: pointer; } .sw[aria-checked=true] { background: #2a2; }</style>
+<div id="all"></div><div class="card">Volume <input type="range" id="vol" aria-label="Volume" min="0" max="100" value="30" style="width:300px"> <span id="n">30</span></div>
+<div class="card">Language <button id="lang" aria-haspopup="listbox" aria-expanded="false">English</button><div id="menu"></div></div><p><button id="save">Save changes</button></p>
+<script>
+const now = { "Dark mode": false, "Notifications": true, "Play at night": false, "Send usage reports": true };
+all.innerHTML = Object.keys(now).map(k => `<div class="card">${k}<div class="sw" role="switch" tabindex="0" aria-checked="${now[k]}" aria-label="${k}" data-k="${k}"></div></div>`).join("");
+all.onclick = e => { const k = e.target.dataset.k; if (k) { now[k] = !now[k]; e.target.ariaChecked = now[k]; did("set", { now }); } };
+vol.oninput = () => { n.textContent = vol.value; now.volume = +vol.value; did("set", { now }); };
+lang.onclick = () => { menu.innerHTML = '<ul class="menu" role="listbox">' + ["English", "हिन्दी", "ಕನ್ನಡ", "Français", "Deutsch"].map(l => `<li role="option">${l}</li>`).join("") + "</ul>"; lang.ariaExpanded = true; };
+menu.onclick = e => { if (e.target.tagName == "LI") { lang.textContent = now.lang = e.target.textContent; menu.innerHTML = ""; lang.ariaExpanded = false; did("set", { now }); } };
+save.onclick = () => did("saved", { now });
+</script>

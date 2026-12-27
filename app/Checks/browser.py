@@ -120,6 +120,18 @@ TASKS = {
     # A player
     "play": (["player.html"], "Play the video and turn the subtitles on", lambda said: last("play").get("on") is True and last("cc").get("on") is True),
     "speed": (["player.html"], "Set the speed of the video to 1.5", lambda said: last("speed").get("s") == "1.5"),
+    # Harder pages: people of nearly one name, tables, switches, a page in a page
+    "chat": (["chat.html"], "Reply to Ravi Kumar that I am coming on Saturday", lambda said: count("sent") == 1 and last("sent").get("to") == "Ravi Kumar" and "saturday" in last("sent").get("text", "").lower()),
+    "chat-hi": (["chat.html"], "Meena ko bol do ki haan main projector le aaunga", lambda said: count("sent") == 1 and last("sent").get("to") == "Meena" and "projector" in last("sent").get("text", "").lower()),
+    "chat-read": (["chat.html"], "When is my dentist visit?", lambda said: "7" in said and "11:30" in said and count("sent") == 0),
+    "table-sum": (["table.html"], "How much did the village spend in May altogether?", lambda said: "131250" in said.replace(",", "")),
+    "table-top": (["table.html"], "Open the details of the most expensive spending of the year", lambda said: last("details").get("w") == "Flood walls" and count("details") == 1),
+    "income": (["table.html"], "Switch to income and tell me how big the grant was", lambda said: "250000" in said.replace(",", "") and did("tab", tab="Income")),
+    "switches": (["settings.html"], "Turn dark mode on and notifications off, set the volume to about 80 percent and save", lambda said: (s := last("saved").get("now", {})) and s["Dark mode"] is True and s["Notifications"] is False and 76 <= s.get("volume", 0) <= 84 and s["Send usage reports"] is True),
+    "language": (["settings.html"], "Change the language to French", lambda said: last("set").get("now", {}).get("lang") == "Français"),
+    "wizard": (["framed.html"], "Get me a visit at the clinic on Monday afternoon, my name is Kabir Nair", lambda said: last("asked").get("name") == "Kabir Nair" and last("asked").get("time") == "Monday 16:30"),
+    "across": (["table.html", "notes.html"], "Look up what the clinic roof cost in the village accounts and add a task to the team board that says pay clinic roof with the amount", lambda said: any("clinic roof" in n.lower() and "134500" in n.replace(",", "") for n in board())),
+    "three-steps": (["news.html", "shop.html", "notes.html"], "Read the story about rain, then close the news tab, and add a task on the board that says take umbrella", lambda said: did("story", n=1) and any("umbrella" in n.lower() for n in board()) and "shop.html" in tabs() and not any(t.startswith(("news", "story")) for t in tabs())),
     # A change of mind
     "corrected": (["shop.html"], "Add the blue mug to the cart", lambda said: did("added", n="Red Mug"), "Actually also add the red one"),
 }

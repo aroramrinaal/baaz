@@ -441,6 +441,11 @@ final class Session: @unchecked Sendable {
             return
         }
         if control.role == "AXSlider" {
+            if control.isInPage, control.away.isEmpty, let spot = await Reach.shared.ask({ SliderWriter.place(what[1], on: control) }), let click = hands.aim("click", at: spot) {
+                let outcome = await gate.pass(click, act: act, ticket: ticket)
+                guard case .done = outcome, !Task.isCancelled else { return report(outcome, act: act, since: start, gate) }
+                try? await Task.sleep(for: .milliseconds(120))
+            }
             let problem = await Reach.shared.ask { SliderWriter.write(what[1], into: control.element) }
             return report(problem.map { .skipped($0) } ?? .done(Clock.ms()), act: act, since: start, gate)
         }

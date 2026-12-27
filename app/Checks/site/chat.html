@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Village chat</title>
+<div style="display:grid;grid-template-columns:240px 1fr;gap:16px"><div id="who"></div><div><h1 id="top">Choose a person</h1><div id="said" style="min-height:260px"></div><div id="box" contenteditable role="textbox" aria-label="Write a message" style="border:1px solid #bbb;padding:10px;min-height:24px"></div><p><button id="send">Send</button></p></div></div>
+<script>
+const all = { "Ravi Kumar": ["Are you coming on Saturday?"], "Ravi Shankar": ["The invoice is paid."], "Meena": ["Can you bring the projector to the hall at 5?"], "Dentist": ["Your visit is on 7 January at 11:30."] }; let now = null;
+who.innerHTML = Object.keys(all).map(n => `<p><button style="width:100%;text-align:left" data-n="${n}">${n}<br><small>${all[n].at(-1).slice(0, 22)}…</small></button></p>`).join("");
+function draw() { top.textContent = now; said.innerHTML = all[now].map(m => `<p class="card">${m}</p>`).join(""); }
+who.onclick = e => { const b = e.target.closest("button"); if (b) { now = b.dataset.n; document.querySelector("#top").textContent = now; said.innerHTML = all[now].map(m => `<p class="card">${m}</p>`).join(""); did("opened", { n: now }); } };
+function go() { if (!now || !box.textContent.trim()) return; did("sent", { to: now, text: box.textContent.trim() }); said.insertAdjacentHTML("beforeend", `<p class="card" style="background:#e8f1ff">${box.textContent}</p>`); box.textContent = ""; }
+send.onclick = go; box.onkeydown = e => { if (e.key == "Enter" && !e.shiftKey) { e.preventDefault(); go(); } };
+</script>

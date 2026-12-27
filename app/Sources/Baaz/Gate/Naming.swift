@@ -85,6 +85,6 @@ struct Naming: Equatable {
     private static let linking = plain("ko par pe pr wala waala waali wali को पर पे वाला वाली")
     private static let pointing = plain("first second third fourth fifth last next it that this one these those pehla pehle pehli doosra dusra doosre dusre doosri dusri teesra tisra teesre aakhri akhri isko usko ise use yeh ye woh wo wala waala waali wali पहला पहले पहली दूसरा दूसरे दूसरी तीसरा तीसरे आखिरी इसको उसको इसे उसे यह ये वह वो वाला वाली")
     private static let throwing = plain("delete remove trash bin discard erase throw hatao hata hataen hatado mitao mita mitaen fenko phenko हटाओ हटा हटाएं हटाएँ मिटाओ मिटा मिटाएं डिलीट फेंको")
-    private static let agreeing = plain("allow agree accept authorize authorise grant approve permit consent install enable join apply invite follow connect link upload enroll enrol register verify share trust activate revoke disable block report")
+    private static let agreeing = plain("allow agree accept authorize authorise grant approve permit consent install enable join apply invite follow connect upload enroll enrol register verify trust activate revoke disable block report")
     private static let trusting = ["without asking", "without permission", "without confirmation", "don't ask", "dont ask", "no need to ask", "stop asking", "bina pooche", "bina puche", "bina poochhe", "mat poocho", "mat pucho", "mat puchho", "बिना पूछे", "मत पूछो"].map(Spelling.plain)
 }

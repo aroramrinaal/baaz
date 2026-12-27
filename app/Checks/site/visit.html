@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="common.css"><script src="common.js"></script><title>Visits</title><div id="s"></div>
+<script>
+const got = {}; const step = [
+  () => { s.innerHTML = '<h2>Step 1 of 3: who</h2><label for="n">Name</label><input id="n"><p><button id="b" disabled>Next</button></p>'; n.oninput = () => b.disabled = !n.value; b.onclick = () => { got.name = n.value; step[1](); }; },
+  () => { s.innerHTML = '<h2>Step 2 of 3: when</h2>' + ["Monday 9:00", "Monday 16:30", "Tuesday 10:15", "Wednesday 12:00"].map(t => `<p><button data-t="${t}">${t}</button></p>`).join(""); s.onclick = e => { if (e.target.dataset.t) { got.time = e.target.dataset.t; s.onclick = null; step[2](); } }; },
+  () => { s.innerHTML = `<h2>Step 3 of 3: check</h2><p>${got.name}, ${got.time}</p><p><button id="back">Back</button> <button id="ok">Ask for the visit</button></p>`; did("ready", got); back.onclick = step[1]; ok.onclick = () => { did("asked", got); s.innerHTML = "<h2>Thank you, we will call you.</h2>"; }; }];
+step[0]();
+</script>

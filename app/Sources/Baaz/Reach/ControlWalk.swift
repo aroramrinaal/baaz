@@ -76,6 +76,8 @@ struct ControlWalk {
         let subrole = AXRead.text(values["AXSubrole"])
         let frame = AXRead.frame(values)
         var clip = clip
+        // The rest of a long page: enough of what is out of view is known by now. It had taken most of the time.
+        if detailed, inPage, away >= Self.mostAwayInPage, let frame, frame.height <= 1.5, Self.edge(of: clip, at: frame) != nil { return }
         if role == "AXWebArea" { scene.hasPage = true }
         if role == "AXScrollArea", let frame {
             clip = clip.intersection(frame)

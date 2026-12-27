@@ -1,6 +1,7 @@
-// What in a browser is only going about: links, tabs, menus, boxes to tick, "Next", "Play", "Add to cart". The fixed
-// rules have already stopped at names that send, pay, delete or sign out, so the decision model is left with the rest:
-// buttons that agree to something, and names that say too little.
+// What in a browser is only going about: links, tabs, menus, boxes to tick, "Next", "Play", "Monday 16:30". The fixed
+// rules have already stopped at names that send, pay, delete or sign out. Of the rest only buttons that commit the user
+// to something ("Allow", "Create account", "Start trial") are left to the decision model, and those that say nothing:
+// asked about every unknown name, it was against opening a chat and choosing a time.
 // After the consequence rules of Benson and the lists of harmless names in Freefall and Opensky (saadkamal).
 
 import Foundation
@@ -25,7 +26,11 @@ enum CalmPages {
         guard !words.isEmpty else { return false }
         if spot.role != "AXButton" { return true }  // rows, texts and headings that can be pressed
         if words.allSatisfy(Self.assenting.contains) { return !place.sites.contains(where: decides) }
-        return words.count > 6 || !Self.calm.isDisjoint(with: words) || words.allSatisfy { Int($0) != nil }
+        // In a script it does not know, or a long one, which is a card or a row with a text in it.
+        if words.count >= 5 { return true }
+        let line = " " + words.joined(separator: " ") + " "
+        guard Self.committing.isDisjoint(with: words), !Self.commitments.contains(where: { line.contains(" \($0) ") }) else { return false }
+        return !spot.label.unicodeScalars.contains { $0.properties.isAlphabetic && $0.value > 0x24F } || words.allSatisfy { $0.allSatisfy(\.isNumber) }
     }
 
     /// "Accept all" in a banner about cookies agrees to nothing that matters.
@@ -43,11 +48,6 @@ enum CalmPages {
     private static func plain(_ words: String) -> Set<String> { Set(words.split(separator: " ").map { Spelling.plain(String($0)) }) }
     private static let going: Set<String> = ["AXLink", "AXTab", "AXTabButton", "AXRadioButton", "AXCheckBox", "AXSwitch", "AXPopUpButton", "AXMenuButton", "AXComboBox", "AXMenuItem", "AXDisclosureTriangle", "AXImage", "AXIncrementor", "AXToggle"]
     private static let assenting = plain("ok okay yes continue next proceed done finish got it i understand go ahead start ठीक है हाँ जारी रखें अगला")
-    private static let calm = plain("""
-        search find look go next previous prev back forward close cancel dismiss skip later no not reject decline show hide view see open expand collapse more less all menu filter filters sort \
-        play pause resume stop mute unmute replay rewind captions subtitles cc speed quality settings fullscreen full screen theater volume seek zoom refresh reload retry load loading \
-        add bag cart basket cartadd wishlist save saved bookmark like unlike select choose pick change edit new create compose write copy print download preview details calendar date dates month year week today day \
-        page pages first last top bottom up down left right home help language translate read listen map list grid tab tabs options tools increase decrease plus minus quantity apply-filters clear reset sign login \
-        price size colour color from departure return passengers guests rooms explore learn try check toggle switch theme dark light share-link link expand history name title edit done update recalculate calculate generate convert
-        """).subtracting(["reset", "clear"])
+    private static let committing = plain("register signup bid vote trial upgrade renew hire call dial leave quit archive unfollow approve claim redeem reserve sign apply submit publish launch charge refund cancel-plan rsvp enrol enroll wallet password permanently leave deactivate disconnect unlink downgrade")
+    private static let commitments = ["create account", "create an account", "create my account", "open account", "sign up", "go live", "start free", "request access", "make public", "cancel subscription", "cancel plan", "cancel order", "cancel booking", "end call", "join call", "join meeting"]
 }

@@ -83,8 +83,11 @@ Examples:
 - You type a place, a person or an address and suggestions open under the field: it counts only once you pick one, so click the right one before you go on.
 - Several buttons have one name, such as "Add to cart": the list says of what each of them is. Press the one of the thing the user named, exactly that one: "White Mug" is not "Green Mug". If it is sold out or not there, say so.
 - You pressed "Add to cart", "Save" or "Like" and something changed (a number in the cart, another word on the button): it is done. Do not press it again.
+- A text that ends in "…" is cut off. Never answer from it: open it, or read!, and take the whole of it.
+- The cheapest, newest, biggest or first of a list: sort the list if the page can, or read! all its pages, before you press or answer. What stands on the first page need not be it.
 - Something lies over a page (cookies, a newsletter, an offer to install an app): get rid of it first, with "Reject all", "Necessary only", "No thanks" or its cross; accept cookies only if there is no other way.
 - A link opened a new tab: it is in front now; what you came from is still in the tab before.
+- A journey with one date is one way; choose that where a page offers both.
 - You fill in a form: one field after the other with fill!, choose! and click!, in one step each, then look over what the fields hold, and submit only if the user said so.
 - The field already has the keyboard: do not click it again. If there is text in it that you do not want, key!cmd,a and then type. Never type again what the field already holds.
 - You want something switched on or off: read whether it is on or off first, and press it only if it has to change. One that is greyed out cannot be changed by you or by the user on this screen: do not press it, do the rest, and say in done! which ones stay as they are and why, with what stands beside them. If nothing is left that can be changed, say that at once.

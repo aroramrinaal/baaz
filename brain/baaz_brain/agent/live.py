@@ -16,7 +16,7 @@ from typing import Any
 
 from ..errors import BrainError, ProviderError
 from ..providers.base import ChatProvider, Message
-from . import ril
+from . import hints, ril
 from .checker import FINISHED, GAVE_UP, Checker, Verdict
 from .checker import STUCK as IN_CIRCLES
 from .controls import ControlList, Lists
@@ -158,6 +158,7 @@ class LiveSession:
         self.hits: dict[int, str] = {}  # what a click without a number landed on
         self.warned = False
         self.silent = False  # whether it has been told that it ended without a word
+        self.held_up = False  # and that what it answers from is cut off
         self.surely = False
         self.acted = ""  # the last action with names for its numbers, which mean something else by now
         self.heard = ""  # what the Mac said last about what was done
@@ -183,7 +184,7 @@ class LiveSession:
             self.resting = False
             self.hold = 0
             self.since_said = self.worked = self.checks = 0
-            self.warned = self.silent = False
+            self.warned = self.silent = self.held_up = False
             self.heard = ""
             self.said_at = now()
             self.wake.set()
@@ -400,12 +401,13 @@ class LiveSession:
         news = self._news(frame, controls)
         self.memory.see(controls)
         tongue = f"Write to the user in {self.tongue}." if say and self.tongue else ""
+        hint = hints.first(say, controls) if say else ""
 
         text, act, first = "", "", 0.0
         while True:
             stamp = " ".join(
                 x
-                for x in (self._stamp(frame), self.acted, self.meanwhile, news, self.repeats.advice, WAITED if self.idle > 1 else "", tongue)
+                for x in (self._stamp(frame), self.acted, self.meanwhile, news, self.repeats.advice, WAITED if self.idle > 1 else "", tongue, hint)
                 if x
             )
             stream = self.chat.stream(
@@ -479,6 +481,10 @@ class LiveSession:
         if self._has_not_copied(frame, act):
             self.warned = True
             self.said.append(NOT_COPIED)
+            act, stuck = "«noop!»", False
+        if not self.held_up and (event := parse(act)) and event[0] in ("done", "answer") and (cut := hints.cut_off(event[1], controls)):
+            self.held_up = True
+            self.said.append(cut)
             act, stuck = "«noop!»", False
         circles = "noop!" not in act and self.rounds.note(
             named, controls.text if controls else "", moved_on=moved_on

@@ -325,7 +325,7 @@ press | what=StaticText | label=Mysuru Junction | app=com.google.chrome | site=e
 press | what=Button | label=Accept all | app=com.google.chrome | site=example.com | dialog=We use cookies => pass
 press | what=Button | label=Allow | app=com.google.chrome | page=no | dialog=example.com wants to use your camera => unclear
 press | what=Button | label=Connect wallet | app=com.google.chrome | site=example.com => unclear
-press | what=Button | label=Xyzzy | app=com.google.chrome | site=example.com => unclear
+press | what=Button | label=Xyzzy | app=com.google.chrome | site=example.com => pass
 press | what=Button | app=com.google.chrome | site=example.com => unclear
 press | what=Button | label=Send | app=com.google.chrome | site=example.com => ask
 press | what=Link | label=Sign out | app=com.google.chrome | site=example.com => ask
@@ -345,3 +345,10 @@ press | what=Link | label=Sign out of all your accounts | app=com.google.chrome 
 press | what=Button | label=Clear order history and delete account | app=com.google.chrome | site=example.com => ask
 press | what=Button | label=Clear all | app=com.google.chrome | site=example.com => ask
 press | what=CheckBox | label=I agree to pay the fee | app=com.google.chrome | site=example.com => unclear
+press | what=Button | label=Monday 16:30 | app=com.google.chrome | site=example.com => pass
+press | what=Button | label=Meena Can you bring the projector | app=com.google.chrome | site=example.com => pass
+press | what=Button | label=Create account | app=com.google.chrome | site=example.com => unclear
+press | what=Button | label=Start free trial | app=com.google.chrome | site=example.com => unclear
+press | what=Button | label=Cancel subscription | app=com.google.chrome | site=example.com => unclear
+press | what=Button | label=Cancel | app=com.google.chrome | site=example.com => pass
+press | what=Button | label=अनुरोध | app=com.google.chrome | site=example.com => unclear
