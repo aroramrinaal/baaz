@@ -96,12 +96,13 @@ struct PlaceReader {
         }
     }
 
-    /// In a list the name of a file is what a field in its row holds.
+    /// Among icons the name is on the picture in the chosen group, and in a list it is what a field in the row holds.
     private static func firstField(in parts: [AXUIElement]) -> String? {
         var waiting = parts, reads = 0
         while !waiting.isEmpty, reads < 12 {
-            let values = AXRead.values(waiting.removeFirst(), ["AXRole", "AXValue", "AXChildren"])
+            let values = AXRead.values(waiting.removeFirst(), ["AXRole", "AXValue", "AXFilename", "AXTitle", "AXChildren"])
             reads += 1
+            if AXRead.text(values["AXRole"]) == "AXImage", let name = AXRead.text(values["AXFilename"]) ?? AXRead.text(values["AXTitle"]) { return name }
             if AXRead.text(values["AXRole"]) == "AXTextField", let name = AXRead.text(values["AXValue"]) { return name }
             waiting += AXRead.elements(values["AXChildren"])
         }

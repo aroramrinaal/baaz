@@ -10,7 +10,7 @@ WEB = (
 )
 
 TIPS = {
-    "calculator": 'type the whole sum at once, type!"128*46=", and read the result; no button needs a click.',
+    "calculator": 'type the whole sum at once, type!"128*46=", and read the result; no button needs a click. What stands there already may be left over from before: never press = on it, type your own sum.',
     "textedit": 'menu!"File > New" makes a document, and what you type! goes into it at once. Without a window, or with an open panel, do that first. To add to an open document: click!#N on its text field, key!cmd,down, then type! with \\n first for a new line. key!cmd,l asks for the number of a line and selects that line.',
     "notes": 'menu!"File > New Note" makes a note and puts the caret in it; type the title, a new line, and the text in one type!. jump!"bottom" on the list of notes shows the oldest one.',
     "finder": 'a file gets a new name with rename!#N,"new name", never by clicking its name. double!#N opens it, key!cmd,shift,g goes to a path. A new folder: open the folder it belongs in, then folder!"name". To move: into!#file,#folder. A copy: click!#N, key!cmd,d. A zip: click!#N, then menu!"File > Compress". What the user calls something may leave out its ending.',

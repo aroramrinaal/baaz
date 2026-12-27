@@ -6,7 +6,7 @@ import Foundation
 
 struct ControlWalk {
     private static let mostControls = 400, mostPlaces = 5000, deepest = 60
-    private static let asked = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXEnabled", "AXPosition", "AXSize", "AXChildren"]
+    private static let asked = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXPlaceholderValue", "AXHelp", "AXEnabled", "AXPosition", "AXSize", "AXChildren", "AXSelected"]
     static let usable: Set<String> = Control.fields.union(Control.toggles).union([
         "AXButton", "AXLink", "AXMenuButton", "AXPopUpButton", "AXTab", "AXMenuItem", "AXMenuBarItem", "AXDisclosureTriangle", "AXRow", "AXCell", "AXIncrementor", "AXSlider", "AXDateTimeArea", "AXTimeField", "AXDateField", "AXColorWell",
     ])
@@ -181,6 +181,8 @@ struct ControlWalk {
         }
         var control = Control(element: element, role: secure ? "AXSecureTextField" : subrole == "AXTabButton" || subrole == "AXSwitch" ? subrole! : role, label: label, frame: frame, isSecure: secure)
         if Control.toggles.contains(role), let on = AXRead.value(element, "AXValue") as? NSNumber { control.state = on.stringValue }
+        // Of "Auto", "Light" and "Dark" one is chosen, and off a picture the model took the wrong one.
+        if detailed, role == "AXButton", (values["AXSelected"] as? Bool) == true { control.state = "1" }
         control.isGreyed = (values["AXEnabled"] as? Bool) == false
         control.isFile = isFile
         if detailed {
